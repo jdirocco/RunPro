@@ -27,12 +27,12 @@ sealed interface ExerciseReading {
     data class HeartRate(val elapsedNanos: Long, val bpm: Double, val quality: HeartRateQuality) :
         ExerciseReading
 
-    /** `LOCATION` sample; NaN altitude or a negative accuracy mean unknown. */
+    /** `LOCATION` sample; null or non-finite altitude or a negative accuracy mean unknown. */
     data class Location(
         val elapsedNanos: Long,
         val latitude: Double,
         val longitude: Double,
-        val altitudeMeters: Double = Double.NaN,
+        val altitudeMeters: Double? = null,
         val horizontalAccuracyMeters: Double = Double.NaN
     ) : ExerciseReading
 
@@ -94,8 +94,10 @@ class ExerciseSampleMapper(private val source: SourceId) {
             is ExerciseReading.StepsPerMinute -> reading.stepsPerMinute.takeIf { it >= 0 }
                 ?.let { CadenceSample(time, source, Cadence(it.toDouble())) }
 
-            is ExerciseReading.Elevation -> reading.meters.takeIf { it.isFinite() }
-                ?.let { ElevationSample(time, source, Elevation(it)) }
+            is ExerciseReading.Elevation ->
+                reading.meters
+                    .takeIf { it.isFinite() && it != Double.MAX_VALUE }
+                    ?.let { ElevationSample(time, source, Elevation(it)) }
         }
     }
 
@@ -121,7 +123,9 @@ class ExerciseSampleMapper(private val source: SourceId) {
             horizontalAccuracy = reading.horizontalAccuracyMeters
                 .takeIf { it.isFinite() && it >= 0.0 }
                 ?.let(::Distance),
-            altitude = reading.altitudeMeters.takeIf { it.isFinite() }?.let(::Elevation)
+            altitude = reading.altitudeMeters
+                ?.takeIf { it.isFinite() && it != Double.MAX_VALUE }
+                ?.let(::Elevation)
         )
     }
 

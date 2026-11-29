@@ -230,7 +230,9 @@ private object RecordDecoder {
                 latitude = proto.latitude,
                 longitude = proto.longitude,
                 horizontalAccuracy = proto.accuracy?.let(::Distance),
-                altitude = proto.altitude?.let(::Elevation)
+                altitude = proto.altitude
+                    ?.takeIf { it.isFinite() && it != Double.MAX_VALUE }
+                    ?.let(::Elevation)
             )
 
             Metric.DISTANCE -> DistanceSample(time, source, Distance(proto.value))
