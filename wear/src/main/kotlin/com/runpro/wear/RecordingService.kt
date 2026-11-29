@@ -171,9 +171,9 @@ class RecordingService : Service() {
         imuMode = ImuPreferences.load(this)
         imu = WatchImu.capture(this, imuThread, ::now)
         feedback = WorkoutFeedback(this)
-        debugTrace = DebugTrace(WatchStorage.traces(this))
         sensorLog = WatchSensorLog(WatchStorage.sensorLog(this))
         sensorLog.note("service started")
+        debugTrace = DebugTrace(WatchStorage.traces(this), sensorLog::note)
         runLog = RunLogNotes(sensorLog)
         runBattery = RunBattery(sensorLog)
         engine = RecordingEngine(

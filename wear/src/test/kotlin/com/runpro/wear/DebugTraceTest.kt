@@ -14,6 +14,7 @@ import com.runpro.core.recording.RecordingStateMachine
 import com.runpro.tools.replay.Trace
 import com.runpro.tools.replay.TraceReport
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -89,13 +90,131 @@ class DebugTraceTest {
     fun `unwritable trace destination never prevents a run from saving`() {
         val file = temporary.newFile("not-a-directory")
         val machine = started(true)
-        DebugTrace(file).use {
+        val notes = CopyOnWriteArrayList<String>()
+        DebugTrace(file, log = { notes.add(it) }).use {
             it.follow(machine.state)
             it.onSample(sample())
             machine.handle(EngineInput.Stop(Timestamp(2_000_000_000, 2000)))
             it.follow(machine.state)
         }
         assertTrue(machine.state.run!!.isStopped)
+        awaitNotes(notes) { list -> list.any { it.startsWith("debug trace stopped:") } }
+    }
+
+    @Test
+    fun `a Health Services batch after screen-off does not overflow queue or end trace`() {
+        val directory = File(temporary.root, "traces")
+        val machine = started(true)
+        val notes = CopyOnWriteArrayList<String>()
+        DebugTrace(directory, log = { notes.add(it) }).use { trace ->
+            trace.follow(machine.state)
+            // Screen turned on after 70 s off: 490 samples in one batch (#135)
+            val strap = SourceId.HEALTH_SERVICES
+            for (i in 0 until 490) {
+                trace.onSample(
+                    HeartRateSample(
+                        Timestamp(i * 1_000_000_000L, i * 1000L),
+                        strap,
+                        HeartRate(140 + (i % 20))
+                    )
+                )
+            }
+            machine.handle(EngineInput.Stop(Timestamp(500_000_000_000L, 500_000L)))
+            trace.follow(machine.state)
+        }
+        val file = awaitLines(directory, 491)
+        val trace = Trace.read(file.toPath())
+        assertEquals(490, trace.records.size)
+        assertFalse(trace.truncated)
+        assertTrue("No samples should be dropped: $notes", notes.none { it.contains("dropped") })
+        assertTrue("Trace should not have stopped: $notes", notes.none { it.contains("stopped") })
+    }
+
+    @Test
+    fun `queue overflow drops and counts samples without disabling the trace`() {
+        val directory = File(temporary.root, "traces")
+        val machine = started(true)
+        val notes = CopyOnWriteArrayList<String>()
+        val capacity = 4
+        // A small queue capacity forces overflow under a burst
+        DebugTrace(directory, log = { notes.add(it) }, queueCapacity = capacity).use { trace ->
+            trace.follow(machine.state)
+            val strap = SourceId.HEALTH_SERVICES
+            for (i in 0 until 100) {
+                trace.onSample(
+                    HeartRateSample(
+                        Timestamp(i * 1_000_000_000L, i * 1000L),
+                        strap,
+                        HeartRate(150)
+                    )
+                )
+            }
+            // Allow worker to drain
+            Thread.sleep(150)
+            // Send another sample after drain: it must be accepted and written (trace not disabled)
+            trace.onSample(
+                HeartRateSample(
+                    Timestamp(200_000_000_000L, 200_000L),
+                    strap,
+                    HeartRate(160)
+                )
+            )
+            machine.handle(EngineInput.Stop(Timestamp(201_000_000_000L, 201_000L)))
+            trace.follow(machine.state)
+        }
+        val file = directory.listFiles()?.singleOrNull()
+        assertTrue("Trace file should exist", file != null && file.exists())
+        val trace = Trace.read(file!!.toPath())
+        assertTrue("Trace should contain records", trace.records.isNotEmpty())
+        awaitNotes(notes) { list ->
+            list.any { it.matches(Regex("debug trace: \\d+ samples dropped")) }
+        }
+        assertTrue(
+            "Trace should not have stopped: $notes",
+            notes.none {
+                it.contains("debug trace stopped:")
+            }
+        )
+    }
+
+    @Test
+    fun `size limit reached closes writer and logs debug trace stopped`() {
+        val directory = File(temporary.root, "traces")
+        val machine = started(true)
+        val notes = CopyOnWriteArrayList<String>()
+        DebugTrace(directory, log = { notes.add(it) }, maxTraceBytes = 500L).use { trace ->
+            trace.follow(machine.state)
+            val strap = SourceId.HEALTH_SERVICES
+            for (i in 0 until 50) {
+                trace.onSample(
+                    HeartRateSample(
+                        Timestamp(i * 1_000_000_000L, i * 1000L),
+                        strap,
+                        HeartRate(150)
+                    )
+                )
+            }
+            machine.handle(EngineInput.Stop(Timestamp(100_000_000_000L, 100_000L)))
+            trace.follow(machine.state)
+        }
+        awaitNotes(notes) { list ->
+            list.any { it.contains("debug trace stopped: size limit reached") }
+        }
+    }
+
+    @Test
+    fun `low disk space stops trace and logs to sensor log`() {
+        val directory = File(temporary.root, "traces")
+        val machine = started(true)
+        val notes = CopyOnWriteArrayList<String>()
+        // Require a huge minFreeBytes that exceeds available space
+        DebugTrace(directory, log = { notes.add(it) }, minFreeBytes = Long.MAX_VALUE).use { trace ->
+            trace.follow(machine.state)
+            trace.onSample(sample())
+            machine.handle(EngineInput.Stop(Timestamp(100_000_000_000L, 100_000L)))
+            trace.follow(machine.state)
+        }
+        awaitNotes(notes) { list -> list.any { it.contains("debug trace stopped: free space <") } }
     }
 
     private fun awaitLines(directory: File, count: Int): File {
@@ -106,6 +225,15 @@ class DebugTraceTest {
             Thread.sleep(10)
         }
         error("no trace with $count lines in $directory")
+    }
+
+    private fun awaitNotes(notes: List<String>, predicate: (List<String>) -> Boolean) {
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (System.nanoTime() < deadline) {
+            if (predicate(notes)) return
+            Thread.sleep(10)
+        }
+        error("notes condition not satisfied within timeout: $notes")
     }
 
     private fun started(trace: Boolean) = RecordingStateMachine().also {
