@@ -11,11 +11,13 @@ import com.runpro.core.recording.TestTime.at
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Issue #96 (ADR 0019): `watch:fused-location` backs up `watch:health-services` for location, distance and
  * speed. Health Services wins while it reports; every hand-over is a recorded switch (R5) and never pauses
- * the run (R4); distance restarts its baseline at each switch, so nothing is counted twice.
+ * the run (R4); distance continues from the new source's reading at the last counted step, so a hand-over
+ * neither loses nor double counts distance (#134).
  */
 class FusedLocationArbitrationTest {
     @Test
@@ -65,10 +67,35 @@ class FusedLocationArbitrationTest {
             distanceSwitches.map { it.from to it.to },
             machine.switches(Metric.LOCATION).map { it.from to it.to }
         )
-        // Fused 0-10 s (30 m), Health Services 10-20 s (30 m), fused 21-30 s (27 m): the first reading
-        // after each switch is a new baseline, so the two counters are never added together.
-        assertEquals(87.0, machine.state.totals.distance.meters, 1e-9)
+        // Fused 0-10 s (30 m), Health Services 10-20 s (30 m), fused 20-30 s (30 m): each counter counts
+        // only its own increments, never the other's offset. The hand-over at 20.5 s continues from the fused
+        // reading at 20 s, the end of the last counted step, so the second 20-21 s is not lost (#134).
+        assertEquals(90.0, machine.state.totals.distance.meters, 1e-9)
         assertTrue(machine.state.run!!.events.none { it is RunEvent.Paused })
+    }
+
+    @Test
+    fun `a screen-off batch round trip through fused location loses no distance (#134)`() {
+        val machine = runningMachine()
+
+        // 2.5 m/s throughout; the two counters have different offsets.
+        fun hs(s: Int) = dist(s, 1000.0 + 2.5 * s)
+        fun fused(s: Int) = dist(s, 2.5 * s, FUSED)
+        (0..10).forEach { s -> machine.feed(hs(s), fused(s), tick(s)) }
+        // Screen off 11-30 s: Health Services holds its data back, fused location stays live.
+        (11..30).forEach { s -> machine.feed(fused(s), tick(s)) }
+        assertEquals(FUSED, machine.state.activeSources[Metric.DISTANCE])
+        // Screen on at 31 s: the batch arrives with its measurement times, then live data again.
+        (11..30).forEach { s -> machine.feed(hs(s)) }
+        (31..40).forEach { s -> machine.feed(hs(s), fused(s), tick(s)) }
+        assertEquals(WATCH, machine.state.activeSources[Metric.DISTANCE])
+
+        assertEquals(
+            listOf(null to WATCH, WATCH to FUSED, FUSED to WATCH),
+            machine.switches(Metric.DISTANCE).map { it.from to it.to }
+        )
+        assertEquals(100.0, machine.state.totals.distance.meters, 1e-9)
+        assertEquals(40.seconds, machine.state.totals.moving)
     }
 
     @Test

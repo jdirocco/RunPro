@@ -1,5 +1,6 @@
 package com.runpro.core.recording
 
+import com.runpro.core.model.SourceId
 import kotlin.math.abs
 
 private const val NANOS_PER_SECOND = 1_000_000_000.0
@@ -41,29 +42,93 @@ internal class HeldValue(private val maxHoldNanos: Long) {
 internal data class DistanceStep(val meters: Double, val movingNanos: Long)
 
 /**
- * Turns the cumulative distance of one source into steps. Only intervals that are fully active count, so
- * distance covered during a pause is dropped (a footpod keeps counting while the runner walks). A decrease
+ * Turns the cumulative distance of the active source into steps. Only intervals that are fully active count,
+ * so distance covered during a pause is dropped (a footpod keeps counting while the runner walks). A decrease
  * means the source reset: the interval is dropped and a new segment starts from that sample.
+ *
+ * The other sources are [observe]d too. Each keeps an anchor: its last reading at or before the end of the
+ * last counted step. When the metric switches to a source, its first step starts from that anchor and only
+ * the part after the last counted step is kept, so a hand-over (a batched Health Services gap filled by fused
+ * location and back, #134) costs no distance and counts none twice. A bridge faster than 12 m/s
+ * means the counter jumped while the source was not in use (a footpod reconnecting with a new offset): it
+ * starts a new segment instead.
  */
 internal class DistanceTracker(private val minMovingSpeed: Double) {
-    private var lastTime: Long? = null
-    private var lastTotal = 0.0
+    private class Reading(val time: Long, val total: Double)
 
-    fun reset() {
-        lastTime = null
+    private class Backup(var anchor: Reading?, var latest: Reading)
+
+    private var active: SourceId? = null
+    private var last: Reading? = null
+    private var bridged = false
+    private var countedUntil: Long? = null
+    private val backups = mutableMapOf<SourceId, Backup>()
+
+    /** A reading of [source] while it does not hold the metric. */
+    fun observe(source: SourceId, time: Long, total: Double) {
+        if (source == active) return
+        val reading = Reading(time, total)
+        val anchor = countedUntil.let { it == null || time <= it }
+        val backup = backups[source]
+        if (backup == null) {
+            backups[source] = Backup(reading.takeIf { anchor }, reading)
+        } else {
+            if (anchor) backup.anchor = reading
+            backup.latest = reading
+        }
+    }
+
+    /** The metric now comes from [source]: continue from its anchor, keep the old source as a backup. */
+    fun switchTo(source: SourceId?) {
+        val previous = active
+        val reading = last
+        if (previous != null && reading != null) backups[previous] = Backup(reading, reading)
+        active = source
+        last = source?.let { backups.remove(it) }?.let { it.anchor ?: it.latest }
+        bridged = last != null
     }
 
     fun update(time: Long, total: Double, timeline: RunTimeline): DistanceStep? {
-        val previousTime = lastTime
-        val delta = total - lastTotal
-        lastTime = time
-        lastTotal = total
-        if (previousTime == null || delta < 0.0 || !timeline.isActiveBetween(previousTime, time)) {
-            return null
+        val previous = last
+        val bridge = bridged
+        last = Reading(time, total)
+        bridged = false
+        if (previous == null || !continues(previous, time, total, timeline, bridge)) return null
+        val from = maxOf(previous.time, countedUntil ?: previous.time).coerceAtMost(time)
+        val share = if (time >
+            previous.time
+        ) {
+            (time - from).toDouble() / (time - previous.time)
+        } else {
+            1.0
         }
-        val nanos = timeline.timerAt(time) - timeline.timerAt(previousTime)
-        val moving = nanos > 0 && delta / (nanos / NANOS_PER_SECOND) >= minMovingSpeed
-        return DistanceStep(delta, if (moving) nanos else 0L)
+        val meters = (total - previous.total) * share
+        countedUntil = time
+        backups.values.forEach { if (it.latest.time <= time) it.anchor = it.latest }
+        val nanos = timeline.timerAt(time) - timeline.timerAt(from)
+        val moving = nanos > 0 && meters / (nanos / NANOS_PER_SECOND) >= minMovingSpeed
+        return DistanceStep(meters, if (moving) nanos else 0L)
+    }
+
+    /** False when the step starts a new segment: a reset, a pause in between, or an implausible bridge. */
+    private fun continues(
+        previous: Reading,
+        time: Long,
+        total: Double,
+        timeline: RunTimeline,
+        bridge: Boolean
+    ): Boolean = total >= previous.total &&
+        timeline.isActiveBetween(previous.time, time) &&
+        (!bridge || plausible(previous, time, total))
+
+    private fun plausible(from: Reading, time: Long, total: Double): Boolean {
+        val seconds = (time - from.time) / NANOS_PER_SECOND
+        return seconds > 0 && (total - from.total) / seconds <= MAX_BRIDGE_SPEED
+    }
+
+    private companion object {
+        /** m/s, well above any running pace (a 100 m sprint world record averages about 10.4 m/s). */
+        const val MAX_BRIDGE_SPEED = 12.0
     }
 }
 

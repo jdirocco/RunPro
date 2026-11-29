@@ -77,8 +77,9 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   same-boot recovery. With no
   other eligible source a stale source keeps its metric while *silent*: the value and icon clear, no
   switch is recorded, and its late batches (Health Services with the screen off) still count (ADR 0016).
-  The journal stores decisions before admitted samples; recovery/export replay them exactly. Cumulative
-  distance/elevation baselines restart across switches. `RunState.activeSources` drives the HR
+  The journal stores decisions before admitted samples; recovery/export replay them exactly. Elevation
+  baselines restart across switches; distance continues from the new source's own reading at the last
+  counted step (backup distance samples are journaled for this, ADR 0022). `RunState.activeSources` drives the HR
   strap/wrist icon. Defaults, late data and recovery semantics: ADR 0013.
 
 ## IMU capture (`:core:recording` imu / `:core:journal` / `:wear` imu)
@@ -270,7 +271,8 @@ FusedLocationProviderClient ─► FusedLocationPort ─► LocationFixGate (per
   cumulative distance: every fix while the Doppler speed says moving, otherwise only displacements beyond
   twice the combined accuracy, so standing still adds nothing.
 - Arbitration (ADR 0013) prefers Health Services; every hand-over is a recorded switch (R5) and
-  distance baselines restart, so the counters never add up. The warm-up GPS line shows the better of the
+  distance continues across it from each source's own increments, so the counters never add up and the
+  hand-over loses nothing (ADR 0022). The warm-up GPS line shows the better of the
   two (`ExerciseStatus.withLocation`). Decisions: ADR 0019.
 
 ## Low resources (`:core:recording` / `:core:journal`)
