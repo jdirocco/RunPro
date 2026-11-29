@@ -357,3 +357,27 @@ Diagnostics only observe; none of it is an engine input or a recording command.
   `RecordingServiceBleTest` (live battery and saved priorities reaching the engine) cover the watch UI and
   service wiring. Physical conflict warnings, battery readings and watch keyboard rename are the owner
   *Sensor pairing and source priorities check (#18)* in `FIELD_TESTING.md`; no field result is claimed.
+
+## Always-on and battery budget evidence (#26, ADR 0022)
+
+Nothing here is an engine input or a recording command; the recording path, journal and stop policy are
+unchanged (R1/R2/R4/R7).
+
+- `AmbientRefreshTest` (`:core:recording`) checks at most one redraw per 10 s from a once-a-second run,
+  immediate redraws on pause, lap, stop, journal failure and resource warnings, the system ambient update,
+  and that only a warm-up or a run stays on the always-on screen.
+- `BatteryBudgetTest` (`:core:recording`) drives the real state machine: 6 % in 1 h is within the 8 %/h
+  budget, 8 % is over, no rate before 15 minutes, pauses counted, the warm-up not measured, the stopped
+  run keeping its measurement, charging versus a 1 % wobble, a new run measured from its own start, and the
+  sensor-log line.
+- `AmbientRunScreenTest` (`:wear`) checks the always-on screen content without any clickable control,
+  redraws throttled to 10 s through `AmbientRunHost`, immediate pause and system updates, burn-in shifts
+  and the h:min clock. `AlwaysOnTest` runs a real service and activity: the Ongoing Activity is posted
+  with its touch intent to `MainActivity`, the tile state follows the phases, the battery use is published
+  and logged at the stop, the ambient callback swaps the run screen for the always-on screen and back
+  during a run and leaves it outside a run, and the tile's **Get ready** sends `PREPARE` once bound but
+  never during a run (R1: a recording run is never reset from the tile). `RunTileTest` checks the tile
+  layout and launch extras per phase.
+- Physical results (always-on readability, redraw cadence on the AMOLED, tile on the watch, and the 1 h
+  battery use with GPS and a strap) are the owner *Always-on and battery budget check (#26)* in
+  `FIELD_TESTING.md`; no field result is claimed.

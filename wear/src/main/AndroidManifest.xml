@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Always-on run screen (#26): the ambient controller keeps the CPU awake for its updates. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Runtime permissions; see AndroidPermissions for the mapping per API level. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -56,9 +58,11 @@
             android:name="com.google.android.wearable.standalone"
             android:value="true" />
 
+        <!-- singleTop: the start tile and the notification reach the open run screen (#26). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:taskAffinity="${applicationId}">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -75,6 +79,22 @@
             android:name=".RecordingService"
             android:exported="false"
             android:foregroundServiceType="health|location|connectedDevice" />
+
+        <!-- Start tile (#26, ADR 0022): opens MainActivity, which gets ready like the button. -->
+        <service
+            android:name=".tile.RunTileService"
+            android:description="@string/tile_description"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="@string/tile_label"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/ic_launcher" />
+        </service>
 
         <!-- Phone sync (#30): Play services wakes it when the phone app becomes reachable. -->
         <service

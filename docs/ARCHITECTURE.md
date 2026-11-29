@@ -405,3 +405,25 @@ WatchSensorLog (runpro-sensor-log) ─► files/sensor-log    DiagnosticsExport 
 - `DiagnosticsBundle`/`DiagnosticsUpload`/`DiagnosticsInbox` (`:core:sync`) zip and transfer one bundle;
   the phone publishes it only when size and SHA-256 match the offer. `./gradlew :tools:replay:traceReport`
   plays the exported traces back (`--gzip` for `testdata/traces/`). Decisions: ADR 0021.
+
+## Always-on screen, start tile and battery budget (`:core:recording` / `:wear`, #26)
+
+```
+RecordingService.onProcessed (engine thread) ─► BatteryBudget ─► LocalBinder.battery ─► run summary
+       │                                            └─► sensor log line at the stop ("battery 92% -> 86% ...")
+       ├─► RunTileState.phase ─► RunTileService (Get ready / Back to the run) ─► MainActivity (extra)
+       ▼                                                                        │ PREPARE once bound,
+LocalBinder.state ─► MainActivity ─┬─ interactive: RunProScreen               │ permitted, no run
+                                   └─ ambient (AmbientLifecycleObserver): AmbientRunHost ◄─ AmbientRefresh
+```
+
+- Ambient: only a warm-up or a run stays on the always-on screen; otherwise RunPro gives the screen back
+  to the watch face. `AmbientRunHost` is black, without controls, with time in h:min, distance, current
+  pace and HR. `AmbientRefresh` (pure) redraws at most every 10 s, at once on phase, lap, journal or
+  resource-warning changes, and at each system ambient update; burn-in protection shifts the content by up
+  to 4 dp. Interactive screens keep their saved state (data page) across ambient. Without the Wear shared
+  library the observer is skipped and the watch face with the Ongoing Activity chip (ADR 0007) is shown.
+- Tile: `RunTileService` shows **Get ready** without a run, the phase and **Back to the run** during one.
+  It only opens `MainActivity`; the activity sends `PREPARE` like the button, never during a run.
+- Battery budget: `BatteryBudget` (pure) measures percent per hour from the engine's own battery input and
+  run `elapsed` (pauses included), after 15 min, against 8 %/h; charging gives no rate. Decisions: ADR 0022.

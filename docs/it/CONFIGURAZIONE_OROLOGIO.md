@@ -375,6 +375,28 @@ adb exec-out run-as com.runpro.wear tar -c files/imu > imu.tar && tar -xf imu.ta
 
 La prova per il consumo di batteria e le corse di riferimento è F10 in `docs/FIELD_TESTING.md`.
 
+### Schermo sempre acceso, riquadro e batteria
+
+**Schermo sempre acceso.** Per vedere la corsa a polso abbassato attiva sull'orologio
+**Impostazioni → Display → Always On Display**. Durante la preparazione e la corsa RunPro resta allora
+sullo schermo in modalità a basso consumo: sfondo nero, nessun pulsante, tempo in ore e minuti (h:min,
+senza secondi), distanza, passo attuale e battito. Lo schermo si aggiorna al massimo ogni 10 secondi
+(subito per pausa, giro e avvisi di batteria o memoria); il contenuto si sposta di pochi pixel ogni
+minuto per non segnare lo schermo. Tocca o alza il polso per tornare alla schermata normale, sulla stessa
+pagina dati. Fuori da una corsa RunPro lascia lo schermo al quadrante. Durante la corsa l'icona di RunPro
+sul quadrante (Ongoing Activity) riporta sempre alla corsa.
+
+**Riquadro (tile) "Avvia una corsa".** Aggiungilo dal quadrante: scorri a destra fino in fondo, tocca
+**+** e scegli **Avvia una corsa** di RunPro. Senza corsa mostra **Preparati**: un tocco apre RunPro e
+avvia la preparazione (GPS e battito), come il pulsante, solo se i permessi ci sono. Durante una corsa
+mostra lo stato e **Torna alla corsa**, e il tocco apre soltanto la corsa: non ne avvia mai un'altra.
+
+**Consumo di batteria.** Il riepilogo della corsa mostra la batteria all'inizio e alla fine e, dopo
+almeno 15 minuti, il consumo in %/h (obiettivo: meno di 8 %/h con GPS e fascia). Se l'orologio si ricarica
+durante la corsa il consumo non viene calcolato. La stessa riga è nel log dei sensori esportato
+(`battery 92% -> 86% in 1:00:12: 6.0 %/h ...`). La prova è *Always-on and battery budget check (#26)*
+in `docs/FIELD_TESTING.md`; i risultati fisici devono ancora essere verificati.
+
 ## 8. Prima di una prova sul campo
 
 Segui `docs/FIELD_TESTING.md`. In breve:
