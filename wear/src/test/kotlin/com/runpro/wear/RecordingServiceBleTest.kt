@@ -9,7 +9,11 @@ import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.PairedSensor
 import com.runpro.core.model.HeartRate
 import com.runpro.core.model.Metric
+import com.runpro.core.model.RunSettings
+import com.runpro.core.model.SourcePreference
+import com.runpro.core.model.SourcePriorities
 import com.runpro.core.model.Timestamp
+import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.wear.ble.FakeGattPort
@@ -118,6 +122,9 @@ class RecordingServiceBleTest {
             } == true
         }
         assertEquals("Strap", binder.diagnostics.value.first().name)
+        await("strap battery in live view") {
+            binder.diagnostics.value.firstOrNull()?.batteryPercent == 82
+        }
 
         strap.drop(133)
         val log = WatchStorage.sensorLog(app)
@@ -137,6 +144,25 @@ class RecordingServiceBleTest {
         create()
         Thread.sleep(100)
         assertTrue(ports.isEmpty())
+    }
+
+    @Test
+    fun `saved source priorities reach the recording engine on start`() {
+        val priorities = SourcePriorities(
+            heartRate = SourcePreference.WATCH_FIRST,
+            distance = SourcePreference.WATCH_FIRST
+        )
+        WorkoutPreferences.save(
+            app,
+            WorkoutSettings(runSettings = RunSettings(sourcePriorities = priorities))
+        )
+        val service = create()
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        await("running with saved source priorities") {
+            binder.state.value.phase == RunPhase.RUNNING &&
+                binder.state.value.workoutSettings.runSettings.sourcePriorities == priorities
+        }
+        WorkoutPreferences.save(app, WorkoutSettings())
     }
 
     private companion object {

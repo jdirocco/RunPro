@@ -67,7 +67,8 @@ class SensorDiagnosticsTest {
                     BleConnectionState.BACKOFF,
                     rssi = -71,
                     drops = 2,
-                    reconnects = 1
+                    reconnects = 1,
+                    batteryPercent = 84
                 )
             )
         )
@@ -77,6 +78,7 @@ class SensorDiagnosticsTest {
         assertEquals("Strap", strap.name)
         assertEquals(BleConnectionState.BACKOFF, strap.link)
         assertEquals(-71, strap.rssi)
+        assertEquals(84, strap.batteryPercent)
         assertEquals(2, strap.drops)
         assertEquals(1, strap.reconnects)
         assertEquals("sensor_disconnected status=133", strap.lastEvent)

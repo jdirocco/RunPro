@@ -211,6 +211,7 @@
     <string name="diagnostics_none">No sensor data yet. Sources appear from Get ready.</string>
     <string name="diagnostics_link">Link: %1$s</string>
     <string name="diagnostics_rssi">RSSI: %1$d dBm</string>
+    <string name="diagnostics_battery">Battery: %1$d%%</string>
     <string name="diagnostics_reconnects">Drops %1$d · reconnects %2$d</string>
     <string name="diagnostics_last_sample">Last sample %1$s s ago (%2$d)</string>
     <string name="diagnostics_no_sample">No samples yet</string>

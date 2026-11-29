@@ -340,3 +340,20 @@ Diagnostics only observe; none of it is an engine input or a recording command.
 - `DiagnosticsScreenTest` and `WatchBleTest` cover the screen (rows, export only outside a run, results)
   and the BLE observer with RSSI. Physical RSSI values, MediaStore on the owner's phone and transfer time
   are the owner *Diagnostics and sensor log check (#20)* in `FIELD_TESTING.md`; no field result is claimed.
+
+## Sensor pairing and source priorities evidence (#18, ADR 0022)
+
+- R2/R4/R5: `SourcePrioritiesTest` (`:core:model`) checks external-first defaults, per-metric updates, JSON
+  round-trip and additive legacy journal decoding. `SourcePrioritiesRecordingTest` (`:core:recording`) checks
+  watch-first HR and GPS-first distance with independent footpod cadence/speed, automatic fallback and return
+  without pausing (R4), recorded `SourceSwitched` events (R5), mid-run immutability, and same-boot journal
+  recovery preserving configured priorities (R2).
+- R4/R8: `BleSensorLinkTest` verifies optional Battery Level (`0x2A19`) reads once streaming starts, battery
+  notifications, drop reset, and that a throwing/missing battery read never interrupts streaming or R8
+  reconnect timing. `AndroidGattPortTest` checks API 30 and API 34 posted `onCharacteristicRead`.
+  `BleSensorProbeTest` verifies single-shot RSSI + battery reads, timeout warnings and guaranteed GATT close.
+- `PairedSensorsTest` (`rename`), `SensorInspectionTest` (`signalStrength`, `assessSensorWarning`),
+  `SensorDiagnosticsTest` (battery propagation), `SensorScreenTest`, `SensorActivityTest` and
+  `RecordingServiceBleTest` (live battery and saved priorities reaching the engine) cover the watch UI and
+  service wiring. Physical conflict warnings, battery readings and watch keyboard rename are the owner
+  *Sensor pairing and source priorities check (#18)* in `FIELD_TESTING.md`; no field result is claimed.

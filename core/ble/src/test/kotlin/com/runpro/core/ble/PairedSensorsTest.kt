@@ -113,4 +113,30 @@ class PairedSensorsTest {
             PairedSensors.encode(listOf(stryd))
         assertEquals(listOf(stryd), PairedSensors.decode(text))
     }
+
+    @Test
+    fun `renaming updates only the matching sensor name and survives persistence`() {
+        val renamed = PairedSensors.rename(
+            listOf(strap, footpod),
+            BleSensorKind.HEART_RATE,
+            "  My\nPolar  "
+        )
+        assertEquals(
+            listOf(strap.copy(name = "My Polar"), footpod),
+            renamed
+        )
+        assertEquals(renamed, PairedSensors.decode(PairedSensors.encode(renamed)))
+
+        // Blank clears the custom name; missing kind leaves the list unchanged.
+        val cleared = PairedSensors.rename(renamed, BleSensorKind.HEART_RATE, "   ")
+        assertEquals(null, cleared.first().name)
+        assertEquals(strap.address, cleared.first().address)
+        assertEquals(strap.associationId, cleared.first().associationId)
+        assertEquals(cleared, PairedSensors.rename(cleared, BleSensorKind.STRYD, "Ignored"))
+
+        // Very long names are capped so the watch UI stays readable.
+        val longName = "A".repeat(80)
+        val capped = PairedSensors.rename(listOf(footpod), BleSensorKind.FOOTPOD, longName)
+        assertEquals(PairedSensors.MAX_NAME_LENGTH, capped.single().name!!.length)
+    }
 }

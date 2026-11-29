@@ -9,6 +9,7 @@ import com.runpro.core.ble.BleLinkStatus
 import com.runpro.core.ble.BleLogLine
 import com.runpro.core.ble.BleSensorLink
 import com.runpro.core.ble.GattDevicePort
+import com.runpro.core.ble.GattUuids
 import com.runpro.core.ble.PairedSensor
 import com.runpro.core.model.SensorListener
 import com.runpro.core.model.Timestamp
@@ -171,6 +172,13 @@ internal class WatchBle(
         override fun rssi(sessionId: Long, rssi: Int) {
             link.rssi(sessionId, rssi, clock())
             publish()
+        }
+
+        override fun characteristicRead(sessionId: Long, characteristic: UUID, value: ByteArray) {
+            if (characteristic == GattUuids.BATTERY_LEVEL) {
+                link.battery(sessionId, value, clock())
+                publish()
+            }
         }
     }
 

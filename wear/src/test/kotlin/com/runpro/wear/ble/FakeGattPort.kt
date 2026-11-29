@@ -33,6 +33,12 @@ internal class FakeGattPort(private val events: GattEvents, private val post: (R
         return true
     }
 
+    /** A strap at a known battery level. */
+    override fun readBattery(sessionId: Long): Boolean {
+        post { events.characteristicRead(sessionId, GattUuids.BATTERY_LEVEL, byteArrayOf(82)) }
+        return true
+    }
+
     fun notify(value: ByteArray) {
         val session = requests.last().sessionId
         post { events.notified(session, GattUuids.HEART_RATE_MEASUREMENT, value) }

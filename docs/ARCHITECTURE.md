@@ -71,7 +71,10 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
 - Source arbitration: per metric a priority list (e.g. HR: strap → wrist; location: Health Services →
   fused location, ADR 0019). A source is *stale* after a
   timeout; the engine switches to the next one and writes a source-switch event (R5). `SourcePolicy`
-  configures priorities/timeouts independently; fresh BLE measurements win by default. With no
+  configures priorities/timeouts independently; fresh BLE measurements win by default, and
+  `RunSettings.sourcePriorities` (`SourcePriorities`, #18, ADR 0022) lets the runner choose external-first
+  or watch-first per metric (HR, cadence, distance, speed) before Start, snapshotted in the journal for
+  same-boot recovery. With no
   other eligible source a stale source keeps its metric while *silent*: the value and icon clear, no
   switch is recorded, and its late batches (Health Services with the screen off) still count (ADR 0016).
   The journal stores decisions before admitted samples; recovery/export replay them exactly. Cumulative
@@ -168,7 +171,13 @@ completes inline and closed sessions stay silent; the first connect uses `autoCo
 `true`. `WatchBle` follows the run phases: links from the warm-up to the stop. Pairing (**Sensors** on
 the setup screen) uses a `CompanionDeviceManager` association where the watch supports it, which also
 grants the companion background rights, and a short filtered scan otherwise or when the chooser fails
-or closes (#115). Decisions: ADR 0018.
+or closes (#115). `SensorActivity` (#18, ADR 0022) also renames paired sensors (`PairedSensors.rename`),
+shows scan RSSI and non-connectable warnings, displays live battery/RSSI from `RecordingService` during a
+run or runs a bounded single-shot `BleSensorProbe` outside a run, warns when a sensor is connected to
+another watch app or bonded in system Bluetooth (`BleSystemInspection` / `assessSensorWarning`), and
+edits per-metric `SourcePriorities` saved in `WorkoutPreferences`. `BleSensorLink` optionally reads
+Battery Level (`0x2A19`) once streaming starts (refreshed every 5 min, best-effort) and exposes it on
+`BleLinkStatus` and `SourceDiagnostic`. Decisions: ADR 0018, ADR 0022.
 
 ## Journal format (`:core:journal`)
 

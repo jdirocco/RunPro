@@ -226,7 +226,11 @@ controllata degli avvisi e dello stop automatico è F11 in `docs/FIELD_TESTING.m
    restare attiva in background; altrimenti, o se quella finestra si chiude subito (succede sul Galaxy
    Watch 5 Pro), RunPro cerca da sé per 15 secondi e mostra i sensori trovati: tocca la tua fascia. Serve
    il permesso **Dispositivi nelle vicinanze**. Si tiene una fascia e un solo sensore al piede (footpod
-   oppure Stryd: per cambiarlo, prima **Dimentica** quello associato); **Dimentica** li toglie. Lo Stryd
+   oppure Stryd: per cambiarlo, prima **Dimentica** quello associato); da **Sensori** puoi anche
+   **Rinomina**re un sensore, fare **Controlla batteria e segnale** (mostra batteria, segnale dBm ed
+   eventuali avvisi se il sensore risulta collegato a un'altra app o abbinato nel Bluetooth dell'orologio)
+   e aprire **Priorità fonti** per scegliere per ogni metrica (FC, cadenza, distanza, passo) se preferire
+   il sensore esterno o l'orologio/GPS (l'altra fonte resta di riserva automatica). **Dimentica** li toglie. Lo Stryd
    dà passo, cadenza, distanza e potenza; le altre metriche Stryd (form power, tempo di contatto,
    oscillazione verticale, rigidità) non sono ancora lette (#125). La prova è F14 in `docs/FIELD_TESTING.md`.
    RunPro si collega alla fascia da **Preparati** fino allo stop: una nuova associazione vale dal

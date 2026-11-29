@@ -65,6 +65,7 @@ private fun SourceRow(row: SourceDiagnostic) {
             add(stringResource(R.string.diagnostics_link, it.name.lowercase(Locale.ROOT)))
         }
         row.rssi?.let { add(stringResource(R.string.diagnostics_rssi, it)) }
+        row.batteryPercent?.let { add(stringResource(R.string.diagnostics_battery, it)) }
         if (row.link != null) {
             add(stringResource(R.string.diagnostics_reconnects, row.drops, row.reconnects))
         }

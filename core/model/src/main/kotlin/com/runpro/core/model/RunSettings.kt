@@ -64,7 +64,8 @@ data class RunSettings(
     val countdownSeconds: Int = 0,
     val debugTrace: Boolean = false,
     val hrZoneMethod: HrZoneMethod = HrZoneMethod.MAX_HR,
-    val alerts: AlertSettings = AlertSettings()
+    val alerts: AlertSettings = AlertSettings(),
+    val sourcePriorities: SourcePriorities = SourcePriorities()
 ) {
     init {
         require(countdownSeconds in 0..MAX_COUNTDOWN_SECONDS)

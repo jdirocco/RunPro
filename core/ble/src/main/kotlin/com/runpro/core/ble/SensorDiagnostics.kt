@@ -25,7 +25,8 @@ data class SourceDiagnostic(
     val link: BleConnectionState? = null,
     val rssi: Int? = null,
     val drops: Int = 0,
-    val reconnects: Int = 0
+    val reconnects: Int = 0,
+    val batteryPercent: Int? = null
 )
 
 /**
@@ -78,7 +79,8 @@ class SensorDiagnostics {
                 link = status.state,
                 rssi = status.rssi,
                 drops = status.drops,
-                reconnects = status.reconnects
+                reconnects = status.reconnects,
+                batteryPercent = status.batteryPercent
             )
         }
         val pairedIds = current.map { it.sensor.source }.toSet()

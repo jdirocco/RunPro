@@ -66,6 +66,8 @@ data class PairedSensor(
 
 /** The paired sensors as one preference string, one per slot: `KIND|ADDRESS|ASSOCIATION|NAME` lines. */
 object PairedSensors {
+    /** Maximum length of a user-assigned sensor name so it remains readable on a round watch. */
+    const val MAX_NAME_LENGTH = 32
     private const val FIELDS = 4
 
     fun encode(sensors: List<PairedSensor>): String = sensors.joinToString("\n") {
@@ -83,6 +85,23 @@ object PairedSensors {
      */
     fun pair(sensors: List<PairedSensor>, sensor: PairedSensor): List<PairedSensor> =
         sensors.filter { it.kind.slot != sensor.kind.slot && it.address != sensor.address } + sensor
+
+    /**
+     * Renames the paired sensor of [kind], collapsing line breaks and trimming whitespace (#18).
+     * Blank or null clears the custom name. Keeps address, kind and association unchanged.
+     */
+    fun rename(
+        sensors: List<PairedSensor>,
+        kind: BleSensorKind,
+        name: String?
+    ): List<PairedSensor> {
+        val cleaned = name
+            ?.replace(Regex("[\\r\\n]+"), " ")
+            ?.trim()
+            ?.take(MAX_NAME_LENGTH)
+            ?.takeIf { it.isNotEmpty() }
+        return sensors.map { if (it.kind == kind) it.copy(name = cleaned) else it }
+    }
 
     fun forget(sensors: List<PairedSensor>, kind: BleSensorKind): List<PairedSensor> =
         sensors.filter { it.kind != kind }

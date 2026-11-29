@@ -320,3 +320,20 @@ report. JVM/Robolectric coverage does not claim physical acceptance or bezel tim
 
 Report actual vibration distinguishability, screen-off behaviour and alert timing in a field report.
 JVM/Robolectric and replay tests do not claim physical watch results.
+
+## Sensor pairing and source priorities check (#18)
+
+1. Open **Sensors** before a run. Tap **Pair HR strap** (and **Pair footpod** or **Pair Stryd** if
+   available): confirm found devices list signal strength (`dBm`) and flag any non-connectable sensor.
+   Add the strap (and footpod).
+2. Tap **Rename** on a paired sensor, enter a custom name (or tap a preset), **Save**, close and reopen
+   **Sensors**: confirm the new name persists and appears in **Diagnostics** during warm-up.
+3. Tap **Check battery & signal** while the strap is awake: confirm battery % (if supported by the sensor)
+   and RSSI appear. Connect the strap to Samsung Health or your phone and check again: confirm RunPro warns
+   that the sensor appears connected to another app/device (or not responding).
+4. Open **Source priorities**: set **HR: Wrist → Strap** (or **Distance: GPS → Footpod** with a footpod),
+   then start a run. Confirm the chosen source wins when both report, falls back automatically when lost
+   without pausing (R4), and records the switch in the FIT file (R5). Restore preferred priorities afterwards.
+
+Report observed battery/RSSI values, conflict warning behaviour and priority switches in a field report.
+JVM/Robolectric tests do not claim physical watch results.
