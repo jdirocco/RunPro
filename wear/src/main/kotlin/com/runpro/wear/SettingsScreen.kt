@@ -9,10 +9,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
-import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
+import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.RunSettings
+import com.runpro.wear.theme.RunProScaffold
+import com.runpro.wear.theme.RunProTheme
 
 /** Pre-run settings, saved immediately by the host. Numeric editors commit only on Save. */
 @Composable
@@ -32,8 +33,8 @@ internal fun SettingsScreen(
             else -> close()
         }
     }
-    MaterialTheme {
-        ScreenScaffold {
+    RunProTheme(theme = settings.theme) {
+        RunProScaffold {
             if (field != null) {
                 ProfileEditor(settings, field, update) { editing = null }
             } else if (showingZonesAlerts) {
@@ -42,6 +43,7 @@ internal fun SettingsScreen(
                 ScalingLazyColumn {
                     item { Paragraph(stringResource(R.string.settings_title)) }
                     item { Paragraph(stringResource(R.string.settings_next_run)) }
+                    item { ThemeButton(settings, update) }
                     item { UnitsButton(settings, update) }
                     ProfileField.entries.forEach { entry ->
                         item {
@@ -106,6 +108,17 @@ private fun profileValue(settings: RunSettings, field: ProfileField): String {
 
         ProfileField.WEIGHT -> profile.weightKg?.let { weightLabel(it, settings.units) }
     } ?: stringResource(R.string.settings_not_set)
+}
+
+@Composable
+private fun ThemeButton(settings: RunSettings, update: (RunSettings) -> Unit) {
+    val dark = settings.theme == DisplayTheme.DARK
+    val name = stringResource(
+        if (dark) R.string.settings_theme_dark else R.string.settings_theme_light
+    )
+    WideButton(stringResource(R.string.settings_theme, name)) {
+        update(settings.copy(theme = if (dark) DisplayTheme.LIGHT else DisplayTheme.DARK))
+    }
 }
 
 @Composable

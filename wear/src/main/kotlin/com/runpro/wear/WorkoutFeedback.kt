@@ -3,10 +3,18 @@ package com.runpro.wear
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,8 +22,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.runpro.core.model.RunId
@@ -23,6 +35,8 @@ import com.runpro.core.recording.LapTotals
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.WorkoutStage
+import com.runpro.wear.theme.RunProSpacing
+import com.runpro.wear.theme.RunProTheme
 import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -90,23 +104,22 @@ internal class WorkoutFeedback(context: Context) {
 @Composable
 internal fun WorkoutCountdown(state: RunState) {
     val progress = state.workout ?: return
-    if (progress.completed) {
-        Text(stringResource(R.string.workout_complete))
-        return
-    }
-    val label = stringResource(
-        when (progress.stage) {
-            WorkoutStage.WARM_UP -> R.string.workout_warm_up
-            WorkoutStage.WORK -> R.string.workout_work
-            WorkoutStage.RECOVERY -> R.string.workout_recovery
-            WorkoutStage.COOL_DOWN -> R.string.workout_cool_down
-        }
-    )
-    val remaining = progress.remainingTime?.let {
-        // Round up so a stage never shows 0:00 before the transition.
-        clock(ceil(it.inWholeMilliseconds / 1000.0).toInt().seconds)
-    } ?: stringResource(R.string.workout_meters, ceil(progress.remainingMeters ?: 0.0).toInt())
-    Text(
+    val palette = RunProTheme.palette
+    val text = if (progress.completed) {
+        stringResource(R.string.workout_complete)
+    } else {
+        val label = stringResource(
+            when (progress.stage) {
+                WorkoutStage.WARM_UP -> R.string.workout_warm_up
+                WorkoutStage.WORK -> R.string.workout_work
+                WorkoutStage.RECOVERY -> R.string.workout_recovery
+                WorkoutStage.COOL_DOWN -> R.string.workout_cool_down
+            }
+        )
+        val remaining = progress.remainingTime?.let {
+            // Round up so a stage never shows 0:00 before the transition.
+            clock(ceil(it.inWholeMilliseconds / 1000.0).toInt().seconds)
+        } ?: stringResource(R.string.workout_meters, ceil(progress.remainingMeters ?: 0.0).toInt())
         stringResource(
             R.string.workout_progress,
             label,
@@ -114,7 +127,22 @@ internal fun WorkoutCountdown(state: RunState) {
             progress.repetitions,
             remaining
         )
-    )
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(palette.infoContainer, MaterialTheme.shapes.medium)
+            .border(RunProSpacing.hairline, palette.info, MaterialTheme.shapes.medium)
+            .padding(horizontal = RunProSpacing.md, vertical = RunProSpacing.sm),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall,
+            color = palette.onInfoContainer,
+            textAlign = TextAlign.Center
+        )
+    }
 }
 
 /**
@@ -126,24 +154,45 @@ internal fun LapSummaryPopup(state: RunState) {
     val lap = lapToSummarize(state)
     var dismissed by remember(state.run?.id) { mutableStateOf<Int?>(null) }
     if (lap == null || lap.lap.index == dismissed) return
+    LapSummaryOverlayCard(lap = lap, onDismiss = { dismissed = lap.lap.index })
+}
+
+@Composable
+internal fun LapSummaryOverlayCard(lap: LapTotals, onDismiss: () -> Unit) {
+    val accent = RunProTheme.palette.info
     // An in-tree overlay instead of a dialog window: always on top of the run screen, tap dismisses.
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .clickable { dismissed = lap.lap.index },
+            .border(RunProSpacing.overlayAccentBar, accent, CircleShape)
+            .testTag("lap-popup")
+            .clickable(onClick = onDismiss)
+            .padding(LAP_OVERLAY_PADDING.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            stringResource(
-                R.string.workout_lap_summary,
-                lap.lap.index + 1,
-                lap.totals.distance.meters.toInt(),
-                clock(lap.totals.timer)
-            ),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(RunProSpacing.sm)
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_lap),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(accent),
+                modifier = Modifier.size(LAP_ICON_SIZE.dp)
+            )
+            Text(
+                text = stringResource(
+                    R.string.workout_lap_summary,
+                    lap.lap.index + 1,
+                    lap.totals.distance.meters.toInt(),
+                    clock(lap.totals.timer)
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
@@ -157,3 +206,5 @@ internal fun lapToSummarize(state: RunState): LapTotals? {
 }
 
 private val LAP_POPUP = 5.seconds
+private const val LAP_OVERLAY_PADDING = 20
+private const val LAP_ICON_SIZE = 26

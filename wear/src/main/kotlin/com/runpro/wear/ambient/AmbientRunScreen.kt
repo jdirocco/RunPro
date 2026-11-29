@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
@@ -28,6 +29,7 @@ import com.runpro.core.recording.display.AmbientRefresh
 import com.runpro.wear.DataField
 import com.runpro.wear.R
 import com.runpro.wear.fieldValue
+import com.runpro.wear.theme.RunProTheme
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.StateFlow
 
@@ -57,35 +59,38 @@ fun AmbientRunHost(
 
 @Composable
 fun AmbientRunScreen(state: RunState, display: AmbientDisplay) {
-    // Low-bit screens show only full white; others get a dimmer label colour.
-    val dim = if (display.lowBit) Color.White else Color(DIM_GREY)
-    val shift = burnInShift(display)
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .testTag(AMBIENT_TAG),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier.offset(shift.first.dp, shift.second.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+    // Always-on stays strictly dark/OLED low-pixel, never adopting the interactive light theme (#26, #130).
+    RunProTheme(theme = DisplayTheme.DARK) {
+        // Low-bit screens show only full white; others get a dimmer label colour.
+        val dim = if (display.lowBit) Color.White else Color(DIM_GREY)
+        val shift = burnInShift(display)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .testTag(AMBIENT_TAG),
+            contentAlignment = Alignment.Center
         ) {
-            Text(stringResource(phaseText(state.phase)), color = dim)
-            Text(
-                ambientClock(state.totals.timer),
-                color = Color.White,
-                style = MaterialTheme.typography.displayMedium
-            )
-            Text(stringResource(R.string.ambient_time_unit), color = dim)
-            val imperial = state.workoutSettings.runSettings.units == DisplayUnits.IMPERIAL
-            AMBIENT_FIELDS.forEach { field ->
+            Column(
+                modifier = Modifier.offset(shift.first.dp, shift.second.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(stringResource(phaseText(state.phase)), color = dim)
                 Text(
-                    "${fieldValue(field, state)} ${stringResource(unitOf(field, imperial))}",
+                    ambientClock(state.totals.timer),
                     color = Color.White,
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.displayMedium
                 )
+                Text(stringResource(R.string.ambient_time_unit), color = dim)
+                val imperial = state.workoutSettings.runSettings.units == DisplayUnits.IMPERIAL
+                AMBIENT_FIELDS.forEach { field ->
+                    Text(
+                        "${fieldValue(field, state)} ${stringResource(unitOf(field, imperial))}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
             }
         }
     }

@@ -128,6 +128,9 @@
     <string name="settings_units">Units: %1$s</string>
     <string name="settings_metric">Metric</string>
     <string name="settings_imperial">Imperial</string>
+    <string name="settings_theme">Theme: %1$s</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
     <string name="settings_max_hr">Max HR: %1$s</string>
     <string name="settings_resting_hr">Resting HR: %1$s</string>
     <string name="settings_weight">Weight: %1$s</string>

@@ -13,7 +13,6 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.PairedSensor
@@ -22,11 +21,14 @@ import com.runpro.core.ble.SensorCheckResult
 import com.runpro.core.ble.SensorWarning
 import com.runpro.core.ble.SignalStrength
 import com.runpro.core.ble.signalStrength
+import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.SourcePriorities
 import com.runpro.wear.Paragraph
 import com.runpro.wear.QuietButton
 import com.runpro.wear.R
 import com.runpro.wear.WideButton
+import com.runpro.wear.theme.RunProScaffold
+import com.runpro.wear.theme.RunProTheme
 
 /**
  * What the sensors screen shows (#17, #18): paired sensors, scan results with signal/connectability,
@@ -41,7 +43,8 @@ data class SensorScreenState(
     val statuses: Map<String, SensorCheckResult> = emptyMap(),
     val checkingAddress: String? = null,
     val runActive: Boolean = false,
-    val priorities: SourcePriorities = SourcePriorities()
+    val priorities: SourcePriorities = SourcePriorities(),
+    val theme: DisplayTheme = DisplayTheme.DARK
 )
 
 class SensorActions(
@@ -72,8 +75,8 @@ fun SensorScreen(state: SensorScreenState, actions: SensorActions) {
             else -> actions.close()
         }
     }
-    MaterialTheme {
-        ScreenScaffold {
+    RunProTheme(state.theme) {
+        RunProScaffold {
             when {
                 activeRename != null -> RenameSensorScreen(
                     sensor = activeRename,

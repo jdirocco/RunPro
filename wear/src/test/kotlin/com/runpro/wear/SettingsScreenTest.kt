@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.wear.compose.material3.MaterialTheme
+import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.RunSettings
 import org.junit.Assert.assertEquals
@@ -52,6 +53,16 @@ class SettingsScreenTest {
         compose.onNodeWithText("Max HR: 191").performClick()
         compose.onNodeWithText("Clear value").performClick()
         compose.onNodeWithText("Max HR: Not set").assertIsDisplayed()
+    }
+
+    @Test
+    fun `theme setting toggles between dark and light`() {
+        var settings by mutableStateOf(RunSettings())
+        compose.setContent { SettingsScreen(settings, { settings = it }, {}) }
+        compose.onNodeWithText("Theme: Dark").assertIsDisplayed().performClick()
+        assertEquals(DisplayTheme.LIGHT, settings.theme)
+        compose.onNodeWithText("Theme: Light").assertIsDisplayed().performClick()
+        assertEquals(DisplayTheme.DARK, settings.theme)
     }
 
     @Test

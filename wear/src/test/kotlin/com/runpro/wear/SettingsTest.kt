@@ -2,6 +2,7 @@ package com.runpro.wear
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.PauseReason
 import com.runpro.core.model.RunSettings
@@ -31,7 +32,8 @@ class SettingsTest {
                     UserProfile(190, 50, 72.5),
                     true,
                     5,
-                    true
+                    true,
+                    theme = DisplayTheme.LIGHT
                 )
             )
         WorkoutPreferences.save(app, settings)

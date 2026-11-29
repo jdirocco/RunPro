@@ -62,5 +62,13 @@ private fun paceZone(state: RunState): Int? = state.current.pace
     ?.takeIf { it.secondsPerKilometer <= MAX_DISPLAY_PACE_SECONDS_PER_KM }
     ?.let { state.workoutSettings.runSettings.paceZones()?.zoneFor(it) }
 
+/** Active 1..5 zone for a field when zones are configured and a live value exists, else null. */
+internal fun fieldZone(field: DataField, state: RunState): Int? = when (field) {
+    DataField.HEART_RATE, DataField.HR_ZONE -> hrZone(state)?.takeIf { it in 1..MAX_ZONE }
+    DataField.CURRENT_PACE, DataField.PACE_ZONE -> paceZone(state)?.takeIf { it in 1..MAX_ZONE }
+    else -> null
+}
+
+private const val MAX_ZONE = 5
 private const val MAX_DISPLAY_PACE_SECONDS_PER_KM = 1800.0
 private val CLOCK_FORMAT = DateTimeFormatter.ofPattern("HH:mm")

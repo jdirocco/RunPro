@@ -1,15 +1,21 @@
 package com.runpro.wear
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,21 +27,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.TextButton
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.recording.RunState
+import com.runpro.wear.theme.RunProSpacing
+import com.runpro.wear.theme.RunProTheme
+import com.runpro.wear.theme.metricLabelStyle
+import com.runpro.wear.theme.metricValueStyle
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -46,8 +57,11 @@ internal fun DataPage(state: RunState, screens: DataScreens) {
     val selected = page.coerceIn(screens.pages.indices)
     val focus = remember { FocusRequester() }
     val rotary = remember { RotaryPages() }
-    val change: (Int) -> Unit = { direction ->
-        page = Math.floorMod(selected + direction, screens.pages.size)
+    val change = remember(screens.pages.size) {
+        { direction: Int ->
+            page =
+                Math.floorMod(page.coerceIn(screens.pages.indices) + direction, screens.pages.size)
+        }
     }
     val height = (LocalConfiguration.current.screenHeightDp * PAGE_HEIGHT_FRACTION).coerceAtMost(
         MAX_PAGE_HEIGHT
@@ -74,9 +88,7 @@ internal fun DataPage(state: RunState, screens: DataScreens) {
                         drag += amount
                     },
                     onDragEnd = {
-                        if (abs(drag) >=
-                            SWIPE_DISTANCE.dp.toPx()
-                        ) {
+                        if (abs(drag) >= SWIPE_DISTANCE.dp.toPx()) {
                             change(if (drag < 0) 1 else -1)
                         }
                     }
@@ -93,84 +105,171 @@ internal fun DataPage(state: RunState, screens: DataScreens) {
 private fun PageNavigation(page: Int, total: Int, change: (Int) -> Unit) {
     val previousLabel = stringResource(R.string.data_previous_page)
     val nextLabel = stringResource(R.string.data_next_page)
+    val muted = RunProTheme.palette.labelMuted
     Row(
+        modifier = Modifier.height(NAV_HEIGHT.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+        horizontalArrangement = Arrangement.spacedBy(RunProSpacing.xs)
     ) {
-        TextButton(
-            onClick = {
-                change(-1)
-            },
-            modifier = Modifier.testTag("previous-page").semantics {
-                contentDescription =
-                    previousLabel
-            }
-        ) { Text("‹") }
+        PageArrow("‹", previousLabel, "previous-page", muted) { change(-1) }
         Text(
             stringResource(R.string.data_page, page + 1, total),
-            fontSize = 11.sp
+            style = MaterialTheme.typography.labelSmall,
+            color = muted
         )
-        TextButton(
-            onClick = {
-                change(1)
-            },
-            modifier = Modifier.testTag("next-page").semantics {
-                contentDescription = nextLabel
-            }
-        ) { Text("›") }
+        PageArrow("›", nextLabel, "next-page", muted) { change(1) }
     }
 }
 
 @Composable
-private fun DataGrid(fields: List<DataField>, state: RunState, modifier: Modifier) {
-    val rows = when (fields.size) {
-        1, 2 -> fields.map { listOf(it) }
-        3, 5 -> listOf(fields.take(1)) + fields.drop(1).chunked(2)
-        else -> fields.chunked(2)
+private fun PageArrow(
+    symbol: String,
+    description: String,
+    tag: String,
+    color: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .width(NAV_ARROW_WIDTH.dp)
+            .height(NAV_HEIGHT.dp)
+            .testTag(tag)
+            .semantics { contentDescription = description }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, style = MaterialTheme.typography.titleMedium, color = color)
     }
-    Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        rows.forEach { row ->
+}
+
+/**
+ * Glanceable 1–6 field layout with tabular bold numerals, discreet labels, flat 1 dp geometric
+ * dividers, and non-intrusive HR/pace zone indicator bars when zones are configured.
+ */
+@Composable
+internal fun DataGrid(fields: List<DataField>, state: RunState, modifier: Modifier = Modifier) {
+    val rows = fieldRows(fields)
+    val palette = RunProTheme.palette
+    val valueColor = MaterialTheme.colorScheme.onBackground
+    Column(modifier.fillMaxSize().padding(horizontal = GRID_HORIZONTAL_PADDING.dp)) {
+        rows.forEachIndexed { rowIndex, row ->
+            if (rowIndex > 0) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = RunProSpacing.md)
+                        .height(RunProSpacing.hairline)
+                        .background(palette.divider)
+                )
+            }
             Row(
                 Modifier.weight(1f).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                row.forEach { field ->
-                    Column(
-                        Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        val value = fieldValue(field, state)
-                        val baseSize = when {
-                            fields.size == 1 -> 42
-                            fields.size == 5 -> 22
-                            row.size == 1 -> 30
-                            else -> 24
-                        }
-                        val valueSize = min(
-                            baseSize,
-                            (if (row.size == 1) 240 else 120) / value.length.coerceAtLeast(1)
-                        )
-                        Text(
-                            value,
-                            fontSize = valueSize.sp,
-                            lineHeight = valueSize.sp,
-                            maxLines = 1,
-                            textAlign = TextAlign.Center
-                        )
-                        val label = fieldLabel(field, state)
-                        val labelSize = if (row.size > 1 && label.length > 16) 8 else 10
-                        Text(
-                            label,
-                            fontSize = labelSize.sp,
-                            lineHeight = 11.sp,
-                            maxLines = 1,
-                            textAlign = TextAlign.Center
+                row.forEachIndexed { colIndex, field ->
+                    if (colIndex > 0) {
+                        Box(
+                            Modifier
+                                .fillMaxHeight(DIVIDER_HEIGHT_FRACTION)
+                                .width(RunProSpacing.hairline)
+                                .background(palette.divider)
                         )
                     }
+                    DataCell(
+                        field = field,
+                        state = state,
+                        totalFields = fields.size,
+                        columnsInRow = row.size,
+                        valueColor = valueColor,
+                        labelColor = palette.labelMuted,
+                        zoneColor = palette.zoneColor(fieldZone(field, state)),
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DataCell(
+    field: DataField,
+    state: RunState,
+    totalFields: Int,
+    columnsInRow: Int,
+    valueColor: Color,
+    labelColor: Color,
+    zoneColor: Color?,
+    modifier: Modifier
+) {
+    val value = fieldValue(field, state)
+    val label = fieldLabel(field, state)
+    val valueSize = fittedValueSize(totalFields, columnsInRow, value.length)
+    val labelSize = fittedLabelSize(totalFields, columnsInRow, label.length)
+    Column(
+        modifier = modifier.padding(horizontal = CELL_HORIZONTAL_PADDING.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = value,
+            modifier = Modifier.testTag("data-value-${field.name}"),
+            style = metricValueStyle(valueSize),
+            color = valueColor,
+            maxLines = 1,
+            softWrap = false,
+            textAlign = TextAlign.Center
+        )
+        if (zoneColor != null) {
+            Spacer(Modifier.height(ZONE_BAR_GAP.dp))
+            Box(
+                Modifier
+                    .width(RunProSpacing.zoneBarWidth)
+                    .height(RunProSpacing.zoneBarHeight)
+                    .background(zoneColor, RoundedCornerShape(RunProSpacing.zoneBarHeight))
+                    .testTag("zone-bar-${field.name}")
+            )
+        }
+        Spacer(Modifier.height(LABEL_TOP_GAP.dp))
+        Text(
+            text = label,
+            style = metricLabelStyle(labelSize),
+            color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Suppress("MagicNumber")
+private fun fieldRows(fields: List<DataField>): List<List<DataField>> = when (fields.size) {
+    1, 2 -> fields.map { listOf(it) }
+    3, 5 -> listOf(fields.take(1)) + fields.drop(1).chunked(2)
+    else -> fields.chunked(2)
+}
+
+@Suppress("MagicNumber")
+private fun fittedValueSize(totalFields: Int, columnsInRow: Int, valueLength: Int): Int {
+    val baseSize = when {
+        totalFields == 1 -> 46
+        totalFields == 2 -> 34
+        totalFields == 3 && columnsInRow == 1 -> 32
+        totalFields == 5 && columnsInRow == 1 -> 24
+        totalFields >= 6 -> 19
+        totalFields == 5 -> 20
+        else -> 24
+    }
+    val widthBudget = if (columnsInRow == 1) 240 else 120
+    return min(baseSize, widthBudget / valueLength.coerceAtLeast(1))
+}
+
+@Suppress("MagicNumber")
+private fun fittedLabelSize(totalFields: Int, columnsInRow: Int, labelLength: Int): Int = when {
+    totalFields == 1 -> 12
+    columnsInRow > 1 && labelLength > 15 -> 8
+    totalFields >= 5 -> 9
+    else -> 10
 }
 
 @Composable
@@ -214,7 +313,14 @@ internal class RotaryPages {
     }
 }
 
-private const val PAGE_HEIGHT_FRACTION = 0.85f
+private const val PAGE_HEIGHT_FRACTION = 0.88f
 private const val MAX_PAGE_HEIGHT = 280f
 private const val SWIPE_DISTANCE = 24
 private const val ROTARY_INTERVAL_MS = 250
+private const val GRID_HORIZONTAL_PADDING = 10
+private const val CELL_HORIZONTAL_PADDING = 2
+private const val DIVIDER_HEIGHT_FRACTION = 0.72f
+private const val ZONE_BAR_GAP = 2
+private const val LABEL_TOP_GAP = 1
+private const val NAV_HEIGHT = 28
+private const val NAV_ARROW_WIDTH = 36

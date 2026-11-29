@@ -127,6 +127,9 @@
     <string name="settings_units">Unità: %1$s</string>
     <string name="settings_metric">Metriche</string>
     <string name="settings_imperial">Imperiali</string>
+    <string name="settings_theme">Tema: %1$s</string>
+    <string name="settings_theme_dark">Scuro</string>
+    <string name="settings_theme_light">Chiaro</string>
     <string name="settings_max_hr">FC massima: %1$s</string>
     <string name="settings_resting_hr">FC a riposo: %1$s</string>
     <string name="settings_weight">Peso: %1$s</string>

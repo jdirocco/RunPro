@@ -1,5 +1,6 @@
 package com.runpro.wear
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -10,16 +11,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.wear.compose.foundation.lazy.AutoCenteringParams
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
-import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
@@ -30,6 +27,9 @@ import com.runpro.core.recording.service.BatteryAdvice
 import com.runpro.core.recording.service.BatteryUse
 import com.runpro.core.recording.service.RunPermission
 import com.runpro.core.recording.service.ServiceCommand
+import com.runpro.wear.theme.RunProScaffold
+import com.runpro.wear.theme.RunProSpacing
+import com.runpro.wear.theme.RunProTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -62,52 +62,83 @@ fun RunProScreen(
     val listState = key(runKey, screenKey) {
         rememberScalingLazyListState(initialCenterItemIndex = 0)
     }
-    MaterialTheme {
-        ScreenScaffold {
+    val itemGap = if (screenKey == "run" || screenKey == "confirm") {
+        RunProSpacing.controlGap
+    } else {
+        RunProSpacing.sm
+    }
+    RunProTheme(theme = setup.workoutSettings.runSettings.theme) {
+        RunProScaffold {
             ScalingLazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(itemGap),
                 autoCentering = AutoCenteringParams(itemIndex = 0),
-                rotaryScrollableBehavior = if (screenKey ==
-                    "run"
-                ) {
+                rotaryScrollableBehavior = if (screenKey == "run") {
                     null
                 } else {
                     RotaryScrollableDefaults.behavior(listState)
                 }
             ) {
-                when (state.phase) {
-                    RunPhase.IDLE -> startItems(setup, actions)
-
-                    RunPhase.PREPARING -> warmUpItems(
-                        status,
-                        state,
-                        actions = actions,
-                        strapPaired = setup.strapPaired,
-                        countdownSeconds = setup.workoutSettings.runSettings.countdownSeconds
-                    )
-
-                    RunPhase.RUNNING, RunPhase.PAUSED -> if (confirmingStop) {
-                        resourceItems(state, beforeStart = false)
-                        confirmStopItems(
-                            stop = {
-                                confirmingStop = false
-                                actions.command(ServiceCommand.STOP)
-                            },
-                            keepRunning = { confirmingStop = false }
-                        )
-                    } else {
-                        runItems(state, actions, screens, askToStop = { confirmingStop = true })
-                    }
-
-                    RunPhase.STOPPED -> if (summaryDismissed) {
-                        startItems(setup, actions)
-                    } else {
-                        summaryItems(state, batteryUse, done = { summaryDismissed = true })
-                    }
-                }
+                phaseItems(
+                    state = state,
+                    status = status,
+                    setup = setup,
+                    actions = actions,
+                    screens = screens,
+                    batteryUse = batteryUse,
+                    confirmingStop = confirmingStop,
+                    summaryDismissed = summaryDismissed,
+                    onConfirmStopChange = { confirmingStop = it },
+                    onDismissSummary = { summaryDismissed = true }
+                )
             }
             if (!confirmingStop) RunOverlays(state)
+        }
+    }
+}
+
+@Suppress("LongParameterList")
+private fun ScalingLazyListScope.phaseItems(
+    state: RunState,
+    status: ExerciseStatus,
+    setup: SetupState,
+    actions: SetupActions,
+    screens: DataScreens,
+    batteryUse: BatteryUse?,
+    confirmingStop: Boolean,
+    summaryDismissed: Boolean,
+    onConfirmStopChange: (Boolean) -> Unit,
+    onDismissSummary: () -> Unit
+) {
+    when (state.phase) {
+        RunPhase.IDLE -> startItems(setup, actions)
+
+        RunPhase.PREPARING -> warmUpItems(
+            status,
+            state,
+            actions = actions,
+            strapPaired = setup.strapPaired,
+            countdownSeconds = setup.workoutSettings.runSettings.countdownSeconds
+        )
+
+        RunPhase.RUNNING, RunPhase.PAUSED -> if (confirmingStop) {
+            resourceItems(state, beforeStart = false)
+            confirmStopItems(
+                stop = {
+                    onConfirmStopChange(false)
+                    actions.command(ServiceCommand.STOP)
+                },
+                keepRunning = { onConfirmStopChange(false) }
+            )
+        } else {
+            runItems(state, actions, screens, askToStop = { onConfirmStopChange(true) })
+        }
+
+        RunPhase.STOPPED -> if (summaryDismissed) {
+            startItems(setup, actions)
+        } else {
+            summaryItems(state, batteryUse, done = onDismissSummary)
         }
     }
 }
@@ -124,7 +155,13 @@ private fun runScreenKey(
 }
 
 private fun ScalingLazyListScope.startItems(setup: SetupState, actions: SetupActions) {
-    item { Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium) }
+    item {
+        Text(
+            stringResource(R.string.app_name),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+    }
     permissionItems(setup, actions)
     batteryItems(setup.advice, actions)
     workoutSetup(setup.workoutSettings, actions.configureWorkout)
@@ -187,27 +224,6 @@ internal fun ImuButton(mode: ImuMode, change: (ImuMode) -> Unit) {
     WideButton(stringResource(R.string.imu_mode, text)) {
         change(ImuMode.entries[(mode.ordinal + 1) % ImuMode.entries.size])
     }
-}
-
-@Composable
-internal fun Paragraph(text: String) {
-    Text(text, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-}
-
-@Composable
-internal fun WideButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth(), enabled = enabled) { Text(label) }
-}
-
-@Composable
-internal fun WideButton(label: String, onClick: () -> Unit) {
-    WideButton(label = label, enabled = true, onClick = onClick)
-}
-
-/** A secondary action, visually quieter than [WideButton]. */
-@Composable
-internal fun QuietButton(label: String, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
 }
 
 private fun permissionText(permission: RunPermission): Int = when (permission) {

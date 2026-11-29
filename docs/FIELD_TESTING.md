@@ -365,3 +365,25 @@ face, and readability of the always-on screen in a field report with the exporte
 missed, repeat once with Always On Display off to separate the display cost from GPS and BLE.
 JVM/Robolectric tests do not claim any battery or display result.
 
+## Run screen readability, themes and frame rate (#130)
+
+1. Open **Settings → Theme** on the Galaxy Watch 5 Pro and verify **Dark** (default `#000000` OLED)
+   and **Light** (`#FFFFFF` high-contrast sunlight) switch immediately and persist across reopening
+   RunPro, including on **Data screens**, **Sensors**, **History** and **Diagnostics**.
+2. Configure **Max HR** and **Threshold pace** so zone bars appear under HR and Pace, and configure
+   pages with 1, 2, 3, 4 and 5 fields. Start a run in both themes while simulating arm motion and in
+   direct sunlight:
+   - Confirm values are readable at a glance, labels stay discreet, and timer/pace digits do not
+     jitter horizontally as seconds tick.
+   - Confirm the 5 zone colours stay distinguishable in both Dark and Light themes.
+   - Scroll to **Lap**, **Pause/Resume** and **Stop** while moving: confirm comfortable taps without
+     hitting the neighbouring control, clear **Paused** state banner, and crisp **Stop confirmation**,
+     **Lap summary** and **Alert** popups.
+3. With **Light** theme selected and Always On Display enabled, lower the wrist during a run: confirm
+   the always-on screen stays pure black/low-pixel (no light theme in ambient) and returns to the
+   Light interactive run screen when raising the wrist.
+4. Check frame smoothness (60 fps target) during a live run with `adb shell dumpsys gfxinfo
+   com.runpro.wear framestats` (or Android Studio profiler / `JankStats` on the watch) while paging
+   and across timer ticks. Report observed jank/frame times and readability notes on issue #130;
+   JVM/Robolectric tests do not claim physical display or watch GPU results.
+

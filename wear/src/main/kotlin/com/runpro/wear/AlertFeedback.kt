@@ -1,9 +1,16 @@
 package com.runpro.wear
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,8 +18,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.runpro.core.model.DisplayUnits
@@ -20,6 +32,9 @@ import com.runpro.core.recording.AlertKind
 import com.runpro.core.recording.RunAlert
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
+import com.runpro.wear.theme.RunProPalette
+import com.runpro.wear.theme.RunProSpacing
+import com.runpro.wear.theme.RunProTheme
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -59,19 +74,50 @@ internal fun AlertPopup(state: RunState) {
     var dismissed by remember(state.run?.id) { mutableStateOf<Long?>(null) }
     if (alert == null || alert.id == dismissed) return
     val units = state.workoutSettings.runSettings.units
+    AlertOverlayCard(
+        alert = alert,
+        units = units,
+        onDismiss = { dismissed = alert.id }
+    )
+}
+
+@Composable
+internal fun AlertOverlayCard(alert: RunAlert, units: DisplayUnits, onDismiss: () -> Unit) {
+    val accent = alertAccent(alert.kind, RunProTheme.palette)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .clickable { dismissed = alert.id },
+            .border(RunProSpacing.overlayAccentBar, accent, CircleShape)
+            .testTag("alert-popup")
+            .clickable(onClick = onDismiss)
+            .padding(OVERLAY_PADDING.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            alertMessage(alert, units),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(RunProSpacing.sm)
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_alert),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(accent),
+                modifier = Modifier.size(OVERLAY_ICON_SIZE.dp)
+            )
+            Text(
+                text = alertMessage(alert, units),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
+        }
     }
+}
+
+private fun alertAccent(kind: AlertKind, palette: RunProPalette): Color = when (kind) {
+    AlertKind.HR_HIGH, AlertKind.SENSOR_LOST, AlertKind.GPS_LOST -> palette.danger
+    AlertKind.HR_LOW, AlertKind.PACE_TOO_FAST, AlertKind.PACE_TOO_SLOW -> palette.warning
+    AlertKind.SENSOR_BACK, AlertKind.GPS_BACK -> palette.positive
 }
 
 internal fun alertToShow(state: RunState): RunAlert? {
@@ -93,9 +139,7 @@ private fun alertMessage(alert: RunAlert, units: DisplayUnits): String {
         AlertKind.PACE_TOO_FAST, AlertKind.PACE_TOO_SLOW ->
             alert.pace?.let {
                 val unit = stringResource(
-                    if (units ==
-                        DisplayUnits.IMPERIAL
-                    ) {
+                    if (units == DisplayUnits.IMPERIAL) {
                         R.string.unit_pace_mi
                     } else {
                         R.string.unit_pace
@@ -125,3 +169,5 @@ private fun alertTitle(kind: AlertKind): Int = when (kind) {
 }
 
 private val ALERT_POPUP = 4.seconds
+private const val OVERLAY_PADDING = 20
+private const val OVERLAY_ICON_SIZE = 26

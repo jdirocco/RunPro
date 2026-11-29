@@ -366,6 +366,18 @@ joins the snapshot using the same admitted-sample/source-silence path as other m
 export formats are unchanged. `HR_ZONE` and `PACE_ZONE` read the run's configured zones from the
 immutable snapshot; a missing profile value never produces an assumed zone.
 
+## Watch UI theme and glanceability (`:wear`, #130)
+
+Every interactive Wear screen uses `RunProTheme` and `RunProScaffold` (`com.runpro.wear.theme`) in
+place of stock `MaterialTheme {}`. `DisplayTheme` (`DARK` OLED default `#000000`, or explicit
+sunlight `LIGHT` `#FFFFFF`) lives in `RunSettings` (ADR 0017) and toggles in **Settings → Theme**.
+All numeric/metric styles use system sans-serif with tabular figures (`tnum`) to eliminate digit
+jitter; `DataGrid` supports 1–6 fields with 1 dp flat dividers and optional 3 dp HR/pace zone bars
+when zones are configured; critical controls (Lap, Pause/Resume, Stop) use >= 52 dp touch targets
+with 10 dp spacing; overlays (`AlertPopup`, `LapSummaryPopup`) use opaque flat borders and vector
+icons without blur or gradients. `AmbientRunScreen` always forces `DisplayTheme.DARK`. Decisions:
+ADR 0023.
+
 ## Zones and alerts (`:core:model` / `:core:recording` / `:wear`, #25)
 
 `UserProfile` holds optional `lactateThresholdHeartRate` and `thresholdPace` alongside `maxHeartRate`.

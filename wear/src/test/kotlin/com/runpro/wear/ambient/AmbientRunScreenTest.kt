@@ -9,12 +9,16 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.Distance
 import com.runpro.core.model.HeartRate
+import com.runpro.core.model.RunSettings
+import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.recording.CurrentValues
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.Totals
+import com.runpro.wear.theme.RunProTheme
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -120,5 +124,23 @@ class AmbientRunScreenTest {
         compose.setContent { AmbientRunScreen(running(60), AmbientDisplay(lowBit = true)) }
         compose.onNodeWithTag(AMBIENT_TAG).assertIsDisplayed()
         compose.onNodeWithText("0:01").assertIsDisplayed()
+    }
+
+    @Test
+    fun `ambient mode stays dark even when interactive light theme is selected`() {
+        val lightRun = running(120, 2_000.0, 145).copy(
+            workoutSettings = WorkoutSettings(runSettings = RunSettings(theme = DisplayTheme.LIGHT))
+        )
+        var observedTheme: DisplayTheme? = null
+        compose.setContent {
+            RunProTheme(DisplayTheme.LIGHT) {
+                AmbientRunScreen(lightRun, AmbientDisplay())
+                observedTheme = RunProTheme.displayTheme
+            }
+        }
+        assertEquals(DisplayTheme.LIGHT, observedTheme)
+        compose.onNodeWithTag(AMBIENT_TAG).assertIsDisplayed()
+        compose.onNodeWithText("0:02").assertIsDisplayed()
+        compose.onAllNodes(hasClickAction()).assertCountEquals(0)
     }
 }
