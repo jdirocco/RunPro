@@ -93,7 +93,7 @@ class SourcePrioritiesRecordingTest {
         assertEquals(3.5, m.state.totals.distance.meters, 1e-9)
 
         // Watch GPS drops while fused location is fresh: fused ranks ahead of footpod under WATCH_FIRST.
-        // First admitted reading after a switch establishes the new baseline (ADR 0013).
+        // Distance continues from fused's own reading at 2 s (ADR 0022): 3.5 + 8 m; 1-2 s has no reading.
         m.feed(
             dist(2, 200.0, fused),
             EngineInput.SensorReceived(SensorEvent.GpsLost(at(2), WATCH)),
@@ -101,9 +101,10 @@ class SourcePrioritiesRecordingTest {
             dist(4, 208.0, fused)
         )
         assertEquals(fused, m.state.activeSources[Metric.DISTANCE])
-        assertEquals(7.5, m.state.totals.distance.meters, 1e-9)
+        assertEquals(11.5, m.state.totals.distance.meters, 1e-9)
 
-        // Fused also loses GPS -> falls back to footpod without double counting.
+        // Fused also loses GPS -> falls back to footpod without double counting: from its anchor (505 m at
+        // 1 s) only the share after fused's last counted step (4 s) counts, 13 m x 2/5 = 5.2 m, then 3 m.
         m.feed(
             dist(5, 515.0, FOOTPOD),
             EngineInput.SensorReceived(SensorEvent.GpsLost(at(5), fused)),
@@ -111,7 +112,7 @@ class SourcePrioritiesRecordingTest {
             dist(7, 521.0, FOOTPOD)
         )
         assertEquals(FOOTPOD, m.state.activeSources[Metric.DISTANCE])
-        assertEquals(10.5, m.state.totals.distance.meters, 1e-9)
+        assertEquals(19.7, m.state.totals.distance.meters, 1e-9)
         assertEquals(RunPhase.RUNNING, m.state.phase)
     }
 
