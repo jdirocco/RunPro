@@ -220,6 +220,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(showingHistory, canShowHistory, syncRevision) {
             if (showingHistory && canShowHistory) history.refresh()
         }
+        val theme = workoutSettings.runSettings.theme
         if (showingDataScreens && canShowHistory) {
             DataScreenEditor(
                 dataScreens,
@@ -227,7 +228,8 @@ class MainActivity : ComponentActivity() {
                     dataScreens = it
                     DataScreenPreferences.save(this, it)
                 },
-                close = { showingDataScreens = false }
+                close = { showingDataScreens = false },
+                theme = theme
             )
         } else if (showingSettings && canShowHistory) {
             SettingsScreen(
@@ -245,7 +247,8 @@ class MainActivity : ComponentActivity() {
                 onRetryExport = history::retryExport,
                 onDelete = history::delete,
                 onClearFeedback = history::clearFeedback,
-                onClose = { showingHistory = false }
+                onClose = { showingHistory = false },
+                theme = theme
             )
         } else {
             RunScreen()
@@ -284,7 +287,8 @@ class MainActivity : ComponentActivity() {
             } else {
                 null
             },
-            close = { showingDiagnostics = false }
+            close = { showingDiagnostics = false },
+            theme = workoutSettings.runSettings.theme
         )
     }
 

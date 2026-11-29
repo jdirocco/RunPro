@@ -1,9 +1,7 @@
 package com.runpro.wear
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -23,6 +21,7 @@ import com.runpro.core.recording.exercise.ExerciseStatus
 import com.runpro.core.recording.exercise.Readiness
 import com.runpro.core.recording.service.BatteryUse
 import com.runpro.core.recording.service.ServiceCommand
+import com.runpro.wear.theme.RunProTheme
 
 /**
  * GPS and heart rate acquire; the runner starts when ready, or earlier, or goes back. The heart rate
@@ -35,7 +34,15 @@ internal fun ScalingLazyListScope.warmUpItems(
     countdownSeconds: Int = 0,
     strapPaired: Boolean = false
 ) {
-    item { Paragraph(stringResource(R.string.warmup_title)) }
+    item {
+        Text(
+            stringResource(R.string.warmup_title),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelMedium,
+            color = RunProTheme.palette.labelMuted
+        )
+    }
     resourceItems(state, beforeStart = true)
     item { SensorLine(stringResource(R.string.warmup_gps), status.gps) }
     item { SensorLine(stringResource(R.string.warmup_heart_rate), status.heartRate) }
@@ -45,11 +52,17 @@ internal fun ScalingLazyListScope.warmUpItems(
     }
     warmUpNote(status)?.let { note -> item { Paragraph(stringResource(note)) } }
     if (state.journalFailed) {
-        item { Paragraph(stringResource(R.string.summary_not_saved)) }
+        item {
+            val palette = RunProTheme.palette
+            StatusBanner(
+                text = stringResource(R.string.summary_not_saved),
+                accentColor = palette.danger,
+                containerColor = palette.dangerContainer,
+                contentColor = palette.onDangerContainer
+            )
+        }
     }
-    item {
-        StartCountdown(countdownSeconds) { actions.command(ServiceCommand.START) }
-    }
+    item { StartCountdown(countdownSeconds) { actions.command(ServiceCommand.START) } }
     item {
         QuietButton(stringResource(R.string.warmup_cancel)) {
             actions.command(ServiceCommand.CANCEL)
@@ -69,21 +82,29 @@ private fun warmUpNote(status: ExerciseStatus): Int? = when {
 
 @Composable
 private fun SensorLine(name: String, readiness: Readiness) {
+    val palette = RunProTheme.palette
     val value = when (readiness) {
         Readiness.READY -> R.string.warmup_ready
         Readiness.WAITING -> R.string.warmup_waiting
         Readiness.UNAVAILABLE -> R.string.warmup_unavailable
         Readiness.NOT_REQUESTED -> R.string.warmup_not_used
     }
+    val color = when (readiness) {
+        Readiness.READY -> palette.positive
+        Readiness.WAITING -> palette.warning
+        Readiness.UNAVAILABLE -> palette.danger
+        Readiness.NOT_REQUESTED -> palette.labelMuted
+    }
     Text(
         "$name: ${stringResource(value)}",
         modifier = Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.titleMedium
+        style = MaterialTheme.typography.titleMedium,
+        color = color
     )
 }
 
-/** Configured pages with the existing lap, pause and confirmed stop controls. */
+/** Configured pages with ergonomic, well-spaced lap, pause/resume and confirmed stop controls. */
 internal fun ScalingLazyListScope.runItems(
     state: RunState,
     actions: SetupActions,
@@ -92,38 +113,119 @@ internal fun ScalingLazyListScope.runItems(
 ) {
     val paused = state.phase == RunPhase.PAUSED
     resourceItems(state, beforeStart = false)
-    if (paused) item { Paragraph(stringResource(R.string.run_paused)) }
+    if (paused) {
+        item {
+            val palette = RunProTheme.palette
+            StatusBanner(
+                text = stringResource(R.string.run_paused),
+                accentColor = palette.warning,
+                containerColor = palette.warningContainer,
+                contentColor = palette.onWarningContainer,
+                tag = "paused-banner"
+            )
+        }
+    }
     item { DataPage(state, screens) }
     if (state.workout != null) item { WorkoutCountdown(state) }
     item { HeartRateSource(state) }
     state.laps.lastOrNull()?.let { lap ->
         item {
-            Paragraph(
-                stringResource(R.string.run_lap, lap.lap.index + 1, clock(lap.totals.timer))
+            Text(
+                text = stringResource(R.string.run_lap, lap.lap.index + 1, clock(lap.totals.timer)),
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelMedium,
+                color = RunProTheme.palette.labelMuted
             )
         }
     }
+    runControlItems(paused, actions, askToStop)
+}
+
+private fun ScalingLazyListScope.runControlItems(
+    paused: Boolean,
+    actions: SetupActions,
+    askToStop: () -> Unit
+) {
     if (!paused) {
         item {
-            WideButton(stringResource(R.string.run_lap_button)) {
-                actions.command(ServiceCommand.LAP)
-            }
+            ControlButton(
+                label = stringResource(R.string.run_lap_button),
+                iconRes = R.drawable.ic_lap,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                borderColor = MaterialTheme.colorScheme.outline,
+                tag = "control-lap"
+            ) { actions.command(ServiceCommand.LAP) }
         }
     }
     item {
-        WideButton(stringResource(if (paused) R.string.run_resume else R.string.run_pause)) {
-            actions.command(if (paused) ServiceCommand.RESUME else ServiceCommand.PAUSE)
+        val palette = RunProTheme.palette
+        if (paused) {
+            ControlButton(
+                label = stringResource(R.string.run_resume),
+                iconRes = R.drawable.ic_play,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                tag = "control-resume"
+            ) { actions.command(ServiceCommand.RESUME) }
+        } else {
+            ControlButton(
+                label = stringResource(R.string.run_pause),
+                iconRes = R.drawable.ic_pause,
+                containerColor = palette.warningContainer,
+                contentColor = palette.onWarningContainer,
+                borderColor = palette.warning,
+                tag = "control-pause"
+            ) { actions.command(ServiceCommand.PAUSE) }
         }
     }
-    item { QuietButton(stringResource(R.string.run_stop), askToStop) }
+    item {
+        val palette = RunProTheme.palette
+        ControlButton(
+            label = stringResource(R.string.run_stop),
+            iconRes = R.drawable.ic_stop,
+            containerColor = palette.dangerContainer,
+            contentColor = palette.onDangerContainer,
+            borderColor = palette.danger,
+            tag = "control-stop",
+            onClick = askToStop
+        )
+    }
     item { QuietButton(stringResource(R.string.diagnostics_title), actions.openDiagnostics) }
 }
 
 /** Keeping the run is the first and default choice: a stray tap on Stop changes nothing. */
 internal fun ScalingLazyListScope.confirmStopItems(stop: () -> Unit, keepRunning: () -> Unit) {
-    item { Paragraph(stringResource(R.string.stop_question)) }
-    item { WideButton(stringResource(R.string.stop_keep_running), keepRunning) }
-    item { QuietButton(stringResource(R.string.stop_confirm), stop) }
+    item {
+        Text(
+            text = stringResource(R.string.stop_question),
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center
+        )
+    }
+    item {
+        ControlButton(
+            label = stringResource(R.string.stop_keep_running),
+            iconRes = R.drawable.ic_play,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            tag = "confirm-keep-running",
+            onClick = keepRunning
+        )
+    }
+    item {
+        ControlButton(
+            label = stringResource(R.string.stop_confirm),
+            iconRes = R.drawable.ic_stop,
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+            tag = "confirm-stop-save",
+            onClick = stop
+        )
+    }
 }
 
 internal fun ScalingLazyListScope.summaryItems(
@@ -134,34 +236,45 @@ internal fun ScalingLazyListScope.summaryItems(
     val totals = state.totals
     val units = state.workoutSettings.runSettings.units
     val imperial = units == DisplayUnits.IMPERIAL
-    item { Paragraph(stringResource(R.string.summary_title)) }
-    when ((state.run?.events?.lastOrNull() as? RunEvent.Stopped)?.reason) {
-        StopReason.LOW_BATTERY -> item {
-            Paragraph(stringResource(R.string.resource_stopped_battery))
-        }
-
-        StopReason.STORAGE_FULL -> item {
-            Paragraph(stringResource(R.string.resource_stopped_storage))
-        }
-
-        else -> Unit
-    }
-    item { Text(clock(totals.timer), style = MaterialTheme.typography.displayMedium) }
     item {
-        Metric(
+        Text(
+            stringResource(R.string.summary_title),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium,
+            color = RunProTheme.palette.labelMuted
+        )
+    }
+    summaryStopReason(state)?.let { reasonRes ->
+        item { ResourceBanner(stringResource(reasonRes), critical = true) }
+    }
+    item {
+        Text(
+            clock(totals.timer),
+            style = MaterialTheme.typography.displayMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+    }
+    item {
+        SummaryMetric(
             displayDistance(totals.distance, units.distance),
             stringResource(if (imperial) R.string.unit_mi else R.string.unit_km)
         )
     }
     item {
-        Metric(
+        SummaryMetric(
             pace(totals.averagePace, units.distance),
             stringResource(
                 if (imperial) R.string.summary_average_pace_mi else R.string.summary_average_pace
             )
         )
     }
-    item { Metric(heartRate(totals.averageHeartRate), stringResource(R.string.summary_average_hr)) }
+    item {
+        SummaryMetric(
+            heartRate(totals.averageHeartRate),
+            stringResource(R.string.summary_average_hr)
+        )
+    }
     if (state.laps.size > 1) {
         item {
             Paragraph(
@@ -170,18 +283,32 @@ internal fun ScalingLazyListScope.summaryItems(
         }
     }
     battery?.let { use -> item { Paragraph(batteryText(use)) } }
-    item {
-        Paragraph(
-            stringResource(
-                when {
-                    state.journalFailed -> R.string.summary_not_saved
-                    state.journalSaved -> R.string.summary_saved
-                    else -> R.string.summary_saving
-                }
-            )
-        )
-    }
+    item { SummarySaveStatus(state) }
     item { WideButton(stringResource(R.string.summary_done), done) }
+}
+
+private fun summaryStopReason(state: RunState): Int? =
+    when ((state.run?.events?.lastOrNull() as? RunEvent.Stopped)?.reason) {
+        StopReason.LOW_BATTERY -> R.string.resource_stopped_battery
+        StopReason.STORAGE_FULL -> R.string.resource_stopped_storage
+        else -> null
+    }
+
+@Composable
+private fun SummarySaveStatus(state: RunState) {
+    val palette = RunProTheme.palette
+    val (textRes, color) = when {
+        state.journalFailed -> R.string.summary_not_saved to palette.danger
+        state.journalSaved -> R.string.summary_saved to palette.positive
+        else -> R.string.summary_saving to palette.labelMuted
+    }
+    Text(
+        text = stringResource(textRes),
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.titleSmall,
+        color = color
+    )
 }
 
 /** Battery used by the run, with the rate once measurable (#26, budget 8 %/h). */
@@ -200,29 +327,14 @@ private fun batteryText(use: BatteryUse): String {
 internal fun ScalingLazyListScope.resourceItems(state: RunState, beforeStart: Boolean) {
     val resources = state.resources
     if (resources.lowBattery) {
-        val text = if (beforeStart &&
+        val critical = beforeStart &&
             (resources.batteryPercent ?: Int.MAX_VALUE) <= ResourceState.BATTERY_STOP_PERCENT
-        ) {
-            R.string.resource_start_battery
-        } else {
-            R.string.resource_low_battery
-        }
-        item { Paragraph(stringResource(text)) }
+        val text = if (critical) R.string.resource_start_battery else R.string.resource_low_battery
+        item { ResourceBanner(stringResource(text), critical = critical) }
     }
     if (resources.lowStorage) {
-        val text = if (beforeStart && resources.availableBytes == 0L) {
-            R.string.resource_start_storage
-        } else {
-            R.string.resource_low_storage
-        }
-        item { Paragraph(stringResource(text)) }
-    }
-}
-
-@Composable
-private fun Metric(value: String, unit: String) {
-    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.displaySmall)
-        Text(unit, style = MaterialTheme.typography.labelMedium)
+        val critical = beforeStart && resources.availableBytes == 0L
+        val text = if (critical) R.string.resource_start_storage else R.string.resource_low_storage
+        item { ResourceBanner(stringResource(text), critical = critical) }
     }
 }

@@ -277,9 +277,10 @@ La prova sul campo è F9 in `docs/FIELD_TESTING.md`; i risultati fisici devono a
 
 ### Impostazioni e profilo
 
-Prima di **Preparati**, apri **Impostazioni**: scegli unità metriche (km, min/km, kg) o imperiali
-(mi, min/mi, lb), frequenza cardiaca massima, FC soglia (LTHR), FC a riposo, passo soglia, peso,
-**Zone e avvisi**, pausa automatica, conto alla rovescia e
+Prima di **Preparati**, apri **Impostazioni**: scegli il **Tema** (**Scuro** su sfondo nero,
+predefinito per OLED, oppure **Chiaro** su sfondo bianco per correre in pieno sole), unità metriche
+(km, min/km, kg) o imperiali (mi, min/mi, lb), frequenza cardiaca massima, FC soglia (LTHR), FC a
+riposo, passo soglia, peso, **Zone e avvisi**, pausa automatica, conto alla rovescia e
 traccia di debug. Per i valori del profilo usa **Aumenta/Diminuisci**, poi **Salva**; **Annulla** scarta la
 modifica e **Rimuovi valore** lo lascia sconosciuto. Il profilo serve alle funzioni che lo richiedono;
 RunPro non inventa valori mancanti. Le scelte restano salvate e valgono per la prossima corsa.
@@ -347,7 +348,12 @@ fino a 10 pagine, rimuoverle e spostarle prima o dopo. Le modifiche si salvano s
 la riapertura dell'app. Puoi ricreare la disposizione di Gear Tracker scegliendo lo stesso ordine.
 
 Durante la corsa, la ghiera, uno scorrimento orizzontale o le frecce cambiano pagina, anche in pausa.
-Dopo l'ultima pagina si torna alla prima. Scorri verticalmente per raggiungere giro, pausa e stop.
+Dopo l'ultima pagina si torna alla prima. I numeri usano cifre a larghezza fissa (così tempo e passo
+non saltano da un secondo all'altro) e, quando le zone sono impostate, una sottile barra colorata
+sotto FC o passo indica subito la zona attiva. Scorri verticalmente per raggiungere i pulsanti ben
+distanziati di **Giro**, **Pausa**/**Riprendi** e **Stop** (con conferma); in pausa compare un
+riquadro evidente in alto. Avvisi e riepiloghi di giro compaiono a pieno schermo ad alto contrasto
+e si chiudono con un tocco.
 Il tempo e il tempo giro escludono le pause; passo medio e passo giro usano tempo e distanza relativi.
 La quota è l'altitudine in m o ft, la cadenza è in passi/min, la potenza in W, l'ora locale in formato
 24 ore e la batteria è quella dell'orologio. Le unità seguono le impostazioni della corsa.
@@ -379,7 +385,8 @@ La prova per il consumo di batteria e le corse di riferimento è F10 in `docs/FI
 
 **Schermo sempre acceso.** Per vedere la corsa a polso abbassato attiva sull'orologio
 **Impostazioni → Display → Always On Display**. Durante la preparazione e la corsa RunPro resta allora
-sullo schermo in modalità a basso consumo: sfondo nero, nessun pulsante, tempo in ore e minuti (h:min,
+sullo schermo in modalità a basso consumo: sfondo nero (anche quando è attivo il tema **Chiaro**),
+nessun pulsante, tempo in ore e minuti (h:min,
 senza secondi), distanza, passo attuale e battito. Lo schermo si aggiorna al massimo ogni 10 secondi
 (subito per pausa, giro e avvisi di batteria o memoria); il contenuto si sposta di pochi pixel ogni
 minuto per non segnare lo schermo. Tocca o alza il polso per tornare alla schermata normale, sulla stessa

@@ -17,13 +17,15 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.RunId
 import com.runpro.core.sync.RunHistoryEntry
 import com.runpro.core.sync.RunSyncState
 import com.runpro.wear.R
 import com.runpro.wear.WideButton
+import com.runpro.wear.theme.RunProScaffold
+import com.runpro.wear.theme.RunProTheme
 import kotlinx.coroutines.flow.StateFlow
 
 private sealed interface HistoryRoute {
@@ -39,7 +41,8 @@ fun RunHistoryHost(
     onDelete: (RunId) -> Unit,
     onClearFeedback: () -> Unit,
     onClose: () -> Unit,
-    formatDate: (Long) -> String = ::formatRunDate
+    formatDate: (Long) -> String = ::formatRunDate,
+    theme: DisplayTheme = DisplayTheme.DARK
 ) {
     val state by historyState.collectAsState()
     var route by remember { mutableStateOf<HistoryRoute>(HistoryRoute.List) }
@@ -68,8 +71,8 @@ fun RunHistoryHost(
         }
     }
 
-    MaterialTheme {
-        ScreenScaffold {
+    RunProTheme(theme) {
+        RunProScaffold {
             when (effectiveRoute) {
                 HistoryRoute.List -> HistoryListScreen(
                     state = state,

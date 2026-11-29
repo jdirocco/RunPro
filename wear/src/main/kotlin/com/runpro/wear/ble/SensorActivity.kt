@@ -88,9 +88,11 @@ class SensorActivity : ComponentActivity() {
         )
         scan = BleScan(this, ::onScanned)
         probe = BleSensorProbe(this)
+        val savedSettings = WorkoutPreferences.load(this).runSettings
         state = state.copy(
             paired = BlePreferences.load(this),
-            priorities = WorkoutPreferences.load(this).runSettings.sourcePriorities
+            priorities = savedSettings.sourcePriorities,
+            theme = savedSettings.theme
         )
         setContent {
             val liveRun by serviceState.collectAsState()
@@ -145,11 +147,12 @@ class SensorActivity : ComponentActivity() {
 
     private fun refresh() {
         val allowed = RunPermission.BLUETOOTH in AndroidPermissions.granted(this)
-        val priorities = WorkoutPreferences.load(this).runSettings.sourcePriorities
+        val savedSettings = WorkoutPreferences.load(this).runSettings
         val inspected = inspectPaired(state.paired, allowed)
         state = state.copy(
             bluetoothAllowed = allowed,
-            priorities = priorities,
+            priorities = savedSettings.sourcePriorities,
+            theme = savedSettings.theme,
             statuses = inspected
         )
     }

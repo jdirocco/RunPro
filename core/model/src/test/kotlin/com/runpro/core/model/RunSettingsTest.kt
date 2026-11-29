@@ -12,15 +12,30 @@ class RunSettingsTest {
     fun `defaults preserve existing runs and settings round trip`() {
         val old = WorkoutJson.json.decodeFromString<WorkoutSettings>("{}")
         assertEquals(RunSettings(), old.runSettings)
+        assertEquals(DisplayTheme.DARK, old.runSettings.theme)
         assertFalse(old.runSettings.autoPause)
         assertFalse(old.runSettings.debugTrace)
-        val settings = RunSettings(DisplayUnits.IMPERIAL, UserProfile(190, 50, 72.5), true, 5, true)
+        val settings = RunSettings(
+            DisplayUnits.IMPERIAL,
+            UserProfile(190, 50, 72.5),
+            true,
+            5,
+            true,
+            theme = DisplayTheme.LIGHT
+        )
         assertEquals(
             settings,
             WorkoutJson.json.decodeFromString<RunSettings>(
                 WorkoutJson.json.encodeToString(settings)
             )
         )
+    }
+
+    @Test
+    fun `legacy settings json without theme defaults to dark`() {
+        val legacy = """{"units":"METRIC","autoPause":false}"""
+        val decoded = WorkoutJson.json.decodeFromString<RunSettings>(legacy)
+        assertEquals(DisplayTheme.DARK, decoded.theme)
     }
 
     @Test

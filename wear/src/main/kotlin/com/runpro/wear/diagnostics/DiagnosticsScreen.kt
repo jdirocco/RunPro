@@ -6,14 +6,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
 import com.runpro.core.ble.SourceDiagnostic
 import com.runpro.core.ble.SourceState
+import com.runpro.core.model.DisplayTheme
 import com.runpro.wear.Paragraph
 import com.runpro.wear.QuietButton
 import com.runpro.wear.R
 import com.runpro.wear.WideButton
+import com.runpro.wear.theme.RunProScaffold
+import com.runpro.wear.theme.RunProTheme
 import java.util.Locale
 import kotlinx.coroutines.flow.StateFlow
 
@@ -27,13 +28,14 @@ internal fun DiagnosticsScreen(
     rows: StateFlow<List<SourceDiagnostic>>,
     export: StateFlow<ExportStatus>,
     onExport: (() -> Unit)?,
+    theme: DisplayTheme = DisplayTheme.DARK,
     close: () -> Unit
 ) {
     val sources by rows.collectAsState()
     val status by export.collectAsState()
     BackHandler(onBack = close)
-    MaterialTheme {
-        ScreenScaffold {
+    RunProTheme(theme) {
+        RunProScaffold {
             ScalingLazyColumn {
                 item { Paragraph(stringResource(R.string.diagnostics_title)) }
                 if (sources.isEmpty()) item { Paragraph(stringResource(R.string.diagnostics_none)) }

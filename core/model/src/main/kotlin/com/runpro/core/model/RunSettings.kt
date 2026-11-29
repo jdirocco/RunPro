@@ -9,6 +9,13 @@ enum class DisplayUnits(val distance: DistanceUnit) {
     IMPERIAL(DistanceUnit.MILE)
 }
 
+/** Explicit watch theme: Wear OS is dark-first; light is an opt-in direct-sunlight mode. */
+@Serializable
+enum class DisplayTheme {
+    DARK,
+    LIGHT
+}
+
 /** Unspecified profile values stay unknown rather than inventing a runner's physiology. */
 @Serializable
 data class UserProfile(
@@ -65,7 +72,8 @@ data class RunSettings(
     val debugTrace: Boolean = false,
     val hrZoneMethod: HrZoneMethod = HrZoneMethod.MAX_HR,
     val alerts: AlertSettings = AlertSettings(),
-    val sourcePriorities: SourcePriorities = SourcePriorities()
+    val sourcePriorities: SourcePriorities = SourcePriorities(),
+    val theme: DisplayTheme = DisplayTheme.DARK
 ) {
     init {
         require(countdownSeconds in 0..MAX_COUNTDOWN_SECONDS)

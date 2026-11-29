@@ -10,15 +10,17 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
-import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
+import com.runpro.core.model.DisplayTheme
+import com.runpro.wear.theme.RunProScaffold
+import com.runpro.wear.theme.RunProTheme
 
 /** Watch-only editor: every completed selection is saved by the host, outside the recording path. */
 @Composable
 internal fun DataScreenEditor(
     screens: DataScreens,
     update: (DataScreens) -> Unit,
-    close: () -> Unit
+    close: () -> Unit,
+    theme: DisplayTheme = DisplayTheme.DARK
 ) {
     var page by rememberSaveable { mutableStateOf<Int?>(null) }
     var slot by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -32,8 +34,8 @@ internal fun DataScreenEditor(
         }
     }
     BackHandler(onBack = back)
-    MaterialTheme {
-        ScreenScaffold {
+    RunProTheme(theme) {
+        RunProScaffold {
             ScalingLazyColumn {
                 item { Paragraph(stringResource(R.string.data_screens_title)) }
                 when {
