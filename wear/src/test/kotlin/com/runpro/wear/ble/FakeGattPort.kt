@@ -27,6 +27,12 @@ internal class FakeGattPort(private val events: GattEvents, private val post: (R
 
     override fun removeBond() = false
 
+    /** A strap at a fixed distance. */
+    override fun readRssi(sessionId: Long): Boolean {
+        post { events.rssi(sessionId, -64) }
+        return true
+    }
+
     fun notify(value: ByteArray) {
         val session = requests.last().sessionId
         post { events.notified(session, GattUuids.HEART_RATE_MEASUREMENT, value) }

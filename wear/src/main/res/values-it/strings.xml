@@ -207,4 +207,24 @@
     <string name="alert_gps_lost_title">GPS perso</string>
     <string name="alert_gps_back_title">GPS ritrovato</string>
     <string name="alert_banner_value">%1$s\n%2$s</string>
+    <string name="diagnostics_title">Diagnostica</string>
+    <string name="diagnostics_none">Ancora nessun dato dai sensori. Le fonti compaiono da Preparati.</string>
+    <string name="diagnostics_link">Collegamento: %1$s</string>
+    <string name="diagnostics_rssi">RSSI: %1$d dBm</string>
+    <string name="diagnostics_reconnects">Cadute %1$d · riconnessioni %2$d</string>
+    <string name="diagnostics_last_sample">Ultimo dato %1$s s fa (%2$d)</string>
+    <string name="diagnostics_no_sample">Ancora nessun dato</string>
+    <string name="diagnostics_receiving">In ricezione</string>
+    <string name="diagnostics_silent">Silenzioso</string>
+    <string name="diagnostics_no_data">Nessun dato</string>
+    <string name="diagnostics_gps_fix">GPS agganciato</string>
+    <string name="diagnostics_gps_no_fix">GPS non agganciato</string>
+    <string name="diagnostics_last_event">Ultimo evento: %1$s</string>
+    <string name="diagnostics_export">Esporta log</string>
+    <string name="diagnostics_export_note">Invia il log dei sensori e le tracce di debug al telefono (Download/RunPro).</string>
+    <string name="diagnostics_exporting">Invio al telefono…</string>
+    <string name="diagnostics_exported">Salvato sul telefono: %1$s</string>
+    <string name="diagnostics_no_phone">Telefono non raggiungibile: tienilo vicino e riprova.</string>
+    <string name="diagnostics_export_failed">Esportazione non riuscita: %1$s</string>
+    <string name="diagnostics_export_after_run">Esporta i log dalle Impostazioni dopo la corsa.</string>
 </resources>

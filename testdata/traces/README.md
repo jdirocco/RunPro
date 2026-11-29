@@ -46,8 +46,15 @@ just to make the test pass. A field trace that shows a bug gets a golden file wi
 
 ## Field traces
 
-A trace recorded on the watch ("Record debug trace", issue #20) that shows a bug goes here with a
-name like `YYYY-MM-DD-<short-description>.jsonl.gz`, together with a failing test and a row in the
+A trace recorded on the watch ("Record debug trace", issue #20) arrives as plain JSONL in the
+`traces/` folder of a diagnostics zip (**Settings → Diagnostics → Export logs**). Play it back and
+compress it with
+
+```
+./gradlew :tools:replay:traceReport --args="<path>/traces --gzip <path>/compressed"
+```
+
+A trace that shows a bug goes here with a name like `YYYY-MM-DD-<short-description>.jsonl.gz`, together with a failing test and a row in the
 failure catalogue of `docs/RELIABILITY.md`. Field traces are never regenerated or edited. A trace
 whose recording was cut short is still readable: `Trace.truncated` is set and every complete
 record is kept.

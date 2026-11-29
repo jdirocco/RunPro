@@ -99,6 +99,8 @@ dependencies {
         implementation(libs.androidx.fragment)
     }
     testImplementation(libs.junit4)
+    // A debug trace the watch writes must play back with :tools:replay (#20).
+    testImplementation(project(":tools:replay"))
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     robolectricSdk30(libs.robolectric.android.all.api30)

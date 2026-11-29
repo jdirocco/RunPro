@@ -54,6 +54,7 @@ internal fun ScalingLazyListScope.warmUpItems(
             actions.command(ServiceCommand.CANCEL)
         }
     }
+    item { QuietButton(stringResource(R.string.diagnostics_title), actions.openDiagnostics) }
 }
 
 private fun warmUpNote(status: ExerciseStatus): Int? = when {
@@ -114,6 +115,7 @@ internal fun ScalingLazyListScope.runItems(
         }
     }
     item { QuietButton(stringResource(R.string.run_stop), askToStop) }
+    item { QuietButton(stringResource(R.string.diagnostics_title), actions.openDiagnostics) }
 }
 
 /** Keeping the run is the first and default choice: a stray tap on Stop changes nothing. */

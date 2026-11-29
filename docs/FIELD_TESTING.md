@@ -14,8 +14,8 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
    RunPro (**Sensors → Pair HR strap**, #17): wear the strap, the screen lists what RunPro's own scan finds
    (Wear OS refuses the system chooser to third-party apps, #115). If the watch still holds an old bond
    the strap has forgotten, RunPro removes it on the first failed connection (`removed the stale bond` in
-   the log, #117). Keep `adb logcat -s RunProBle` for the connection log until the diagnostics export
-   (#20) exists.
+   the log, #117). The link state is on **Settings → Diagnostics** (also from the warm-up and run
+   screens); the connection log is in the exported sensor log, and live in `adb logcat -s RunProBle`.
 4. In warm-up (**Get ready**) wait for the strap icon below "Heart rate" before **Start**: "HR strap:
    connecting" means the strap is not the heart rate source yet (#123). "Heart rate: ready" alone is the
    wrist sensor.
@@ -219,8 +219,36 @@ strava.callbackHost=localhost
 
 ## After the run
 
-1. Settings → Diagnostics → Export logs (sends trace + sensor log to the phone).
-2. Open a `field-report` issue, attach files, fill in the scenario id and what went wrong.
+1. With the phone near and the RunPro phone app installed: **Settings → Diagnostics → Export logs**. The
+   watch sends one zip (`diagnostics.txt`, `sensor-log/`, `traces/`) and shows "Saved on the phone:
+   Download/RunPro/runpro-diagnostics-<date>-<time>.zip". "Phone not reachable": bring it closer, retry.
+2. Open a `field-report` issue, attach the zip from the phone's **Download/RunPro**, fill in the scenario
+   id and what went wrong.
+
+## Diagnostics and sensor log check (#20)
+
+1. Pair the strap (and a footpod or Stryd if you have one). **Get ready**, then tap **Diagnostics** at the
+   bottom of the warm-up screen. Each paired sensor shows "Link: streaming", an RSSI that changes when you
+   move the sensor away (closer to 0 dBm is stronger), "Drops 0 · reconnects 0" and a last-sample age
+   under 2 s; the watch sources (`watch:health-services`, `watch:fused-location`) show their own age.
+   Back returns to the warm-up.
+2. **Start** a run with "Record debug trace" on. During it open **Diagnostics** from the run screen, take
+   the strap off for 60 s (F2), then put it back: the strap row goes silent with a link state other than
+   streaming, then streams again with "Drops 1 · reconnects 1". The run keeps recording throughout (no
+   pause, timer running). Back returns to the run screen; Stop still asks for confirmation.
+3. Stop and save, then **Settings → Diagnostics → Export logs** (above). Inside the zip, the sensor log
+   lines are `<UTC time> +<seconds since boot> ...`; the dropout appears as
+   `ble:<address> sensor_disconnected` and the transitions `STREAMING -> CLOSING` / `-> STREAMING`, with the
+   phase changes and `active sources: HEART_RATE=...` hand-overs around them.
+4. Play the trace back on the Mac (done-when of #20):
+
+   ```sh
+   unzip runpro-diagnostics-*.zip -d diagnostics
+   ./gradlew :tools:replay:traceReport --args="$PWD/diagnostics/traces"
+   ```
+
+   It prints the run id, duration and per-source sample and event counts, and "played back N of N
+   records". Report the output, the RSSI range you saw and the export time on the field-report issue.
 
 ## Settings check (#27)
 
@@ -245,7 +273,8 @@ strava.callbackHost=localhost
 
    Debug tracing off on the next run must create no new trace. Trace segments are capped at 10 MB;
    old traces are pruned before a new segment. They are separate from journals and phone sync. Attach
-   relevant traces to a field report; the diagnostics/export screen is a separate backlog task.
+   relevant traces to a field report; **Settings → Diagnostics → Export logs** sends them to the phone
+   (see *Diagnostics and sensor log check (#20)*).
 
 Record the watch observations in a field report. No physical result for these steps is claimed by JVM tests.
 

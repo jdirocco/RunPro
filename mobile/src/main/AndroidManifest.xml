@@ -32,6 +32,19 @@
             </intent-filter>
         </service>
 
+        <!-- Diagnostics bundles from the watch (#20), saved in Download/RunPro; channels on /runpro/diagnostics. -->
+        <service
+            android:name=".DiagnosticsReceiverService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/runpro/diagnostics"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
         <!-- Strava screen and OAuth callback runpro://<strava.callbackHost>/oauth/callback (#31, ADR 0015). -->
         <activity
             android:name=".strava.StravaActivity"

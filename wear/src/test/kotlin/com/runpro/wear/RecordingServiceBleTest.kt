@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
+import com.runpro.core.ble.BleConnectionState
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.PairedSensor
 import com.runpro.core.model.HeartRate
@@ -13,6 +14,7 @@ import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.wear.ble.FakeGattPort
 import com.runpro.wear.ble.WatchBle
+import com.runpro.wear.sync.WatchStorage
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -39,6 +41,7 @@ class RecordingServiceBleTest {
     @After
     fun destroy() {
         controller?.destroy()
+        WatchStorage.sensorLog(app).deleteRecursively()
     }
 
     private fun create(): RecordingService {
@@ -99,6 +102,34 @@ class RecordingServiceBleTest {
         service.onStartCommand(RecordingService.intent(app, ServiceCommand.STOP), 0, 2)
         await("stopped") { binder.state.value.phase == RunPhase.STOPPED }
         await("strap closed") { strap.closed.isNotEmpty() }
+    }
+
+    @Test
+    fun `the live view shows the strap link and the sensor log records the dropout`() {
+        val service = create()
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        await("strap connected") { ports.size == 1 && ports.single().requests.size >= 3 }
+        val strap = ports.single()
+        await("strap in the live view") {
+            strap.notify(byteArrayOf(0x00, 0x8C.toByte()))
+            binder.diagnostics.value.firstOrNull()?.let {
+                it.source == STRAP.source && it.link == BleConnectionState.STREAMING &&
+                    it.samples > 0
+            } == true
+        }
+        assertEquals("Strap", binder.diagnostics.value.first().name)
+
+        strap.drop(133)
+        val log = WatchStorage.sensorLog(app)
+        await("dropout logged") {
+            log.listFiles().orEmpty().flatMap { it.readLines() }
+                .any { it.contains("${STRAP.source} sensor_disconnected status=133") }
+        }
+        val lines = log.listFiles().orEmpty().flatMap { it.readLines() }
+        // One engine batch may cover the warm-up, so the first phase change can skip PREPARING.
+        assertTrue(lines.any { it.contains("phase IDLE -> ") })
+        assertTrue(lines.any { it.contains("session=1") && it.contains("-> STREAMING") })
+        assertEquals(RunPhase.RUNNING, binder.state.value.phase)
     }
 
     @Test

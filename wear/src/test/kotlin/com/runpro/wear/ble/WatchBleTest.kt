@@ -5,6 +5,8 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import com.runpro.core.ble.BleConnectionState
+import com.runpro.core.ble.BleLinkStatus
+import com.runpro.core.ble.BleLogLine
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.GattOperation
 import com.runpro.core.ble.PairedSensor
@@ -132,6 +134,37 @@ class WatchBleTest {
         idle(10_000)
         assertEquals(listOf(1L), ports.single().closed)
         assertEquals(1, ports.single().requests.count { it.operation == GattOperation.CONNECT })
+    }
+
+    @Test
+    fun `the observer gets every log line and the link status with its RSSI`() {
+        val lines = mutableListOf<BleLogLine>()
+        var observed = emptyList<BleLinkStatus>()
+        ble.start(
+            listener,
+            object : BleObserver {
+                override fun log(line: BleLogLine) {
+                    lines += line
+                }
+
+                override fun links(statuses: List<BleLinkStatus>) {
+                    observed = statuses
+                }
+            }
+        )
+        ble.follow(RunPhase.PREPARING)
+        idle()
+        assertTrue(lines.any { it.message.contains("-> STREAMING") })
+        repeat(6) {
+            ports.single().notify(byteArrayOf(0x00, 0x8C.toByte()))
+            idle(1_000)
+        }
+        assertEquals(BleConnectionState.STREAMING, observed.single().state)
+        assertEquals(-64, observed.single().rssi)
+
+        ble.follow(RunPhase.STOPPED)
+        idle()
+        assertEquals(BleConnectionState.IDLE, observed.single().state)
     }
 
     private companion object {

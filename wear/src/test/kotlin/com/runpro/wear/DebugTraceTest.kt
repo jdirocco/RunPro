@@ -5,11 +5,14 @@ import com.runpro.core.model.HeartRateSample
 import com.runpro.core.model.ModelJson
 import com.runpro.core.model.RunSettings
 import com.runpro.core.model.Sample
+import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SourceId
 import com.runpro.core.model.Timestamp
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.recording.EngineInput
 import com.runpro.core.recording.RecordingStateMachine
+import com.runpro.tools.replay.Trace
+import com.runpro.tools.replay.TraceReport
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,6 +58,34 @@ class DebugTraceTest {
     }
 
     @Test
+    fun `a debug trace of a run plays back with the replay tools`() {
+        // Done-when of #20: a field run produces a trace that :tools:replay can play back.
+        val directory = File(temporary.root, "traces")
+        val machine = started(true)
+        val strap = SourceId.ble("AA:BB:CC:DD:EE:01")
+        DebugTrace(directory).use {
+            it.follow(machine.state)
+            it.onEvent(SensorEvent.Connected(Timestamp(500_000_000, 500), strap))
+            it.onSample(sample())
+            it.onSample(HeartRateSample(Timestamp(1_500_000_000, 1500), strap, HeartRate(151)))
+            it.onEvent(SensorEvent.Disconnected(Timestamp(1_800_000_000, 1800), strap, 133))
+            machine.handle(EngineInput.Stop(Timestamp(2_000_000_000, 2000)))
+            it.follow(machine.state)
+        }
+        val file = awaitLines(directory, 5)
+        val trace = Trace.read(file.toPath())
+        assertEquals(machine.state.run!!.id.value, trace.header.name)
+        assertFalse(trace.truncated)
+        val playback = TraceReport.play(trace)
+        assertEquals(4, playback.delivered)
+        assertEquals(mapOf(SourceId.HEALTH_SERVICES to 1, strap to 1), playback.samplesBySource)
+        assertEquals(
+            mapOf(strap to mapOf("sensor_connected" to 1, "sensor_disconnected status=133" to 1)),
+            playback.eventsBySource
+        )
+    }
+
+    @Test
     fun `unwritable trace destination never prevents a run from saving`() {
         val file = temporary.newFile("not-a-directory")
         val machine = started(true)
@@ -65,6 +96,16 @@ class DebugTraceTest {
             it.follow(machine.state)
         }
         assertTrue(machine.state.run!!.isStopped)
+    }
+
+    private fun awaitLines(directory: File, count: Int): File {
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (System.nanoTime() < deadline) {
+            val file = directory.listFiles()?.singleOrNull()
+            if (file != null && file.readLines().size == count) return file
+            Thread.sleep(10)
+        }
+        error("no trace with $count lines in $directory")
     }
 
     private fun started(trace: Boolean) = RecordingStateMachine().also {

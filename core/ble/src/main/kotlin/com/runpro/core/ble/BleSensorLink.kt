@@ -21,7 +21,25 @@ interface GattDevicePort : GattPort {
 
     /** Drops the platform bond with the device; false when it cannot (unsupported or refused). */
     fun removeBond(): Boolean
+
+    /**
+     * Asks for the signal strength of [sessionId]'s connection, reported later to
+     * [BleSensorLink.rssi]; false when the platform refuses. For the diagnostics screen only (#20).
+     */
+    fun readRssi(sessionId: Long): Boolean = false
 }
+
+/**
+ * What the diagnostics screen shows of one link (#20): its [state], the last [rssi] (dBm) of the
+ * current connection, how often a streaming link dropped and how often it streamed again.
+ */
+data class BleLinkStatus(
+    val sensor: PairedSensor,
+    val state: BleConnectionState,
+    val rssi: Int? = null,
+    val drops: Int = 0,
+    val reconnects: Int = 0
+)
 
 /** One line of the sensor log (#20 persists and exports it). */
 data class BleLogLine(
@@ -67,8 +85,15 @@ class BleSensorLink(
     private var held: GattRequest? = null
     private var malformed = 0
     private var bondRemoved = false
+    private var rssi: Int? = null
+    private var rssiRequestedAt = 0L
+    private var drops = 0
+    private var streamed = false
+    private var reconnects = 0
 
     val state: BleConnectionState get() = machine.state
+
+    val status: BleLinkStatus get() = BleLinkStatus(sensor, state, rssi, drops, reconnects)
 
     fun start(listener: SensorListener, time: Timestamp) {
         now = time
@@ -82,6 +107,7 @@ class BleSensorLink(
         now = time
         listener = null
         connected = false
+        rssi = null
         machine.stop(millis())
     }
 
@@ -102,6 +128,18 @@ class BleSensorLink(
             }
         }
         machine.tick(millis())
+        // Only while streaming: never next to a resubscription's CCCD writes.
+        val streaming = connected && machine.state == BleConnectionState.STREAMING
+        if (streaming && millis() - rssiRequestedAt >= RSSI_INTERVAL_MILLIS) {
+            rssiRequestedAt = millis()
+            port.readRssiQuietly(session)
+        }
+    }
+
+    /** The platform's answer to [GattDevicePort.readRssi]; only the current connection counts. */
+    fun rssi(sessionId: Long, value: Int, time: Timestamp) {
+        now = time
+        if (sessionId == session && connected) rssi = value
     }
 
     fun completed(requestId: Long, status: Int, time: Timestamp) {
@@ -145,6 +183,9 @@ class BleSensorLink(
                 connected = true
                 setupFailures = 0
                 malformed = 0
+                rssiRequestedAt = millis()
+                if (streamed) reconnects++
+                streamed = true
                 target?.onEvent(SensorEvent.Connected(now, sensor.source))
             }
 
@@ -153,6 +194,8 @@ class BleSensorLink(
 
             connected -> {
                 connected = false
+                rssi = null
+                drops++
                 target?.onEvent(SensorEvent.Disconnected(now, sensor.source, disconnectStatus))
             }
 
@@ -234,7 +277,20 @@ class BleSensorLink(
          */
         val STALE_BOND_STATUSES = setOf(5, 6, 61, 137)
 
+        /** How often a streaming link reads its RSSI for the diagnostics screen. */
+        const val RSSI_INTERVAL_MILLIS = 5_000L
+
         private const val MALFORMED_LOG_LIMIT = 5
         private const val NANOS_PER_MILLI = 1_000_000L
+    }
+}
+
+// Diagnostics only: a platform throw must never reach the link (R8). No RSSI; the next try is 5 s later.
+@Suppress("TooGenericExceptionCaught", "SwallowedException")
+private fun GattDevicePort.readRssiQuietly(sessionId: Long) {
+    try {
+        readRssi(sessionId)
+    } catch (error: Exception) {
+        // Reported as no RSSI.
     }
 }
