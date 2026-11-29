@@ -83,6 +83,51 @@ class HealthServicesMappingTest {
     }
 
     @Test
+    fun `Double MAX_VALUE or non-finite altitude is mapped to null`() {
+        val metrics = DataPointContainer(
+            listOf(
+                SampleDataPoint(
+                    DataType.LOCATION,
+                    LocationData(45.0, 9.0, Double.MAX_VALUE, 0.0),
+                    Duration.ofSeconds(1),
+                    bundle,
+                    LocationAccuracy(5.0, 3.0)
+                ),
+                SampleDataPoint(
+                    DataType.LOCATION,
+                    LocationData(45.1, 9.1, Double.NaN, 0.0),
+                    Duration.ofSeconds(2),
+                    bundle,
+                    LocationAccuracy(5.0, 3.0)
+                ),
+                SampleDataPoint(
+                    DataType.LOCATION,
+                    LocationData(45.2, 9.2, Double.POSITIVE_INFINITY, 0.0),
+                    Duration.ofSeconds(3),
+                    bundle,
+                    LocationAccuracy(5.0, 3.0)
+                ),
+                SampleDataPoint(
+                    DataType.ABSOLUTE_ELEVATION,
+                    Double.MAX_VALUE,
+                    Duration.ofSeconds(4),
+                    bundle,
+                    null
+                )
+            )
+        )
+
+        assertEquals(
+            listOf(
+                ExerciseReading.Location(1_000_000_000, 45.0, 9.0, null, 5.0),
+                ExerciseReading.Location(2_000_000_000, 45.1, 9.1, null, 5.0),
+                ExerciseReading.Location(3_000_000_000, 45.2, 9.2, null, 5.0)
+            ),
+            HealthServicesReadings.of(metrics)
+        )
+    }
+
+    @Test
     fun `the exercise config requests the planned data, GPS with location and no auto-pause`() {
         val plan = ExercisePlan.of(
             ExerciseCapabilities(runningSupported = true, supported = ExerciseData.entries.toSet()),

@@ -75,7 +75,8 @@ private class RecordBuilder(val second: Long) {
                 altitudeMeters = if (altitudeFromElevation) {
                     content.altitudeMeters
                 } else {
-                    sample.altitude?.meters ?: content.altitudeMeters
+                    sample.altitude?.meters?.takeIf { it.isFinite() && it != Double.MAX_VALUE }
+                        ?: content.altitudeMeters
                 }
             )
 

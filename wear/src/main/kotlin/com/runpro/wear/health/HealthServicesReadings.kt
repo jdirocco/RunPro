@@ -18,12 +18,14 @@ internal object HealthServicesReadings {
         }
         for (point in metrics.getData(DataType.LOCATION)) {
             val accuracy = point.accuracy as? LocationAccuracy
+            val rawAltitude = point.value.altitude
+            val altitude = rawAltitude.takeIf { it.isFinite() && it != Double.MAX_VALUE }
             add(
                 ExerciseReading.Location(
                     elapsedNanos = point.timeDurationFromBoot.nanos(),
                     latitude = point.value.latitude,
                     longitude = point.value.longitude,
-                    altitudeMeters = point.value.altitude,
+                    altitudeMeters = altitude,
                     horizontalAccuracyMeters = accuracy?.horizontalPositionErrorMeters ?: Double.NaN
                 )
             )
@@ -44,7 +46,10 @@ internal object HealthServicesReadings {
             add(ExerciseReading.StepsPerMinute(point.timeDurationFromBoot.nanos(), point.value))
         }
         for (point in metrics.getData(DataType.ABSOLUTE_ELEVATION)) {
-            add(ExerciseReading.Elevation(point.timeDurationFromBoot.nanos(), point.value))
+            val meters = point.value.takeIf { it.isFinite() && it != Double.MAX_VALUE }
+            if (meters != null) {
+                add(ExerciseReading.Elevation(point.timeDurationFromBoot.nanos(), meters))
+            }
         }
     }
 
