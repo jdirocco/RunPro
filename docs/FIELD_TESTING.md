@@ -29,7 +29,7 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
 | F2 | Strap dropout: take the strap off for 60 s mid-run, put it back | Switch to wrist HR, return to strap < 10 s |
 | F3 | Force stop the app during a run (Settings → Apps → Force stop), reopen | Run restored, ≤ 5 s lost |
 | F4 | Reboot the watch during a run | Run restored after reboot |
-| F5 | 2–3 h long run | Battery %/h, no drops, file exported |
+| F5 | 2–3 h long run | Battery %/h (summary and sensor log, #26), no drops, file exported |
 | F6 | Track or treadmill with footpod | Footpod distance vs GPS vs real |
 | F14 | Run with a Stryd (#21, see below) | Power on the data screen and in the FIT; RunPro distance within 1 % of the Stryd app |
 | F7 | Run with the phone left at home | Watch-only GPS, sync later |
@@ -320,3 +320,30 @@ report. JVM/Robolectric coverage does not claim physical acceptance or bezel tim
 
 Report actual vibration distinguishability, screen-off behaviour and alert timing in a field report.
 JVM/Robolectric and replay tests do not claim physical watch results.
+
+## Always-on and battery budget check (#26)
+
+Done when a 1 h run with watch GPS and the HR strap uses less than 8 % of the battery.
+
+1. On the watch enable **Settings → Display → Always On Display**. Add the RunPro tile (**Start a run**)
+   from the watch face (swipe to the last tile, **+**).
+2. Tap the tile without a run: RunPro opens and the warm-up starts (GPS and heart rate). Tap it again
+   during the warm-up: it shows **Starting** and **Back to the run**, and only opens the app.
+3. Charge to about 90–100 %, unplug, note the start percentage, pair the strap (see *Before a test run*),
+   keep the IMU at its default and **Record debug trace** off (it adds disk writes). Start a 60-minute run
+   and keep the watch in its normal use: wrist down most of the time, a glance now and then.
+4. With the wrist down the always-on screen must show the phase, h:min, distance, current pace and HR,
+   updating about every 10 s; pause and resume once and check the phase changes at once. Raise the wrist:
+   the normal run screen comes back on the same data page. The RunPro icon on the watch face must bring
+   you back to the run from the watch face.
+5. During the run open the tile: it must show **Recording** (or **Paused**) and **Back to the run**.
+6. Stop after 60 minutes. The summary shows `Battery <start>% → <end>% · <rate> %/h`. Export the logs
+   (**Settings → Diagnostics → Export logs**): the sensor log has the line
+   `battery <start>% -> <end>% in 1:00:xx: <rate> %/h (budget 8.0 %/h, within|over)`.
+7. After the run, back on the setup screen, lower the wrist: the watch face must take over (RunPro does not
+   stay on the always-on screen without a run).
+
+Report the start/end percentages, the rate, the strap and GPS used, Always On Display on/off, the watch
+face, and readability of the always-on screen in a field report with the exported zip. If the budget is
+missed, repeat once with Always On Display off to separate the display cost from GPS and BLE.
+JVM/Robolectric tests do not claim any battery or display result.

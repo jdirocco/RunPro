@@ -21,6 +21,7 @@ import com.runpro.core.recording.RunState
 import com.runpro.core.recording.exercise.ExercisePhase
 import com.runpro.core.recording.exercise.ExerciseStatus
 import com.runpro.core.recording.exercise.Readiness
+import com.runpro.core.recording.service.BatteryUse
 import com.runpro.core.recording.service.ServiceCommand
 
 /**
@@ -125,7 +126,11 @@ internal fun ScalingLazyListScope.confirmStopItems(stop: () -> Unit, keepRunning
     item { QuietButton(stringResource(R.string.stop_confirm), stop) }
 }
 
-internal fun ScalingLazyListScope.summaryItems(state: RunState, done: () -> Unit) {
+internal fun ScalingLazyListScope.summaryItems(
+    state: RunState,
+    battery: BatteryUse? = null,
+    done: () -> Unit
+) {
     val totals = state.totals
     val units = state.workoutSettings.runSettings.units
     val imperial = units == DisplayUnits.IMPERIAL
@@ -164,6 +169,7 @@ internal fun ScalingLazyListScope.summaryItems(state: RunState, done: () -> Unit
             )
         }
     }
+    battery?.let { use -> item { Paragraph(batteryText(use)) } }
     item {
         Paragraph(
             stringResource(
@@ -176,6 +182,18 @@ internal fun ScalingLazyListScope.summaryItems(state: RunState, done: () -> Unit
         )
     }
     item { WideButton(stringResource(R.string.summary_done), done) }
+}
+
+/** Battery used by the run, with the rate once measurable (#26, budget 8 %/h). */
+@Composable
+private fun batteryText(use: BatteryUse): String {
+    val rate = use.percentPerHour
+    return if (rate == null) {
+        stringResource(R.string.summary_battery, use.startPercent, use.percent)
+    } else {
+        // The resource formats the rate in the screen's locale.
+        stringResource(R.string.summary_battery_rate, use.startPercent, use.percent, rate)
+    }
 }
 
 /** Resource policy belongs to the engine; these messages only explain its published state. */
