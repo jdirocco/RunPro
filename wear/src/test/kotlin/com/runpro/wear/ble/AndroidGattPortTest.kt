@@ -227,6 +227,42 @@ class AndroidGattPortTest {
         port.refreshServiceCache(1)
     }
 
+    @Test
+    fun `readBattery reads 0x2A19 when present and posts its bytes, never inline`() {
+        connect()
+        heartRateService()
+        port.execute(request(2, GattOperation.DISCOVER_SERVICES))
+        drain()
+        assertFalse(port.readBattery(1))
+
+        val batteryService = BluetoothGattService(
+            GattUuids.BATTERY_SERVICE,
+            BluetoothGattService.SERVICE_TYPE_PRIMARY
+        )
+        val batteryChar = BluetoothGattCharacteristic(
+            GattUuids.BATTERY_LEVEL,
+            BluetoothGattCharacteristic.PROPERTY_READ,
+            BluetoothGattCharacteristic.PERMISSION_READ
+        )
+        batteryService.addCharacteristic(batteryChar)
+        shadowOf(gatt()).addDiscoverableService(batteryService)
+        port.execute(request(3, GattOperation.DISCOVER_SERVICES))
+        drain()
+
+        val bytes = byteArrayOf(91)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            callback().onCharacteristicRead(gatt(), batteryChar, bytes, BluetoothGatt.GATT_SUCCESS)
+        } else {
+            @Suppress("DEPRECATION")
+            batteryChar.value = bytes
+            @Suppress("DEPRECATION")
+            callback().onCharacteristicRead(gatt(), batteryChar, BluetoothGatt.GATT_SUCCESS)
+        }
+        assertFalse(events.log.any { it.startsWith("read ") })
+        drain()
+        assertEquals("read 1 ${GattUuids.BATTERY_LEVEL} [91]", events.log.last())
+    }
+
     private class Events : GattEvents {
         val log = mutableListOf<String>()
 
@@ -240,6 +276,10 @@ class AndroidGattPortTest {
 
         override fun notified(sessionId: Long, characteristic: UUID, value: ByteArray) {
             log += "notified $sessionId $characteristic ${value.toList()}"
+        }
+
+        override fun characteristicRead(sessionId: Long, characteristic: UUID, value: ByteArray) {
+            log += "read $sessionId $characteristic ${value.toList()}"
         }
     }
 

@@ -2,6 +2,8 @@ package com.runpro.core.recording
 
 import com.runpro.core.model.Metric
 import com.runpro.core.model.SourceId
+import com.runpro.core.model.SourcePreference
+import com.runpro.core.model.SourcePriorities
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -38,5 +40,36 @@ data class SourcePolicy(val metrics: Map<Metric, MetricSourcePolicy> = emptyMap(
         Metric.LOCATION -> MetricSourcePolicy(staleAfter = 15.seconds)
         Metric.ELEVATION -> MetricSourcePolicy(staleAfter = 30.seconds)
         else -> MetricSourcePolicy()
+    }
+
+    /**
+     * Applies runner-configured [priorities] (#18) to every configurable metric that does not
+     * already have explicit [MetricSourcePolicy.priorities] in this policy, preserving stale timeouts.
+     */
+    fun withPriorities(priorities: SourcePriorities): SourcePolicy {
+        val merged = metrics.toMutableMap()
+        for (metric in SourcePriorities.CONFIGURABLE_METRICS) {
+            val base = forMetric(metric)
+            if (base.priorities.isNotEmpty()) continue
+            val order = when (priorities.preferenceFor(metric)) {
+                SourcePreference.WATCH_FIRST -> watchOrder(metric)
+                SourcePreference.EXTERNAL_FIRST, null -> emptyList()
+            }
+            if (order.isNotEmpty()) {
+                merged[metric] = base.copy(priorities = order)
+            }
+        }
+        return if (merged == metrics) this else copy(metrics = merged)
+    }
+
+    private companion object {
+        fun watchOrder(metric: Metric): List<SourceId> = when (metric) {
+            Metric.DISTANCE, Metric.SPEED -> listOf(
+                SourceId.HEALTH_SERVICES,
+                SourceId.FUSED_LOCATION
+            )
+
+            else -> listOf(SourceId.HEALTH_SERVICES)
+        }
     }
 }

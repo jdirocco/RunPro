@@ -346,7 +346,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refresh() {
-        // The runner comes back here from the sensors screen.
+        // The runner comes back here from the sensors screen (paired sensors & source priorities).
+        workoutSettings = WorkoutPreferences.load(this)
         strapPaired = BlePreferences.load(this).any { it.kind == BleSensorKind.HEART_RATE }
         readiness = ServicePermissions.readiness(AndroidPermissions.granted(this))
         val power = getSystemService(PowerManager::class.java)

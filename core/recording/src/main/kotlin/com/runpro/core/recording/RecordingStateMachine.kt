@@ -86,6 +86,7 @@ class RecordingStateMachine(
                         settings = input.settings
                         workout = WorkoutController(settings)
                         alerts.configure(settings.runSettings.alerts)
+                        gate.policy = effectiveSourcePolicy()
                     }
                 }
 
@@ -155,7 +156,7 @@ class RecordingStateMachine(
         val started = moveTo(RunPhase.RUNNING, RunPhase.PREPARING)
         if (started) {
             // Warmup readings are not part of the persisted run or its source choices.
-            gate = SampleGate(config.sourcePolicy)
+            gate = SampleGate(effectiveSourcePolicy())
             current = CurrentValues()
             run = Run(runIds(), listOf(RunEvent.Started(time)))
             metrics = RunMetrics(config, time)
@@ -173,12 +174,15 @@ class RecordingStateMachine(
             run = null
             metrics = null
             now = null
-            gate = SampleGate(config.sourcePolicy)
+            gate = SampleGate(effectiveSourcePolicy())
             current = CurrentValues()
             alerts.reset(settings.runSettings.alerts)
         }
         return reset
     }
+
+    private fun effectiveSourcePolicy(): SourcePolicy =
+        config.sourcePolicy.withPriorities(settings.runSettings.sourcePriorities)
 
     private fun record(command: EngineInput.Command): Boolean {
         val run = run

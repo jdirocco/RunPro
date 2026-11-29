@@ -24,6 +24,7 @@ import android.os.Parcelable
 import android.util.Log
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.PairedSensor
+import com.runpro.core.ble.ScannedSensor
 
 /**
  * Pairs a sensor through `CompanionDeviceManager` (ADR 0018). The association is what keeps RunPro's
@@ -158,14 +159,14 @@ internal class BleAssociation(
 }
 
 /**
- * Fallback when the watch has no companion device setup: a short low-latency scan for [BleSensorKind.service]
- * that reports each device once. Needs `BLUETOOTH_SCAN` (declared `neverForLocation`). Main thread only.
+ * Fallback when the watch has no companion device setup: a short low-latency scan for
+ * [BleSensorKind.service] that reports each device along with its RSSI and connectability (#18).
+ * Needs `BLUETOOTH_SCAN` (declared `neverForLocation`). Main thread only.
  */
 @SuppressLint("MissingPermission") // The screen asks for the Bluetooth permissions before scanning.
-internal class BleScan(context: Context, private val found: (PairedSensor) -> Unit) {
+internal class BleScan(context: Context, private val found: (ScannedSensor) -> Unit) {
     private val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
     private val handler = Handler(Looper.getMainLooper())
-    private val seen = mutableSetOf<String>()
     private var kind = BleSensorKind.HEART_RATE
     private var callback: ScanCallback? = null
 
@@ -176,7 +177,6 @@ internal class BleScan(context: Context, private val found: (PairedSensor) -> Un
     fun start(kind: BleSensorKind, finished: () -> Unit): Boolean {
         stop()
         this.kind = kind
-        seen.clear()
         val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(kind.service)).build()
         val settings = ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
@@ -205,11 +205,12 @@ internal class BleScan(context: Context, private val found: (PairedSensor) -> Un
 
     private inner class Results : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
+            if (callback !== this) return
             val address = result.device.address
-            if (callback !== this || !seen.add(address)) return
             val name =
                 result.scanRecord?.deviceName ?: runCatching { result.device.name }.getOrNull()
-            runCatching { PairedSensor.of(address, kind, name) }.getOrNull()?.let(found)
+            val sensor = runCatching { PairedSensor.of(address, kind, name) }.getOrNull() ?: return
+            found(ScannedSensor(sensor, rssi = result.rssi, connectable = result.isConnectable))
         }
     }
 

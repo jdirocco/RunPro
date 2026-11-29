@@ -23,7 +23,7 @@ internal data class Arbitration(
  * marked silent: it is not shown as active and no switch is recorded. A platform source that batches its
  * data (Health Services with the screen off, #108) then delivers the gap late and every sample still counts.
  */
-internal class SampleGate(private val policy: SourcePolicy) {
+internal class SampleGate(internal var policy: SourcePolicy) {
     private val sources = mutableMapOf<Metric, SourceId?>()
     private val readings = mutableMapOf<Pair<Metric, SourceId>, Sample>()
     private val lastTimes = mutableMapOf<Pair<Metric, SourceId>, Timestamp>()

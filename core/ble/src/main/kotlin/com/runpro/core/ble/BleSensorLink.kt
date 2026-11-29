@@ -27,18 +27,26 @@ interface GattDevicePort : GattPort {
      * [BleSensorLink.rssi]; false when the platform refuses. For the diagnostics screen only (#20).
      */
     fun readRssi(sessionId: Long): Boolean = false
+
+    /**
+     * Asks for the Battery Level characteristic (0x2A19) of [sessionId]'s device, reported later to
+     * [BleSensorLink.battery]; false when absent or refused. Best-effort only (R4, R8, #18).
+     */
+    fun readBattery(sessionId: Long): Boolean = false
 }
 
 /**
- * What the diagnostics screen shows of one link (#20): its [state], the last [rssi] (dBm) of the
- * current connection, how often a streaming link dropped and how often it streamed again.
+ * What the diagnostics and sensors screens show of one link (#20, #18): its [state], the last [rssi]
+ * (dBm) and [batteryPercent] of the current connection, how often a streaming link dropped and how
+ * often it streamed again.
  */
 data class BleLinkStatus(
     val sensor: PairedSensor,
     val state: BleConnectionState,
     val rssi: Int? = null,
     val drops: Int = 0,
-    val reconnects: Int = 0
+    val reconnects: Int = 0,
+    val batteryPercent: Int? = null
 )
 
 /** One line of the sensor log (#20 persists and exports it). */
@@ -87,19 +95,25 @@ class BleSensorLink(
     private var bondRemoved = false
     private var rssi: Int? = null
     private var rssiRequestedAt = 0L
+    private var batteryPercent: Int? = null
+    private var batteryRequestedSession = 0L
+    private var batteryRequestedAt = 0L
     private var drops = 0
     private var streamed = false
     private var reconnects = 0
 
+    private val nowMillis: Long get() = now.elapsedRealtimeNanos / NANOS_PER_MILLI
+
     val state: BleConnectionState get() = machine.state
 
-    val status: BleLinkStatus get() = BleLinkStatus(sensor, state, rssi, drops, reconnects)
+    val status: BleLinkStatus get() =
+        BleLinkStatus(sensor, state, rssi, drops, reconnects, batteryPercent)
 
     fun start(listener: SensorListener, time: Timestamp) {
         now = time
         if (this.listener != null) return
         this.listener = listener
-        machine.start(millis())
+        machine.start(nowMillis)
     }
 
     /** Closes the session; nothing reaches the listener afterwards. */
@@ -108,7 +122,9 @@ class BleSensorLink(
         listener = null
         connected = false
         rssi = null
-        machine.stop(millis())
+        batteryPercent = null
+        batteryRequestedSession = 0L
+        machine.stop(nowMillis)
     }
 
     // A held request is executed here, outside the controller: report a platform throw as a failure.
@@ -124,15 +140,25 @@ class BleSensorLink(
             } catch (error: Exception) {
                 held = null
                 note(request.sessionId, "discovery rejected: ${error.message}")
-                machine.completed(request.id, STATUS_REJECTED, millis())
+                machine.completed(request.id, STATUS_REJECTED, nowMillis)
             }
         }
-        machine.tick(millis())
+        machine.tick(nowMillis)
         // Only while streaming: never next to a resubscription's CCCD writes.
         val streaming = connected && machine.state == BleConnectionState.STREAMING
-        if (streaming && millis() - rssiRequestedAt >= RSSI_INTERVAL_MILLIS) {
-            rssiRequestedAt = millis()
+        if (streaming && nowMillis - rssiRequestedAt >= RSSI_INTERVAL_MILLIS) {
+            rssiRequestedAt = nowMillis
             port.readRssiQuietly(session)
+        }
+        if (streaming &&
+            (
+                batteryRequestedSession != session ||
+                    nowMillis - batteryRequestedAt >= BATTERY_INTERVAL_MILLIS
+                )
+        ) {
+            batteryRequestedSession = session
+            batteryRequestedAt = nowMillis
+            port.readBatteryQuietly(session)
         }
     }
 
@@ -142,15 +168,23 @@ class BleSensorLink(
         if (sessionId == session && connected) rssi = value
     }
 
+    /** The platform's answer to [GattDevicePort.readBattery]; only the current connection counts. */
+    fun battery(sessionId: Long, value: ByteArray, time: Timestamp) {
+        now = time
+        if (sessionId != session || !connected) return
+        val parsed = BatteryLevel.parse(value) as? ParseResult.Parsed ?: return
+        batteryPercent = parsed.value.percent
+    }
+
     fun completed(requestId: Long, status: Int, time: Timestamp) {
         now = time
-        machine.completed(requestId, status, millis())
+        machine.completed(requestId, status, nowMillis)
     }
 
     fun disconnected(sessionId: Long, status: Int, time: Timestamp) {
         now = time
         disconnectStatus = status
-        machine.disconnected(sessionId, status, millis())
+        machine.disconnected(sessionId, status, nowMillis)
         disconnectStatus = null
     }
 
@@ -158,13 +192,16 @@ class BleSensorLink(
         now = time
         if (value.isEmpty() || listener == null) return
         if (characteristic in sensor.kind.measurements) {
-            machine.notification(sessionId, characteristic, millis())
+            machine.notification(sessionId, characteristic, nowMillis)
         }
         // The controller may just have closed a link whose resubscription expired.
         val target = listener?.takeIf { sessionId == session && connected } ?: return
         when (val result = GattParsers.parse(characteristic, value)) {
-            is ParseResult.Parsed ->
-                BleSamples.from(result.value, now, sensor.source).forEach(target::onSample)
+            is ParseResult.Parsed -> {
+                val measurement = result.value
+                if (measurement is BatteryLevel) batteryPercent = measurement.percent
+                BleSamples.from(measurement, now, sensor.source).forEach(target::onSample)
+            }
 
             is ParseResult.Malformed -> if (malformed++ < MALFORMED_LOG_LIMIT) {
                 note(sessionId, "malformed $characteristic: ${result.reason}")
@@ -183,10 +220,13 @@ class BleSensorLink(
                 connected = true
                 setupFailures = 0
                 malformed = 0
-                rssiRequestedAt = millis()
+                rssiRequestedAt = nowMillis
+                batteryRequestedSession = change.sessionId
+                batteryRequestedAt = nowMillis
                 if (streamed) reconnects++
                 streamed = true
                 target?.onEvent(SensorEvent.Connected(now, sensor.source))
+                port.readBatteryQuietly(change.sessionId)
             }
 
             change.to != BleConnectionState.CLOSING ||
@@ -195,6 +235,7 @@ class BleSensorLink(
             connected -> {
                 connected = false
                 rssi = null
+                batteryPercent = null
                 drops++
                 target?.onEvent(SensorEvent.Disconnected(now, sensor.source, disconnectStatus))
             }
@@ -231,10 +272,8 @@ class BleSensorLink(
     }
 
     private fun note(sessionId: Long, message: String) {
-        log(BleLogLine(millis(), sensor.source, sessionId, message))
+        log(BleLogLine(nowMillis, sensor.source, sessionId, message))
     }
-
-    private fun millis(): Long = now.elapsedRealtimeNanos / NANOS_PER_MILLI
 
     /** Adds the cache refresh and bond check in front of discovery; everything else passes through. */
     private inner class Gate : GattPort {
@@ -280,6 +319,9 @@ class BleSensorLink(
         /** How often a streaming link reads its RSSI for the diagnostics screen. */
         const val RSSI_INTERVAL_MILLIS = 5_000L
 
+        /** How often a streaming link refreshes the optional Battery Level characteristic. */
+        const val BATTERY_INTERVAL_MILLIS = 300_000L
+
         private const val MALFORMED_LOG_LIMIT = 5
         private const val NANOS_PER_MILLI = 1_000_000L
     }
@@ -292,5 +334,15 @@ private fun GattDevicePort.readRssiQuietly(sessionId: Long) {
         readRssi(sessionId)
     } catch (error: Exception) {
         // Reported as no RSSI.
+    }
+}
+
+// Optional battery read: a missing service or platform throw must never affect streaming (R4, R8).
+@Suppress("TooGenericExceptionCaught", "SwallowedException")
+private fun GattDevicePort.readBatteryQuietly(sessionId: Long) {
+    try {
+        readBattery(sessionId)
+    } catch (error: Exception) {
+        // Reported as unknown battery.
     }
 }

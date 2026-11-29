@@ -27,6 +27,9 @@ internal interface GattEvents {
 
     /** A successful `readRemoteRssi` of the session, in dBm (#20). */
     fun rssi(sessionId: Long, rssi: Int) = Unit
+
+    /** A successful optional `readCharacteristic` of the session, e.g. Battery Level (#18). */
+    fun characteristicRead(sessionId: Long, characteristic: UUID, value: ByteArray) = Unit
 }
 
 /**
@@ -90,6 +93,15 @@ internal class AndroidGattPort(
         return gatt.readRemoteRssi()
     }
 
+    // Optional Battery Level (0x2A19) read; only called while streaming when GATT queue is idle.
+    override fun readBattery(sessionId: Long): Boolean {
+        val gatt = sessions[sessionId]?.takeUnless { it.closed }?.gatt
+        val characteristic = gatt?.services?.firstNotNullOfOrNull {
+            it.getCharacteristic(GattUuids.BATTERY_LEVEL)
+        }
+        return gatt != null && characteristic != null && gatt.readCharacteristic(characteristic)
+    }
+
     override fun bondState(): BondState = when (device.bondState) {
         BluetoothDevice.BOND_BONDING -> BondState.BONDING
         BluetoothDevice.BOND_BONDED -> BondState.BONDED
@@ -135,20 +147,7 @@ internal class AndroidGattPort(
             "notifications refused on $uuid"
         }
         session.pending = request
-        check(writeDescriptor(gatt, cccd, value)) { "CCCD write refused on $uuid" }
-    }
-
-    private fun writeDescriptor(
-        gatt: BluetoothGatt,
-        descriptor: BluetoothGattDescriptor,
-        value: ByteArray
-    ): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        gatt.writeDescriptor(descriptor, value) == BluetoothStatusCodes.SUCCESS
-    } else {
-        @Suppress("DEPRECATION")
-        descriptor.value = value
-        @Suppress("DEPRECATION")
-        gatt.writeDescriptor(descriptor)
+        check(writeDescriptorValue(gatt, cccd, value)) { "CCCD write refused on $uuid" }
     }
 
     private fun live(request: GattRequest): Session =
@@ -208,6 +207,10 @@ internal class AndroidGattPort(
         fun rssi(rssi: Int) {
             if (!closed) events.rssi(id, rssi)
         }
+
+        fun characteristicRead(characteristic: UUID, value: ByteArray) {
+            if (!closed) events.characteristicRead(id, characteristic, value)
+        }
     }
 
     /** One per session; binder thread: copy, then post. */
@@ -252,6 +255,36 @@ internal class AndroidGattPort(
             if (status == BluetoothGatt.GATT_SUCCESS) post { session.rssi(rssi) }
         }
 
+        override fun onCharacteristicRead(
+            gatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+            value: ByteArray,
+            status: Int
+        ) {
+            if (status != BluetoothGatt.GATT_SUCCESS) return
+            val uuid = characteristic.uuid
+            val copy = value.copyOf()
+            post { session.characteristicRead(uuid, copy) }
+        }
+
+        // Before API 33 this is the only read callback; from 33 the one above replaces it.
+        @Deprecated("Replaced by the value overload from API 33")
+        override fun onCharacteristicRead(
+            gatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+            status: Int
+        ) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ||
+                status != BluetoothGatt.GATT_SUCCESS
+            ) {
+                return
+            }
+            @Suppress("DEPRECATION")
+            val copy = characteristic.value?.copyOf() ?: return
+            val uuid = characteristic.uuid
+            post { session.characteristicRead(uuid, copy) }
+        }
+
         // Before API 33 this is the only notification callback; from 33 the one above replaces it.
         @Deprecated("Replaced by the value overload from API 33")
         override fun onCharacteristicChanged(
@@ -273,3 +306,17 @@ internal class AndroidGattPort(
 }
 
 private fun BluetoothGattCharacteristic.has(property: Int) = properties and property != 0
+
+@SuppressLint("MissingPermission")
+private fun writeDescriptorValue(
+    gatt: BluetoothGatt,
+    descriptor: BluetoothGattDescriptor,
+    value: ByteArray
+): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    gatt.writeDescriptor(descriptor, value) == BluetoothStatusCodes.SUCCESS
+} else {
+    @Suppress("DEPRECATION")
+    descriptor.value = value
+    @Suppress("DEPRECATION")
+    gatt.writeDescriptor(descriptor)
+}

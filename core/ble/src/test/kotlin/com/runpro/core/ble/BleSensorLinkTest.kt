@@ -408,6 +408,46 @@ class BleSensorLinkTest {
         assertEquals(BleConnectionState.IDLE, rig.link.status.state)
     }
 
+    @Test
+    fun `battery level reads on streaming, updates on notify and clears on drop`() {
+        val rig = Rig()
+        rig.link.start(rig.listener, rig.time())
+        rig.ready()
+        assertEquals(listOf(rig.session), rig.port.batteryReads)
+
+        // Malformed and stale-session readings are ignored.
+        rig.link.battery(rig.session + 99, bytes(80), rig.time())
+        rig.link.battery(rig.session, bytes(150), rig.time())
+        assertNull(rig.link.status.batteryPercent)
+
+        rig.link.battery(rig.session, bytes(88), rig.time())
+        assertEquals(88, rig.link.status.batteryPercent)
+
+        // Battery notification also updates the cached level without emitting a sample.
+        rig.notify(bytes(76), characteristic = GattUuids.BATTERY_LEVEL)
+        assertEquals(76, rig.link.status.batteryPercent)
+        assertTrue(rig.samples.isEmpty())
+
+        // Disconnect clears battery until the next session reads it again.
+        rig.link.disconnected(rig.session, 133, rig.time())
+        assertNull(rig.link.status.batteryPercent)
+        rig.advance(1_000)
+        rig.ready()
+        assertEquals(listOf(1L, 2L), rig.port.batteryReads)
+    }
+
+    @Test
+    fun `a throwing battery read never interrupts streaming or samples`() {
+        val rig = Rig()
+        rig.port.batteryFailure = IllegalStateException("battery service missing")
+        rig.link.start(rig.listener, rig.time())
+        rig.ready()
+        rig.streamFor(5_000)
+        assertEquals(BleConnectionState.STREAMING, rig.link.state)
+        assertNull(rig.link.status.batteryPercent)
+        assertEquals(5, rig.samples.size)
+    }
+
     private class Rig(sensor: PairedSensor = STRAP) {
         val port = FakeDevicePort()
         val log = mutableListOf<BleLogLine>()
@@ -529,6 +569,15 @@ class BleSensorLinkTest {
         override fun readRssi(sessionId: Long): Boolean {
             rssiFailure?.let { throw it }
             rssiReads += sessionId
+            return true
+        }
+
+        val batteryReads = mutableListOf<Long>()
+        var batteryFailure: Exception? = null
+
+        override fun readBattery(sessionId: Long): Boolean {
+            batteryFailure?.let { throw it }
+            batteryReads += sessionId
             return true
         }
 
