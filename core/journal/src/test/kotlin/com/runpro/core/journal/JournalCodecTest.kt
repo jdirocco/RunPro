@@ -1,8 +1,11 @@
 package com.runpro.core.journal
 
+import com.runpro.core.model.Distance
+import com.runpro.core.model.Elevation
 import com.runpro.core.model.HeartRate
 import com.runpro.core.model.HeartRateSample
 import com.runpro.core.model.LapTrigger
+import com.runpro.core.model.LocationSample
 import com.runpro.core.model.Metric
 import com.runpro.core.model.PauseReason
 import com.runpro.core.model.RunEvent
@@ -87,6 +90,24 @@ class JournalCodecTest {
         // Record.samples(2) { samples(1) { metric(1) = 1, time(2) {1, 2}, source(3), int_value(5) = 150 } }
         val expected = "1224" + "0a22" + "0801" + "120408011002" + "1a15" + source + "289601"
         assertEquals(expected, JournalCodec.encode(JournalRecord.Samples(listOf(sample))).toHex())
+    }
+
+    @Test
+    fun `a location sample with Double MAX_VALUE altitude decodes to null altitude`() {
+        val sample = LocationSample(
+            Timestamp(1, 2),
+            SourceId.HEALTH_SERVICES,
+            latitude = 45.0,
+            longitude = 9.0,
+            horizontalAccuracy = Distance(5.0),
+            altitude = Elevation(Double.MAX_VALUE)
+        )
+        val decoded = JournalCodec.decode(
+            JournalCodec.encode(JournalRecord.Samples(listOf(sample)))
+        ) as JournalRecord.Samples
+        val decodedSample = decoded.samples.single() as LocationSample
+        assertNull(decodedSample.altitude)
+        assertEquals(Distance(5.0), decodedSample.horizontalAccuracy)
     }
 
     @Test

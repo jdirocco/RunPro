@@ -122,6 +122,35 @@ class ExerciseSampleMapperTest {
     }
 
     @Test
+    fun `Double MAX_VALUE altitude is treated as unavailable and left out of location`() {
+        val sample = mapper.map(
+            listOf(
+                ExerciseReading.Location(
+                    seconds(99),
+                    45.0,
+                    9.0,
+                    altitudeMeters = Double.MAX_VALUE,
+                    horizontalAccuracyMeters = 5.0
+                )
+            ),
+            anchor
+        ).single() as LocationSample
+
+        assertEquals(null, sample.altitude)
+        assertEquals(Distance(5.0), sample.horizontalAccuracy)
+    }
+
+    @Test
+    fun `Double MAX_VALUE elevation reading is dropped`() {
+        val samples = mapper.map(
+            listOf(ExerciseReading.Elevation(seconds(99), Double.MAX_VALUE)),
+            anchor
+        )
+
+        assertTrue(samples.isEmpty())
+    }
+
+    @Test
     fun `a heart rate of unknown quality is kept`() {
         val samples = mapper.map(
             listOf(ExerciseReading.HeartRate(seconds(99), 120.0, HeartRateQuality.UNKNOWN)),

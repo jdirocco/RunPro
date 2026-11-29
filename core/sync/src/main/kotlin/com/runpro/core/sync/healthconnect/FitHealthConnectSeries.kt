@@ -31,7 +31,12 @@ internal fun buildRoute(
         val lat = record.latitude?.takeIf { it in MIN_LAT..MAX_LAT }
         val lon = record.longitude?.takeIf { it in MIN_LON..MAX_LON }
         if (time != null && lat != null && lon != null) {
-            HealthConnectRoutePoint(time, lat, lon, record.altitudeMeters?.takeIf(Double::isFinite))
+            HealthConnectRoutePoint(
+                time,
+                lat,
+                lon,
+                record.altitudeMeters?.takeIf { it.isFinite() && it != Double.MAX_VALUE }
+            )
         } else {
             null
         }

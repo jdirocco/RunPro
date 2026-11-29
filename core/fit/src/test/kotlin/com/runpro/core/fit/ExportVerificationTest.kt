@@ -10,8 +10,10 @@ import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunId
 import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.StopReason
+import com.runpro.core.recording.EngineInput
 import com.runpro.core.recording.JournalRecovery
 import com.runpro.core.recording.RecordedRun
+import com.runpro.core.recording.RecordingSession
 import com.runpro.core.recording.RecoveryMode
 import com.runpro.tools.replay.SyntheticTraces
 import java.nio.file.Files
@@ -26,6 +28,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 
@@ -309,6 +312,34 @@ class ExportVerificationTest {
         assertFailsWith<IllegalArgumentException> { FitExporter.export(journal, fit) }
         assertFalse(fit.exists())
         assertEquals(listOf("open.journal"), dir.listDirectoryEntries().map { it.name })
+    }
+
+    @Test
+    fun `a location with Double MAX_VALUE altitude does not write absurd altitude into FIT`(
+        @TempDir dir: Path
+    ) {
+        val journal = dir.resolve("location-max-alt.journal")
+        RecordingSession(journal = JournalWriter.create(journal)).use { session ->
+            session.handle(EngineInput.Prepare(at(0.0)))
+            session.handle(EngineInput.Start(at(0.0)))
+            session.handle(
+                EngineInput.SampleReceived(
+                    com.runpro.core.model.LocationSample(
+                        at(1.0),
+                        com.runpro.core.model.SourceId.HEALTH_SERVICES,
+                        latitude = 45.0,
+                        longitude = 9.0,
+                        horizontalAccuracy = Distance(5.0),
+                        altitude = com.runpro.core.model.Elevation(Double.MAX_VALUE)
+                    )
+                )
+            )
+            session.handle(EngineInput.Tick(at(1.0)))
+            session.handle(EngineInput.Stop(at(2.0)))
+        }
+        val exported = FitExporter.export(journal, dir.resolve("location-max-alt.fit"))
+        val fit = FitDecoder.decode(Files.readAllBytes(exported.fit))
+        assertNull(fit.records.first().altitudeMeters)
     }
 
     @Test
