@@ -87,6 +87,12 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.core)
     implementation(libs.androidx.wear.ongoing)
+    // Always-on run screen and the start tile (#26, ADR 0022).
+    implementation(libs.androidx.wear)
+    implementation(libs.androidx.wear.tiles)
+    implementation(libs.androidx.wear.protolayout)
+    // Already on the runtime classpath through tiles; the tile answers with an immediate future.
+    implementation(libs.androidx.concurrent.futures)
     implementation(project(":core:recording"))
     implementation(project(":core:ble"))
     implementation(project(":core:sync"))

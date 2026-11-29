@@ -31,6 +31,7 @@ import com.runpro.core.recording.imu.ImuMode
 import com.runpro.core.recording.imu.ImuStatus
 import com.runpro.core.recording.location.FusedLocationController
 import com.runpro.core.recording.location.LocationStatus
+import com.runpro.core.recording.service.BatteryUse
 import com.runpro.core.recording.service.RunRecovery
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.core.recording.service.ServiceStartPolicy
@@ -38,6 +39,7 @@ import com.runpro.core.recording.service.ServiceStartPolicy.Decision
 import com.runpro.core.recording.service.WarmUpTimeout
 import com.runpro.wear.ble.BleObserver
 import com.runpro.wear.ble.WatchBle
+import com.runpro.wear.diagnostics.RunBattery
 import com.runpro.wear.diagnostics.RunLogNotes
 import com.runpro.wear.diagnostics.WatchSensorLog
 import com.runpro.wear.health.HealthServicesExercise
@@ -46,6 +48,8 @@ import com.runpro.wear.imu.WatchImu
 import com.runpro.wear.location.WatchLocation
 import com.runpro.wear.sync.PhoneSync
 import com.runpro.wear.sync.WatchStorage
+import com.runpro.wear.tile.RunTileService
+import com.runpro.wear.tile.RunTileState
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -76,8 +80,12 @@ import kotlinx.coroutines.flow.StateFlow
  *   BLE transitions, sensor events, phases and source hand-overs are queued to the rolling sensor log
  *   ([WatchSensorLog], its own thread), and the ticker publishes the live view once a second. None of it
  *   can block or fail the run (R4, R6).
- * - The UI binds to it and only reads [LocalBinder.state], [LocalBinder.exercise], [LocalBinder.location]
- *   and [LocalBinder.diagnostics].
+ * - Battery budget (#26): [BatteryBudget] follows the published states on the engine thread and the sensor log
+ *   gets the run's battery use at the stop. It reads the engine's own battery input, so it adds nothing to
+ *   the recording path and cannot affect the run.
+ * - Every phase change refreshes the start tile ([RunTileService]) from the main thread.
+ * - The UI binds to it and only reads [LocalBinder.state], [LocalBinder.exercise], [LocalBinder.location],
+ *   [LocalBinder.diagnostics] and [LocalBinder.battery].
  */
 class RecordingService : Service() {
     private lateinit var engine: RecordingEngine
@@ -102,6 +110,8 @@ class RecordingService : Service() {
     private val diagnostics = SensorDiagnostics()
     private val diagnosticsView = MutableStateFlow<List<SourceDiagnostic>>(emptyList())
     private lateinit var runLog: RunLogNotes
+
+    private lateinit var runBattery: RunBattery
 
     internal var createSession: () -> RecordingSession = {
         RecordingSession.create(
@@ -149,6 +159,9 @@ class RecordingService : Service() {
 
         /** The live view of every source, refreshed once a second (#20). */
         val diagnostics: StateFlow<List<SourceDiagnostic>> get() = diagnosticsView
+
+        /** Battery used by the current or last run, against the 8 %/h budget (#26). */
+        val battery: StateFlow<BatteryUse?> get() = runBattery.use
     }
 
     override fun onCreate() {
@@ -162,6 +175,7 @@ class RecordingService : Service() {
         sensorLog = WatchSensorLog(WatchStorage.sensorLog(this))
         sensorLog.note("service started")
         runLog = RunLogNotes(sensorLog)
+        runBattery = RunBattery(sensorLog)
         engine = RecordingEngine(
             sessionFactory = { createSession() },
             onProcessed = ::onProcessed
@@ -215,6 +229,7 @@ class RecordingService : Service() {
         imu.close()
         imuThread.quitSafely()
         main.removeCallbacksAndMessages(null)
+        RunTileState.phase = RunPhase.IDLE
         super.onDestroy()
     }
 
@@ -321,7 +336,9 @@ class RecordingService : Service() {
         lastPhase = state.phase
         lastJournalFailed = state.journalFailed
         runLog.follow(state)
+        runBattery.follow(state, changed)
         if (changed) {
+            RunTileState.phase = state.phase
             // Non-blocking: the controller only queues requests to Health Services.
             exercise.follow(exercisePhase(state))
             // Only posts to the BLE thread: paired sensors connect from the warm-up to the stop.
@@ -337,6 +354,7 @@ class RecordingService : Service() {
                 Log.e(TAG, "journal failed in ${state.phase}", engine.failure.value)
             }
             if (!changed) return@post
+            RunTileService.requestUpdate(this)
             when {
                 ServiceStartPolicy.needsForeground(state.phase) -> notification.update(state)
 

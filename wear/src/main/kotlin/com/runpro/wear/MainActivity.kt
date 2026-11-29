@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,23 +17,30 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.wear.ambient.AmbientLifecycleObserver
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.SourceDiagnostic
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
+import com.runpro.core.recording.display.AmbientRefresh
 import com.runpro.core.recording.exercise.ExerciseStatus
 import com.runpro.core.recording.imu.ImuMode
 import com.runpro.core.recording.location.LocationStatus
 import com.runpro.core.recording.service.BatteryAdvice
 import com.runpro.core.recording.service.BatteryGuidance
+import com.runpro.core.recording.service.BatteryUse
 import com.runpro.core.recording.service.PermissionReadiness
 import com.runpro.core.recording.service.RunPermission
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.core.recording.service.ServicePermissions
+import com.runpro.core.recording.service.ServiceStartPolicy
+import com.runpro.wear.ambient.AmbientDisplay
+import com.runpro.wear.ambient.AmbientRunHost
 import com.runpro.wear.ble.BlePreferences
 import com.runpro.wear.ble.SensorActivity
 import com.runpro.wear.diagnostics.DiagnosticsExport
@@ -41,10 +49,17 @@ import com.runpro.wear.history.RunHistoryHost
 import com.runpro.wear.history.WatchHistory
 import com.runpro.wear.imu.ImuPreferences
 import com.runpro.wear.sync.PhoneSync
+import com.runpro.wear.tile.RunTile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Binds to [RecordingService] and shows [RunProScreen], [RunHistoryHost] and diagnostics (#20). */
+/**
+ * Binds to [RecordingService] and shows [RunProScreen], [RunHistoryHost] and diagnostics (#20).
+ *
+ * Always-on (#26): during a warm-up or a run the always-on screen shows [AmbientRunHost] with fewer redraws;
+ * otherwise RunPro gives the screen back to the watch face. The start tile opens this activity and asks for
+ * **Get ready**, which is sent only once bound, with the permissions granted and no run in progress.
+ */
 @Suppress("TooManyFunctions") // one thin host per screen over the service state
 class MainActivity : ComponentActivity() {
     private var workoutSettings by mutableStateOf(WorkoutSettings())
@@ -61,6 +76,11 @@ class MainActivity : ComponentActivity() {
     private var diagnostics by mutableStateOf<StateFlow<List<SourceDiagnostic>>>(
         MutableStateFlow(emptyList())
     )
+    private var battery by mutableStateOf<StateFlow<BatteryUse?>>(MutableStateFlow(null))
+    private var ambient by mutableStateOf<AmbientDisplay?>(null)
+    private var bound = false
+    private var resumed = false
+    private var getReadyFromTile = false
     private var backgroundLocationSkipped by mutableStateOf(false)
     private var strapPaired by mutableStateOf(false)
     private var showingSettings by mutableStateOf(false)
@@ -81,6 +101,9 @@ class MainActivity : ComponentActivity() {
                 exercise = it.exercise
                 location = it.location
                 diagnostics = it.diagnostics
+                battery = it.battery
+                bound = true
+                getReadyIfAsked()
             }
         }
 
@@ -89,18 +112,96 @@ class MainActivity : ComponentActivity() {
             exercise = MutableStateFlow(ExerciseStatus())
             location = MutableStateFlow(LocationStatus())
             diagnostics = MutableStateFlow(emptyList())
+            battery = MutableStateFlow(null)
+            bound = false
+        }
+    }
+
+    /** Internal for tests: Robolectric has no Wear shared library, so no observer calls it there. */
+    internal val ambientCallback = object : AmbientLifecycleObserver.AmbientLifecycleCallback {
+        override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
+            if (!AmbientRefresh.staysInAmbient(runState.value.phase)) {
+                // No run: the watch face is the cheaper always-on screen.
+                moveTaskToBack(true)
+                return
+            }
+            ambient = AmbientDisplay(
+                burnInProtection = ambientDetails.burnInProtectionRequired,
+                lowBit = ambientDetails.deviceHasLowBitAmbient
+            )
+        }
+
+        override fun onUpdateAmbient() {
+            ambient = ambient?.let { it.copy(updates = it.updates + 1) }
+        }
+
+        override fun onExitAmbient() {
+            ambient = null
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        observeAmbient()
+        askedFromTile(intent)
         workoutSettings = WorkoutPreferences.load(this)
         dataScreens = DataScreenPreferences.load(this)
         imuMode = ImuPreferences.load(this)
         history = WatchHistory.forContext(this)
         // Runs waiting for the phone are sent again whenever the app opens (#30).
         PhoneSync.request(this)
-        setContent { if (showingDiagnostics) DiagnosticsContent() else RunProContent() }
+        setContent {
+            // The interactive screens keep their saved state (data page, stop confirmation) across ambient.
+            val saved = rememberSaveableStateHolder()
+            val display = ambient
+            when {
+                display != null -> AmbientRunHost(runState, display)
+
+                showingDiagnostics -> saved.SaveableStateProvider("diagnostics") {
+                    DiagnosticsContent()
+                }
+
+                else -> saved.SaveableStateProvider("run") { RunProContent() }
+            }
+        }
+    }
+
+    /**
+     * The ambient controller lives in the watch's Wear shared library. Without it (not a watch, or a test) the
+     * screen simply goes to the watch face with the Ongoing Activity chip, as before #26.
+     */
+    private fun observeAmbient() {
+        try {
+            lifecycle.addObserver(AmbientLifecycleObserver(this, ambientCallback))
+        } catch (e: LinkageError) {
+            Log.w(TAG, "no always-on support on this device", e)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        askedFromTile(intent)
+    }
+
+    private fun askedFromTile(intent: Intent?) {
+        if (intent?.getStringExtra(RunTile.EXTRA_ACTION) == RunTile.ACTION_GET_READY) {
+            getReadyFromTile = true
+            // The runner wants the run, not a screen opened before.
+            showingSettings = false
+            showingHistory = false
+            showingDataScreens = false
+            showingDiagnostics = false
+        }
+    }
+
+    /** The tile's **Get ready**: like the button, only with the permissions and without a run (#26). */
+    private fun getReadyIfAsked() {
+        if (!getReadyFromTile || !bound || !resumed) return
+        getReadyFromTile = false
+        val decision = ServiceStartPolicy.decide(ServiceCommand.PREPARE, runState.value.phase)
+        if (readiness.canStart && decision == ServiceStartPolicy.Decision.PREPARE_RUN) {
+            send(ServiceCommand.PREPARE)
+        }
     }
 
     @Composable
@@ -147,22 +248,28 @@ class MainActivity : ComponentActivity() {
                 onClose = { showingHistory = false }
             )
         } else {
-            RunProScreen(
-                SetupState(
-                    readiness,
-                    advice,
-                    backgroundLocationSkipped,
-                    workoutSettings,
-                    imuMode,
-                    strapPaired
-                ),
-                runState,
-                exercise,
-                setupActions(),
-                location,
-                dataScreens
-            )
+            RunScreen()
         }
+    }
+
+    @Composable
+    private fun RunScreen() {
+        RunProScreen(
+            SetupState(
+                readiness,
+                advice,
+                backgroundLocationSkipped,
+                workoutSettings,
+                imuMode,
+                strapPaired
+            ),
+            runState,
+            exercise,
+            setupActions(),
+            location,
+            dataScreens,
+            battery
+        )
     }
 
     /** Any phase: the live view helps during a warm-up or a run; export only outside a run (#20). */
@@ -224,6 +331,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh() // the runner may come back after the adb exemption or the phone settings
+        resumed = true
+        getReadyIfAsked()
+    }
+
+    override fun onPause() {
+        resumed = false
+        super.onPause()
     }
 
     override fun onStop() {
@@ -261,6 +375,7 @@ class MainActivity : ComponentActivity() {
     private fun prefs() = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private companion object {
+        const val TAG = "MainActivity"
         const val PREFS = "setup"
         const val KEY_SLEEPING_APPS_CHECKED = "sleeping_apps_checked"
     }
