@@ -54,6 +54,10 @@ compress it with
 ./gradlew :tools:replay:traceReport --args="<path>/traces --gzip <path>/compressed"
 ```
 
+| File | Issue | Recorded | Contents |
+|---|---|---|---|
+| `2026-11-29-hs-batch-source-switches.jsonl.gz` | #134 | Galaxy Watch 5 Pro, 2026-11-29, first 243 s of a 60 min run (the trace then stopped, #135) | Polar H10, Health Services batched on every screen-on (4–70 s late), live fused location, distance/speed/location switching back and forth |
+
 A trace that shows a bug goes here with a name like `YYYY-MM-DD-<short-description>.jsonl.gz`, together with a failing test and a row in the
 failure catalogue of `docs/RELIABILITY.md`. Field traces are never regenerated or edited. A trace
 whose recording was cut short is still readable: `Trace.truncated` is set and every complete

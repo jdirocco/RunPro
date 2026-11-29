@@ -101,7 +101,10 @@ class SourceArbitrationTest {
             elev(10, 100.0), elev(11, 103.0), elev(12, 1000.0, FOOTPOD),
             elev(13, 1003.0, FOOTPOD)
         )
-        assertEquals(9.0, machine.state.totals.distance.meters)
+        // Footpod 0-1 s (3 m); the watch from its own reading at 4 s, taken before the switch at 6 s, to 7 s
+        // (9 m, #134); the footpod again 8-9 s (3 m): its jump from 1003 to 2000 m is no distance, so it
+        // starts a new segment. No counter offset is ever added.
+        assertEquals(15.0, machine.state.totals.distance.meters)
         assertEquals(6.0, machine.state.totals.ascent.meters)
     }
 

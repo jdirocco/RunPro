@@ -6,6 +6,7 @@ import com.runpro.core.model.ElevationSample
 import com.runpro.core.model.HeartRateSample
 import com.runpro.core.model.Metric
 import com.runpro.core.model.Sample
+import com.runpro.core.model.SourceId
 import com.runpro.core.model.Timestamp
 import kotlin.time.Duration.Companion.nanoseconds
 
@@ -29,8 +30,16 @@ internal class RunMetrics(config: EngineConfig, private val startedAt: Timestamp
     private val distance = DistanceTracker(config.minMovingSpeed.metersPerSecond)
     private val elevation = ElevationTracker(config.elevationThreshold.meters)
 
-    fun onSample(sample: Sample) {
+    /**
+     * An admitted [sample] counts. A distance sample that was not [admitted] (its source does not hold the
+     * metric) is only kept to bridge a later switch to its source (ADR 0022).
+     */
+    fun onSample(sample: Sample, admitted: Boolean = true) {
         val time = sample.time.elapsedRealtimeNanos
+        if (!admitted) {
+            if (sample is DistanceSample) distance.observe(sample.source, time, sample.total.meters)
+            return
+        }
         when (sample) {
             is HeartRateSample ->
                 onHeldSample(heartRateHold, time, sample.heartRate.bpm.toDouble()) { it.heartRate }
@@ -55,10 +64,10 @@ internal class RunMetrics(config: EngineConfig, private val startedAt: Timestamp
         }
     }
 
-    fun sourceSwitched(metric: Metric, time: Timestamp) {
+    fun sourceSwitched(metric: Metric, time: Timestamp, to: SourceId?) {
         val timer = timeline.timerAt(time.elapsedRealtimeNanos)
         when (metric) {
-            Metric.DISTANCE -> distance.reset()
+            Metric.DISTANCE -> distance.switchTo(to)
 
             Metric.ELEVATION -> elevation.reset()
 

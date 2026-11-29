@@ -135,10 +135,17 @@ internal class SampleGate(private val policy: SourcePolicy) {
         silent.remove(event.metric)
     }
 
+    /** How a journal sample is restored: as live, a sample that was observed but not admitted is a backup. */
+    enum class Restored { ADMITTED, OBSERVED, REJECTED }
+
     /** Old journals without switch events retain their original first-source semantics. */
-    fun restoreSample(sample: Sample): Boolean {
+    fun restoreSample(sample: Sample): Restored {
         if (!sources.containsKey(sample.metric)) sources[sample.metric] = sample.source
-        observe(sample)
-        return admit(sample)
+        val observed = observe(sample)
+        return when {
+            admit(sample) -> Restored.ADMITTED
+            observed -> Restored.OBSERVED
+            else -> Restored.REJECTED
+        }
     }
 }

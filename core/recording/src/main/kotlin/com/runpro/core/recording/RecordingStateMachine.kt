@@ -1,5 +1,6 @@
 package com.runpro.core.recording
 
+import com.runpro.core.model.DistanceSample
 import com.runpro.core.model.LapTrigger
 import com.runpro.core.model.Metric
 import com.runpro.core.model.Run
@@ -246,7 +247,7 @@ class RecordingStateMachine(
 
             is RunEvent.SourceSwitched -> {
                 gate.restore(event)
-                metrics.sourceSwitched(event.metric, event.time)
+                metrics.sourceSwitched(event.metric, event.time, event.to)
                 current = current.cleared(event.metric)
             }
 
@@ -255,7 +256,15 @@ class RecordingStateMachine(
         this.run = run + event
     }
 
+    /**
+     * True when the last sample was not admitted but kept as a backup distance reading (#134). The session
+     * journals it so recovery bridges the same source switches.
+     */
+    internal var backupSample = false
+        private set
+
     private fun onSample(sample: Sample): Boolean {
+        backupSample = false
         val collecting = phase != RunPhase.IDLE && phase != RunPhase.STOPPED
         if (!collecting || run?.startedAt?.let {
                 sample.time < it
@@ -266,6 +275,7 @@ class RecordingStateMachine(
         val time = maxOf(sample.time, now ?: sample.time)
         arbitrate(time, listOf(sample.metric))
         val accepted = gate.admit(sample)
+        if (!accepted) keepBackup(sample)
         // A late sample of a still silent source counts but is too old to show.
         if (accepted) {
             val live = gate.isLive(sample.metric)
@@ -281,6 +291,14 @@ class RecordingStateMachine(
             }
         }
         return accepted
+    }
+
+    /** A distance reading of a source that does not hold the metric bridges a later switch (ADR 0022). */
+    private fun keepBackup(sample: Sample) {
+        val run = metrics ?: return
+        if (sample !is DistanceSample) return
+        run.onSample(sample, admitted = false)
+        backupSample = true
     }
 
     private fun applySample(sample: Sample, display: Boolean = true) {
@@ -336,12 +354,17 @@ class RecordingStateMachine(
     }
 
     /** Journal decisions are authoritative: do not recompute switches from an admitted-only history. */
-    internal fun restoreSample(sample: Sample): Boolean = gate.restoreSample(sample).also {
-        if (it) {
-            applySample(sample)
-            alerts.onAdmittedSample(sample, sample.time, live = true, emit = false)
+    internal fun restoreSample(sample: Sample): Boolean =
+        gate.restoreSample(sample).let { restored ->
+            val admitted = restored == SampleGate.Restored.ADMITTED
+            if (admitted) {
+                applySample(sample)
+                alerts.onAdmittedSample(sample, sample.time, live = true, emit = false)
+            } else if (restored == SampleGate.Restored.OBSERVED) {
+                keepBackup(sample)
+            }
+            admitted
         }
-    }
 
     internal fun restoreSensor(event: SensorEvent) {
         gate.sensor(event)

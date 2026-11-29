@@ -45,7 +45,8 @@ nothing on the recording path blocks.
   more than twice the sum of both points' accuracies, so jitter inside the accuracy circle adds nothing.
   A `DistanceSample` is emitted for the first fix and whenever distance is counted. The engine's
   baselines (ADR 0013) restart at every switch, so the Health Services and fused counters are never
-  added together; the uncovered seconds at a switch boundary are not reconstructed.
+  added together; the uncovered seconds at a switch boundary are not reconstructed (amended by ADR 0022:
+  distance continues across the switch).
   Health Services distance is not derived from its fixes and is unchanged.
 - **Fix state**: the first admitted fix emits `GpsAcquired(watch:fused-location)`; `GpsLost` follows
   10 s of rejected fixes, `LocationAvailability` false, a failed request or the end of the updates.

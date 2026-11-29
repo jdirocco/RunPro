@@ -116,7 +116,7 @@ class RecordingSession internal constructor(
         events.filterIsInstance<RunEvent.SourceSwitched>().forEach {
             journal?.append(JournalRecord.Event(it))
         }
-        if (accepted) {
+        if (accepted || (input is EngineInput.SampleReceived && machine.backupSample)) {
             when (input) {
                 is EngineInput.SampleReceived -> journal?.append(
                     JournalRecord.Samples(listOf(input.sample))
