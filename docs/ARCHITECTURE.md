@@ -10,7 +10,7 @@
 :core:sync         watch outbox / phone inbox for FIT files, ack protocol (transport behind SyncChannel)
 :core:dynamics     IMU running dynamics estimators
 :core:ble          BLE protocol parsers (0x180D, 0x1814, 0x1818, Stryd) and the connection state machine,
-                   behind a GattPort interface (fakeable)
+                   behind a GattPort interface (fakeable); sensor log and live source diagnostics
 :wear              Wear OS app: Compose UI, RecordingService, Health Services adapter, Android GATT adapter
                    and sensor pairing
 :mobile            Phone companion: Data Layer receiver, Strava, Health Connect
@@ -138,7 +138,7 @@ every 100 ms using monotonic milliseconds. Each required measurement characteris
 five-second watchdog; resubscription must restore real notifications within one second after its last
 CCCD write. Backoff resets only after every required stream sends data. Failed close stays in Closing;
 stop cancels pending work and retries. Defaults, port contract and R8 timing limits: ADR 0012.
-Sensor-log persistence/export follows in #20.
+The sensor log is persisted and exported by the diagnostics screen (#20, below).
 
 ## BLE adapter and pairing (`:core:ble` link, `:wear` ble)
 
@@ -368,3 +368,31 @@ Alerts are rate-limited on monotonic time, never pause/stop recording (R4), and 
 from journals on crash recovery. `WorkoutFeedback` vibrates eight distinct waveforms on the main
 thread (R6); `AlertPopup` shows the latest alert for 4 s (tap to dismiss). Pre-run configuration
 lives under **Settings → Zones and alerts**. Decisions: ADR 0020.
+
+## Diagnostics and sensor log (`:core:ble` / `:core:sync` / `:wear` diagnostics / `:mobile`, #20)
+
+```
+sensor listeners ─► SensorDiagnostics (atomics) ◄─ BleObserver.links ◄─ WatchBle (BleSensorLink.status: state,
+       │                    │ snapshot every 1 s (runpro-tick)              RSSI every 5 s while streaming,
+       │                    ▼                                               drops, reconnects)
+       │          LocalBinder.diagnostics ─► DiagnosticsScreen (Settings, warm-up, run)
+       │                                              │ Export logs (outside a run)
+       ▼                                              ▼
+WatchSensorLog (runpro-sensor-log) ─► files/sensor-log    DiagnosticsExport (runpro-diagnostics)
+  BLE transitions, sensor events,         │ + files/traces (DebugTrace)   │ zip: diagnostics.txt, logs, traces
+  phases, source hand-overs               └───────────────────────────────┤ /runpro/diagnostics (RPD1/RPE1)
+                                                                          ▼
+                                     phone DiagnosticsReceiverService ─► Download/RunPro/<name>.zip
+```
+
+- Observing only: nothing here is an engine input; every hook is non-blocking on its caller's thread (R6)
+  and its failures stay inside it (R4). Journals, FIT files and IMU streams are never touched.
+- `SensorLog` (pure, blocking, one thread) writes `<UTC wall clock> +<monotonic s> <message>` lines into
+  `sensor-<n>.log`, a new file per process and per 256 KiB, the newest 8 kept. `WatchSensorLog` queues
+  lines to its bounded thread; a full queue drops lines (counted), an I/O error disables it.
+- `SensorDiagnostics.snapshot` lists paired sensors first (name, link state, RSSI, drops, reconnects),
+  then every other source; each row has the age of its newest sample, its count, its last sensor event
+  and GPS fix. Silent after 5 s without a sample.
+- `DiagnosticsBundle`/`DiagnosticsUpload`/`DiagnosticsInbox` (`:core:sync`) zip and transfer one bundle;
+  the phone publishes it only when size and SHA-256 match the offer. `./gradlew :tools:replay:traceReport`
+  plays the exported traces back (`--gzip` for `testdata/traces/`). Decisions: ADR 0021.

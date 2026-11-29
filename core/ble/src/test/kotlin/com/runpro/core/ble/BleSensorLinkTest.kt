@@ -360,6 +360,54 @@ class BleSensorLinkTest {
         assertTrue(rig.events.none { it is SensorEvent.Disconnected })
     }
 
+    @Test
+    fun `a streaming link reads the RSSI every five seconds of its current session`() {
+        val rig = Rig()
+        rig.link.start(rig.listener, rig.time())
+        assertTrue(rig.port.rssiReads.isEmpty(), "no RSSI read before streaming")
+        rig.ready()
+        rig.streamFor(10_000)
+        assertEquals(listOf(rig.session, rig.session), rig.port.rssiReads)
+        rig.link.rssi(rig.session, -67, rig.time())
+        assertEquals(-67, rig.link.status.rssi)
+        rig.link.rssi(rig.session - 1, -30, rig.time())
+        assertEquals(-67, rig.link.status.rssi, "a closed session's RSSI is ignored")
+    }
+
+    @Test
+    fun `a port that cannot read the RSSI never disturbs the link`() {
+        val rig = Rig()
+        rig.port.rssiFailure = IllegalStateException("not connected")
+        rig.link.start(rig.listener, rig.time())
+        rig.ready()
+        rig.streamFor(10_000)
+        assertEquals(BleConnectionState.STREAMING, rig.link.state)
+        assertNull(rig.link.status.rssi)
+        assertEquals(10, rig.samples.size)
+    }
+
+    @Test
+    fun `the status counts drops and reconnects and forgets the RSSI of a lost link`() {
+        val rig = Rig()
+        rig.link.start(rig.listener, rig.time())
+        assertEquals(BleLinkStatus(STRAP, BleConnectionState.CONNECTING), rig.link.status)
+        rig.ready()
+        rig.streamFor(5_000)
+        rig.link.rssi(rig.session, -60, rig.time())
+        repeat(2) {
+            rig.link.disconnected(rig.session, 133, rig.time())
+            assertNull(rig.link.status.rssi)
+            rig.advance(1_000L shl it)
+            rig.ready()
+        }
+        val status = rig.link.status
+        assertEquals(BleConnectionState.STREAMING, status.state)
+        assertEquals(2, status.drops)
+        assertEquals(2, status.reconnects)
+        rig.link.stop(rig.time())
+        assertEquals(BleConnectionState.IDLE, rig.link.status.state)
+    }
+
     private class Rig(sensor: PairedSensor = STRAP) {
         val port = FakeDevicePort()
         val log = mutableListOf<BleLogLine>()
@@ -407,6 +455,14 @@ class BleSensorLinkTest {
                 complete()
             }
             error("Never reached $operation")
+        }
+
+        /** Advances [millis] with one heart rate notification a second, so the link keeps streaming. */
+        fun streamFor(millis: Long) {
+            repeat((millis / 1_000).toInt()) {
+                advance(1_000)
+                notify(bytes(0x00, 0x8C))
+            }
         }
 
         fun ready() {
@@ -466,6 +522,15 @@ class BleSensorLinkTest {
         }
 
         override fun bondState(): BondState = bond
+
+        val rssiReads = mutableListOf<Long>()
+        var rssiFailure: Exception? = null
+
+        override fun readRssi(sessionId: Long): Boolean {
+            rssiFailure?.let { throw it }
+            rssiReads += sessionId
+            return true
+        }
 
         var bondRemovable = true
 

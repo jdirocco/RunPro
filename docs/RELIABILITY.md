@@ -310,3 +310,33 @@ Every real failure seen in the field gets a row here, a recorded trace in `testd
   distinct vibration waveforms on the main thread (R6), silence on bind/pause, alert popups, LTHR
   and pace-zone formatting, and pre-run UI editing. Watch vibration feel and readability are the
   owner *Zones and alerts check (#25)* in `FIELD_TESTING.md`; no field result is claimed.
+
+## Diagnostics and sensor log evidence (#20, ADR 0021)
+
+Diagnostics only observe; none of it is an engine input or a recording command.
+
+- `SensorDiagnosticsTest` (`:core:ble`) checks last-sample ages (late batches never age a source), the
+  five-second silent state, GPS fix from events, BLE rows first with state/RSSI/drops/reconnects, reset,
+  and lock-free counting from several threads (R6).
+- `BleSensorLinkTest` reads the RSSI every 5 s only while streaming and only for the current session; a
+  throwing RSSI read leaves the link streaming with every sample delivered (R4/R8); drops and
+  reconnects are counted, a stop is not a drop. The existing reconnect tests pass unchanged (R8).
+- `SensorLogTest` checks the line format (UTC wall clock, monotonic seconds, no embedded line breaks),
+  rotation within the size and file limits keeping the newest lines, a new file after a restart that
+  never overwrites, other files left alone, and I/O errors surfaced. `WatchSensorLogTest` checks BLE
+  lines, events and notes reach the file from a bounded worker, and an unwritable log never throws to
+  its callers (R6).
+- `RecordingServiceBleTest` runs a real service: the live view shows the strap link and its samples, the
+  sensor log records phases, transitions and a GATT 133 dropout, and the run keeps recording (R4).
+- `DiagnosticsTransferTest` (`:core:sync`) checks the bundle content, exact storage on the phone, a
+  corrupted transfer discarded and reported, an unreachable phone, and a path-like name refused before
+  anything is stored. `DiagnosticsExportTest` (`:wear`) checks the exported zip holds the summary, the
+  sensor log and the traces, and that the temporary bundle is removed while traces stay; journals and
+  FIT files are never read or deleted (R3).
+- `DebugTraceTest` plays a trace written by the watch's `DebugTrace` back with `Trace.read` and
+  `TraceReport.play`: every sample and sensor event is delivered to its source. `TraceReportTest`
+  (`:tools:replay`) does the same for the exact watch line format, a trace cut by a killed recorder, and
+  the `--gzip` conversion for `testdata/traces/`.
+- `DiagnosticsScreenTest` and `WatchBleTest` cover the screen (rows, export only outside a run, results)
+  and the BLE observer with RSSI. Physical RSSI values, MediaStore on the owner's phone and transfer time
+  are the owner *Diagnostics and sensor log check (#20)* in `FIELD_TESTING.md`; no field result is claimed.

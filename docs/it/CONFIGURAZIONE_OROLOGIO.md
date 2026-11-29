@@ -230,7 +230,8 @@ controllata degli avvisi e dello stop automatico è F11 in `docs/FIELD_TESTING.m
    dà passo, cadenza, distanza e potenza; le altre metriche Stryd (form power, tempo di contatto,
    oscillazione verticale, rigidità) non sono ancora lette (#125). La prova è F14 in `docs/FIELD_TESTING.md`.
    RunPro si collega alla fascia da **Preparati** fino allo stop: una nuova associazione vale dal
-   riscaldamento successivo. Il registro del collegamento è in logcat con il tag `RunProBle`
+   riscaldamento successivo. Lo stato del collegamento si vede in **Diagnostica**; il registro è nel log
+   dei sensori (esportabile, vedi *Diagnostica ed esportazione dei log*) e in logcat con il tag `RunProBle`
    (`adb logcat -s RunProBle`).
 3. Chiudi Gear Tracker prima di correre: solo un'app alla volta può usare l'allenamento di Health Services.
    Se un'altra app ne sta registrando uno, RunPro lo segnala mentre si prepara; quando avvii la corsa,
@@ -298,7 +299,8 @@ lo annulla: non parte una corsa nascosta.
 **Traccia di debug** è disattivata all'inizio. Se attiva salva i dati grezzi dei sensori, inclusa la
 posizione, in `files/traces`, separati dal giornale della corsa. Ogni segmento arriva al massimo a 10 MB;
 all'apertura di uno nuovo i vecchi vengono ridotti a 20 MB. Errori o poco spazio fermano solo la traccia.
-Per copiarli sul Mac:
+Per mandarli al telefono usa **Impostazioni → Diagnostica → Esporta log** (sotto). In alternativa, per
+copiarli sul Mac:
 
 ```sh
 adb exec-out run-as com.runpro.wear tar -c files/traces > traces.tar
@@ -306,6 +308,32 @@ tar -xf traces.tar
 ```
 
 La prova fisica è la sezione *Settings check (#27)* in `docs/FIELD_TESTING.md`.
+
+### Diagnostica ed esportazione dei log
+
+**Diagnostica** mostra dal vivo ogni fonte di dati: per ogni sensore associato lo stato del collegamento
+(`streaming` quando arrivano i dati, `backoff` mentre aspetta di riprovare), il segnale **RSSI** in dBm
+(letto ogni 5 secondi; più vicino a 0 è più forte, sotto circa −90 dBm il collegamento è debole), quante
+volte è caduto e quante si è ricollegato; per ogni fonte quanto tempo fa è arrivato l'ultimo dato
+(**Silenzioso** dopo 5 secondi senza dati) e l'ultimo evento (per esempio `gps_lost`). Si apre da
+**Impostazioni**, e durante **Preparati** e la corsa dal pulsante **Diagnostica** in fondo alla schermata:
+guardarla non cambia la registrazione.
+
+RunPro tiene sempre un **log dei sensori** sull'orologio (`files/sensor-log`, al massimo circa 2 MB, i file
+più vecchi vengono cancellati): ogni passaggio di stato del Bluetooth, gli eventi dei sensori, le fasi della
+corsa e i cambi di fonte, con ora e secondi dall'avvio.
+
+Dopo la corsa, con il telefono vicino e l'app RunPro installata, tocca **Impostazioni → Diagnostica →
+Esporta log**: l'orologio manda al telefono un file zip con il log dei sensori, le tracce di debug e un
+riepilogo (`diagnostics.txt`). Sul telefono lo trovi in **Download/RunPro** (app **File**), pronto da
+allegare a una issue **Field report**. Se compare **Telefono non raggiungibile**, avvicina il telefono e
+riprova. L'esportazione non è disponibile durante una corsa e non tocca corse, file FIT o dati IMU.
+
+Per controllare le tracce sul Mac, dalla cartella di RunPro, dopo aver estratto lo zip:
+
+```sh
+./gradlew :tools:replay:traceReport --args="/percorso/dello/zip/estratto/traces"
+```
 
 ### Schermate dati
 
@@ -350,7 +378,8 @@ Segui `docs/FIELD_TESTING.md`. In breve:
 1. Installa la build da provare (punto 6).
 2. Controlla permessi, batteria e fascia (punto 7).
 3. In RunPro: **Impostazioni → Registra traccia di debug** attivo.
-4. Dopo la corsa copia `files/traces` con il comando sopra, poi apri una issue **Field report** su GitHub con i file. La schermata di esportazione diagnostica è un’attività separata ancora da implementare.
+4. Dopo la corsa **Impostazioni → Diagnostica → Esporta log** (punto 7, *Diagnostica ed esportazione dei
+   log*), poi apri una issue **Field report** su GitHub e allega lo zip da **Download/RunPro** del telefono.
 
 ## 9. Problemi frequenti
 
@@ -361,7 +390,7 @@ Segui `docs/FIELD_TESTING.md`. In breve:
 | `unauthorized` in `adb devices` | Accetta la richiesta sull'orologio; se non compare, disattiva e riattiva **Debug ADB** |
 | `more than one device` durante l'installazione | Usa `ANDROID_SERIAL` (punto 6) |
 | La fascia non viene trovata | È collegata a un altro dispositivo o app (punto 7); toglila e rimettila per riattivarla |
-| La fascia è associata ma il battito resta del polso | Permesso **Dispositivi nelle vicinanze** mancante o Bluetooth spento; guarda `adb logcat -s RunProBle` |
+| La fascia è associata ma il battito resta del polso | Permesso **Dispositivi nelle vicinanze** mancante o Bluetooth spento; guarda **Diagnostica** (stato del collegamento) o `adb logcat -s RunProBle` |
 | Nel log `disconnect status=5` subito dopo `bond=BONDED` | La fascia era abbinata nelle impostazioni Bluetooth dell'orologio e ha perso le chiavi: RunPro toglie da sé il vecchio abbinamento al primo errore (`removed the stale bond`). Se il log dice `cannot remove the stale bond`, dimentica la fascia in **Impostazioni → Connessioni → Bluetooth** |
 | La registrazione si interrompe a schermo spento | RunPro è tra le app in sospensione (punto 7, Batteria) |
 

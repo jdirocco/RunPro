@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.runpro.core.ble.BleSensorKind
+import com.runpro.core.ble.SourceDiagnostic
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
@@ -34,6 +35,8 @@ import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.core.recording.service.ServicePermissions
 import com.runpro.wear.ble.BlePreferences
 import com.runpro.wear.ble.SensorActivity
+import com.runpro.wear.diagnostics.DiagnosticsExport
+import com.runpro.wear.diagnostics.DiagnosticsScreen
 import com.runpro.wear.history.RunHistoryHost
 import com.runpro.wear.history.WatchHistory
 import com.runpro.wear.imu.ImuPreferences
@@ -41,7 +44,8 @@ import com.runpro.wear.sync.PhoneSync
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Binds to [RecordingService] and shows [RunProScreen] and [RunHistoryHost]. */
+/** Binds to [RecordingService] and shows [RunProScreen], [RunHistoryHost] and diagnostics (#20). */
+@Suppress("TooManyFunctions") // one thin host per screen over the service state
 class MainActivity : ComponentActivity() {
     private var workoutSettings by mutableStateOf(WorkoutSettings())
     private var imuMode by mutableStateOf(ImuPreferences.DEFAULT)
@@ -54,11 +58,15 @@ class MainActivity : ComponentActivity() {
     private var location by mutableStateOf<StateFlow<LocationStatus>>(
         MutableStateFlow(LocationStatus())
     )
+    private var diagnostics by mutableStateOf<StateFlow<List<SourceDiagnostic>>>(
+        MutableStateFlow(emptyList())
+    )
     private var backgroundLocationSkipped by mutableStateOf(false)
     private var strapPaired by mutableStateOf(false)
     private var showingSettings by mutableStateOf(false)
     private var showingHistory by mutableStateOf(false)
     private var showingDataScreens by mutableStateOf(false)
+    private var showingDiagnostics by mutableStateOf(false)
     private var dataScreens by mutableStateOf(DataScreens.DEFAULT)
     private lateinit var history: WatchHistory
 
@@ -72,6 +80,7 @@ class MainActivity : ComponentActivity() {
                 runState = it.state
                 exercise = it.exercise
                 location = it.location
+                diagnostics = it.diagnostics
             }
         }
 
@@ -79,6 +88,7 @@ class MainActivity : ComponentActivity() {
             runState = MutableStateFlow(RunState())
             exercise = MutableStateFlow(ExerciseStatus())
             location = MutableStateFlow(LocationStatus())
+            diagnostics = MutableStateFlow(emptyList())
         }
     }
 
@@ -90,7 +100,7 @@ class MainActivity : ComponentActivity() {
         history = WatchHistory.forContext(this)
         // Runs waiting for the phone are sent again whenever the app opens (#30).
         PhoneSync.request(this)
-        setContent { RunProContent() }
+        setContent { if (showingDiagnostics) DiagnosticsContent() else RunProContent() }
     }
 
     @Composable
@@ -125,7 +135,8 @@ class MainActivity : ComponentActivity() {
                     workoutSettings = workoutSettings.copy(runSettings = it)
                     WorkoutPreferences.save(this, workoutSettings)
                 },
-                close = { showingSettings = false }
+                close = { showingSettings = false },
+                openDiagnostics = { showingDiagnostics = true }
             )
         } else if (showingHistory && canShowHistory) {
             RunHistoryHost(
@@ -154,6 +165,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Any phase: the live view helps during a warm-up or a run; export only outside a run (#20). */
+    @Composable
+    private fun DiagnosticsContent() {
+        val phase = runState.collectAsState().value.phase
+        DiagnosticsScreen(
+            rows = diagnostics,
+            export = DiagnosticsExport.status,
+            onExport = if (phase == RunPhase.IDLE || phase == RunPhase.STOPPED) {
+                { DiagnosticsExport.request(this, diagnostics.value) }
+            } else {
+                null
+            },
+            close = { showingDiagnostics = false }
+        )
+    }
+
     private fun setupActions() = SetupActions(
         askForeground = { ask(readiness.missingForeground) },
         askBackgroundLocation = { ask(listOf(RunPermission.BACKGROUND_LOCATION)) },
@@ -179,7 +206,8 @@ class MainActivity : ComponentActivity() {
         },
         openSensors = {
             startActivity(Intent(this, SensorActivity::class.java))
-        }
+        },
+        openDiagnostics = { showingDiagnostics = true }
     )
 
     override fun onDestroy() {
@@ -260,5 +288,6 @@ class SetupActions(
     val openHistory: () -> Unit = {},
     val openSettings: () -> Unit = {},
     val openSensors: () -> Unit = {},
-    val openDataScreens: () -> Unit = {}
+    val openDataScreens: () -> Unit = {},
+    val openDiagnostics: () -> Unit = {}
 )

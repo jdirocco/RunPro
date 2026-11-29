@@ -34,3 +34,12 @@ tasks.register<JavaExec>("imuReport") {
     mainClass.set("com.runpro.tools.replay.ImuReportKt")
     workingDir = rootProject.projectDir
 }
+
+tasks.register<JavaExec>("traceReport") {
+    group = "replay"
+    description =
+        "Plays back and summarises debug traces from the watch: --args=\"<file or dir>... [--gzip <dir>]\"."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("com.runpro.tools.replay.TraceReportKt")
+    workingDir = rootProject.projectDir
+}

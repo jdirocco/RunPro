@@ -24,6 +24,12 @@ object WatchStorage {
 
     /** IMU streams (ADR 0012): kept on the watch, never sent or deleted by phone sync. */
     fun imu(context: Context): File = File(context.filesDir, "imu")
+
+    /** Optional raw replay traces ("Record debug trace", ADR 0017); exported from diagnostics (#20). */
+    fun traces(context: Context): File = File(context.filesDir, "traces")
+
+    /** The rolling sensor log (#20). */
+    fun sensorLog(context: Context): File = File(context.filesDir, "sensor-log")
 }
 
 /**

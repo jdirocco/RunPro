@@ -11,6 +11,10 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import com.runpro.core.ble.BleLinkStatus
+import com.runpro.core.ble.BleLogLine
+import com.runpro.core.ble.SensorDiagnostics
+import com.runpro.core.ble.SourceDiagnostic
 import com.runpro.core.model.Sample
 import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SensorListener
@@ -32,7 +36,10 @@ import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.core.recording.service.ServiceStartPolicy
 import com.runpro.core.recording.service.ServiceStartPolicy.Decision
 import com.runpro.core.recording.service.WarmUpTimeout
+import com.runpro.wear.ble.BleObserver
 import com.runpro.wear.ble.WatchBle
+import com.runpro.wear.diagnostics.RunLogNotes
+import com.runpro.wear.diagnostics.WatchSensorLog
 import com.runpro.wear.health.HealthServicesExercise
 import com.runpro.wear.imu.ImuPreferences
 import com.runpro.wear.imu.WatchImu
@@ -42,6 +49,7 @@ import com.runpro.wear.sync.WatchStorage
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -64,7 +72,12 @@ import kotlinx.coroutines.flow.StateFlow
  *   the journal; it never affects the run (ADR 0012).
  * - A warm-up left alone ends after [WarmUpTimeout.DEFAULT_LIMIT] (#82): the service resets the engine and
  *   leaves the foreground, so GPS and the notification do not stay on. A recording run is never affected (R1).
- * - The UI binds to it and only reads [LocalBinder.state], [LocalBinder.exercise] and [LocalBinder.location].
+ * - Diagnostics (#20) only observe: every sample and sensor event updates [SensorDiagnostics] (atomics),
+ *   BLE transitions, sensor events, phases and source hand-overs are queued to the rolling sensor log
+ *   ([WatchSensorLog], its own thread), and the ticker publishes the live view once a second. None of it
+ *   can block or fail the run (R4, R6).
+ * - The UI binds to it and only reads [LocalBinder.state], [LocalBinder.exercise], [LocalBinder.location]
+ *   and [LocalBinder.diagnostics].
  */
 class RecordingService : Service() {
     private lateinit var engine: RecordingEngine
@@ -85,6 +98,10 @@ class RecordingService : Service() {
     private val locationThread = HandlerThread("runpro-location").apply { start() }
     private lateinit var location: FusedLocationController
     private lateinit var debugTrace: DebugTrace
+    private lateinit var sensorLog: WatchSensorLog
+    private val diagnostics = SensorDiagnostics()
+    private val diagnosticsView = MutableStateFlow<List<SourceDiagnostic>>(emptyList())
+    private lateinit var runLog: RunLogNotes
 
     internal var createSession: () -> RecordingSession = {
         RecordingSession.create(
@@ -129,6 +146,9 @@ class RecordingService : Service() {
         val exercise: StateFlow<ExerciseStatus> get() = this@RecordingService.exercise.status
         val imu: StateFlow<ImuStatus> get() = this@RecordingService.imu.status
         val location: StateFlow<LocationStatus> get() = this@RecordingService.location.status
+
+        /** The live view of every source, refreshed once a second (#20). */
+        val diagnostics: StateFlow<List<SourceDiagnostic>> get() = diagnosticsView
     }
 
     override fun onCreate() {
@@ -138,7 +158,10 @@ class RecordingService : Service() {
         imuMode = ImuPreferences.load(this)
         imu = WatchImu.capture(this, imuThread, ::now)
         feedback = WorkoutFeedback(this)
-        debugTrace = DebugTrace(filesDir.resolve("traces"))
+        debugTrace = DebugTrace(WatchStorage.traces(this))
+        sensorLog = WatchSensorLog(WatchStorage.sensorLog(this))
+        sensorLog.note("service started")
+        runLog = RunLogNotes(sensorLog)
         engine = RecordingEngine(
             sessionFactory = { createSession() },
             onProcessed = ::onProcessed
@@ -146,7 +169,7 @@ class RecordingService : Service() {
         notification = RunNotification(this).also { it.createChannel() }
         foreground = ForegroundController(this, notification)
         exercise = createExercise().also { it.start(EngineFeed()) }
-        ble = createBle(bleThread.looper).also { it.start(EngineFeed()) }
+        ble = createBle(bleThread.looper).also { it.start(EngineFeed(), BleDiagnostics()) }
         location = createLocation(locationThread.looper).also { it.start(EngineFeed()) }
         battery = WatchBattery(this) { percent ->
             engine.submit(EngineInput.Resources(now(), batteryPercent = percent))
@@ -187,6 +210,8 @@ class RecordingService : Service() {
         ticker.shutdownNow()
         engine.close()
         debugTrace.close()
+        sensorLog.note("service destroyed")
+        sensorLog.close()
         imu.close()
         imuThread.quitSafely()
         main.removeCallbacksAndMessages(null)
@@ -209,6 +234,8 @@ class RecordingService : Service() {
         }
         requestedRun = true
         imuMode = ImuPreferences.load(this)
+        // The live view shows this run's sources only.
+        if (!ServiceStartPolicy.needsForeground(engine.state.value.phase)) diagnostics.reset()
         if (engine.state.value.phase == RunPhase.STOPPED) engine.submit(EngineInput.Reset)
         val now = now()
         engine.submit(EngineInput.Resources(now, batteryPercent = battery.percent))
@@ -272,6 +299,7 @@ class RecordingService : Service() {
     private fun tick() {
         val phase = lastPhase
         val time = now()
+        diagnosticsView.value = diagnostics.snapshot(time.elapsedRealtimeNanos / NANOS_PER_MILLI)
         // R1: only a warm-up is cancelled; the engine also ignores a reset once the run records.
         if (warmUpTimeout.shouldCancel(phase, time)) {
             Log.i(TAG, "warm-up left alone for ${warmUpTimeout.limit}: cancelled")
@@ -292,6 +320,7 @@ class RecordingService : Service() {
         val newlyFailed = state.journalFailed && !lastJournalFailed
         lastPhase = state.phase
         lastJournalFailed = state.journalFailed
+        runLog.follow(state)
         if (changed) {
             // Non-blocking: the controller only queues requests to Health Services.
             exercise.follow(exercisePhase(state))
@@ -336,16 +365,27 @@ class RecordingService : Service() {
         override fun onSample(sample: Sample) {
             engine.submit(EngineInput.SampleReceived(sample))
             debugTrace.onSample(sample)
+            diagnostics.onSample(sample)
         }
 
         override fun onEvent(event: SensorEvent) {
             engine.submit(EngineInput.SensorReceived(event))
             debugTrace.onEvent(event)
+            diagnostics.onEvent(event)
+            sensorLog.event(event)
         }
+    }
+
+    /** BLE thread: hands the link status and log lines to the diagnostics, never blocking it (#20). */
+    private inner class BleDiagnostics : BleObserver {
+        override fun log(line: BleLogLine) = sensorLog.ble(line)
+
+        override fun links(statuses: List<BleLinkStatus>) = diagnostics.onBleLinks(statuses)
     }
 
     companion object {
         private const val TAG = "RecordingService"
+        private const val NANOS_PER_MILLI = 1_000_000L
 
         fun actionOf(command: ServiceCommand) = "com.runpro.wear.action.${command.name}"
 

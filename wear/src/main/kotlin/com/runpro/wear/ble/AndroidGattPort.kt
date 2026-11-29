@@ -24,6 +24,9 @@ internal interface GattEvents {
     fun disconnected(sessionId: Long, status: Int)
 
     fun notified(sessionId: Long, characteristic: UUID, value: ByteArray)
+
+    /** A successful `readRemoteRssi` of the session, in dBm (#20). */
+    fun rssi(sessionId: Long, rssi: Int) = Unit
 }
 
 /**
@@ -80,6 +83,12 @@ internal class AndroidGattPort(
     override fun removeBond(): Boolean = runCatching {
         BluetoothDevice::class.java.getMethod("removeBond").invoke(device) as? Boolean ?: false
     }.getOrDefault(false)
+
+    // A link-layer (HCI) read, not an ATT request; the link asks only while streaming, every 5 s.
+    override fun readRssi(sessionId: Long): Boolean {
+        val gatt = sessions[sessionId]?.takeUnless { it.closed }?.gatt ?: return false
+        return gatt.readRemoteRssi()
+    }
 
     override fun bondState(): BondState = when (device.bondState) {
         BluetoothDevice.BOND_BONDING -> BondState.BONDING
@@ -195,6 +204,10 @@ internal class AndroidGattPort(
         fun notified(characteristic: UUID, value: ByteArray) {
             if (!closed) events.notified(id, characteristic, value)
         }
+
+        fun rssi(rssi: Int) {
+            if (!closed) events.rssi(id, rssi)
+        }
     }
 
     /** One per session; binder thread: copy, then post. */
@@ -233,6 +246,10 @@ internal class AndroidGattPort(
             val uuid = characteristic.uuid
             val copy = value.copyOf()
             post { session.notified(uuid, copy) }
+        }
+
+        override fun onReadRemoteRssi(gatt: BluetoothGatt, rssi: Int, status: Int) {
+            if (status == BluetoothGatt.GATT_SUCCESS) post { session.rssi(rssi) }
         }
 
         // Before API 33 this is the only notification callback; from 33 the one above replaces it.

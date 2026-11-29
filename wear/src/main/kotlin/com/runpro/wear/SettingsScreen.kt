@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import com.runpro.core.model.DisplayUnits
@@ -18,7 +19,8 @@ import com.runpro.core.model.RunSettings
 internal fun SettingsScreen(
     settings: RunSettings,
     update: (RunSettings) -> Unit,
-    close: () -> Unit
+    close: () -> Unit,
+    openDiagnostics: () -> Unit = {}
 ) {
     var editing by remember { mutableStateOf<ProfileField?>(null) }
     var showingZonesAlerts by remember { mutableStateOf(false) }
@@ -61,22 +63,27 @@ internal fun SettingsScreen(
                     }
                     item { Paragraph(stringResource(R.string.settings_auto_pause_note)) }
                     item { CountdownSetting(settings, update) }
-                    item {
-                        WideButton(
-                            stringResource(
-                                R.string.settings_debug_trace,
-                                onOff(settings.debugTrace)
-                            )
-                        ) {
-                            update(settings.copy(debugTrace = !settings.debugTrace))
-                        }
-                    }
-                    item { Paragraph(stringResource(R.string.settings_trace_note)) }
+                    diagnosticsItems(settings, update, openDiagnostics)
                     item { QuietButton(stringResource(R.string.history_back), close) }
                 }
             }
         }
     }
+}
+
+/** The debug trace setting and the diagnostics screen (#20). */
+private fun ScalingLazyListScope.diagnosticsItems(
+    settings: RunSettings,
+    update: (RunSettings) -> Unit,
+    openDiagnostics: () -> Unit
+) {
+    item {
+        WideButton(stringResource(R.string.settings_debug_trace, onOff(settings.debugTrace))) {
+            update(settings.copy(debugTrace = !settings.debugTrace))
+        }
+    }
+    item { Paragraph(stringResource(R.string.settings_trace_note)) }
+    item { WideButton(stringResource(R.string.diagnostics_title), openDiagnostics) }
 }
 
 @Composable

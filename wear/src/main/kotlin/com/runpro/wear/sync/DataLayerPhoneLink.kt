@@ -18,13 +18,15 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * [PhoneLink] over the Wearable Data Layer: a `ChannelClient` channel to a reachable node that declares
+ * [PhoneLink] over the Wearable Data Layer: a `ChannelClient` channel on [path] (FIT files by default,
+ * diagnostics bundles on `DiagnosticsProtocol.CHANNEL_PATH`) to a reachable node that declares
  * [SyncProtocol.PHONE_CAPABILITY]. Blocking: call on the sync thread only. A channel is closed after
  * [TRANSFER_TIMEOUT_S] whatever happens, so a phone that stops answering cannot hang the sync.
  */
 internal class DataLayerPhoneLink(
     context: Context,
-    private val watchdog: ScheduledExecutorService
+    private val watchdog: ScheduledExecutorService,
+    private val path: String = SyncProtocol.CHANNEL_PATH
 ) : PhoneLink {
     private val capabilities = Wearable.getCapabilityClient(context)
     private val channels = Wearable.getChannelClient(context)
@@ -37,7 +39,7 @@ internal class DataLayerPhoneLink(
             )
         ).nodes
         val node = nodes.firstOrNull { it.isNearby } ?: nodes.firstOrNull() ?: return null
-        val channel = await(channels.openChannel(node.id, SyncProtocol.CHANNEL_PATH))
+        val channel = await(channels.openChannel(node.id, path))
         return try {
             DataLayerChannel(
                 channel,

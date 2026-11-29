@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.runpro.core.ble.BleLinkStatus
 import com.runpro.core.ble.BleLogLine
 import com.runpro.core.ble.BleSensorLink
 import com.runpro.core.ble.GattDevicePort
@@ -16,6 +17,26 @@ import com.runpro.core.recording.service.RunPermission
 import com.runpro.core.recording.service.ServiceStartPolicy
 import com.runpro.wear.AndroidPermissions
 import java.util.UUID
+
+/**
+ * What [WatchBle] reports for the diagnostics screen and the sensor log (#20), on the BLE thread. Both
+ * must return promptly and never throw: they only hand the data to other threads.
+ */
+internal interface BleObserver {
+    /** Every transition and adapter note of every link. */
+    fun log(line: BleLogLine)
+
+    /** The status of every link after each GATT callback and tick, and once more (idle) after they stop. */
+    fun links(statuses: List<BleLinkStatus>)
+
+    companion object {
+        val NONE = object : BleObserver {
+            override fun log(line: BleLogLine) = Unit
+
+            override fun links(statuses: List<BleLinkStatus>) = Unit
+        }
+    }
+}
 
 /**
  * The BLE sensors of `RecordingService` (#17, ADR 0018): one [BleSensorLink] per paired sensor while a
@@ -45,15 +66,19 @@ internal class WatchBle(
     private val handler = Handler(looper)
     private val ticker = Runnable(::tick)
     private var listener: SensorListener? = null
+    private var observer: BleObserver = BleObserver.NONE
     private var links = emptyList<BleSensorLink>()
 
     @Volatile private var active = false
 
-    /** The live links, on the BLE thread; for tests and the diagnostics screen (#20). */
+    /** The live links, on the BLE thread; for tests. The diagnostics screen gets [BleObserver.links]. */
     internal val current: List<BleSensorLink> get() = links
 
-    fun start(listener: SensorListener) {
-        handler.post { this.listener = listener }
+    fun start(listener: SensorListener, observer: BleObserver = BleObserver.NONE) {
+        handler.post {
+            this.listener = listener
+            this.observer = observer
+        }
     }
 
     /** Engine thread: connects for preparing, running and paused, disconnects otherwise. */
@@ -87,6 +112,7 @@ internal class WatchBle(
                 links = paired.mapNotNull { sensor -> link(sensor) }
                 val now = clock()
                 links.forEach { it.start(target, now) }
+                publish()
                 handler.removeCallbacks(ticker)
                 handler.postDelayed(ticker, TICK_MILLIS)
             }
@@ -103,6 +129,7 @@ internal class WatchBle(
         handler.removeCallbacks(ticker)
         val now = clock()
         links.forEach { it.stop(now) }
+        if (links.isNotEmpty()) publish()
         links = emptyList()
     }
 
@@ -110,11 +137,17 @@ internal class WatchBle(
         if (links.isEmpty()) return
         val now = clock()
         links.forEach { it.tick(now) }
+        publish()
         handler.postDelayed(ticker, TICK_MILLIS)
+    }
+
+    private fun publish() {
+        observer.links(links.map { it.status })
     }
 
     private fun log(line: BleLogLine) {
         Log.i(TAG, line.toString())
+        observer.log(line)
     }
 
     /** Runs on the BLE thread; a stopped link ignores what its closed sessions still report. */
@@ -123,14 +156,21 @@ internal class WatchBle(
 
         override fun completed(requestId: Long, status: Int) {
             link.completed(requestId, status, clock())
+            publish()
         }
 
         override fun disconnected(sessionId: Long, status: Int) {
             link.disconnected(sessionId, status, clock())
+            publish()
         }
 
         override fun notified(sessionId: Long, characteristic: UUID, value: ByteArray) {
             link.notified(sessionId, characteristic, value, clock())
+        }
+
+        override fun rssi(sessionId: Long, rssi: Int) {
+            link.rssi(sessionId, rssi, clock())
+            publish()
         }
     }
 
