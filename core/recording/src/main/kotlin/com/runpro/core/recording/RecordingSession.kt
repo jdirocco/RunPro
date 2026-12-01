@@ -116,6 +116,12 @@ class RecordingSession internal constructor(
         events.filterIsInstance<RunEvent.SourceSwitched>().forEach {
             journal?.append(JournalRecord.Event(it))
         }
+        // Backup samples of a stale window follow the switch that admitted them (#145).
+        if (machine.backfilled.isNotEmpty()) {
+            journal?.append(
+                JournalRecord.Samples(machine.backfilled)
+            )
+        }
         if (accepted || (input is EngineInput.SampleReceived && machine.backupSample)) {
             when (input) {
                 is EngineInput.SampleReceived -> journal?.append(

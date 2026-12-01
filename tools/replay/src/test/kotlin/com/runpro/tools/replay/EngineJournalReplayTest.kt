@@ -43,7 +43,10 @@ class EngineJournalReplayTest {
             }
         ).use { engine ->
             fun accept(input: EngineInput) {
-                if (baseline.handle(input)) {
+                val handled = baseline.handle(input)
+                // Stale-window samples a takeover admitted are journaled before the input (#145).
+                samples += baseline.backfilled
+                if (handled) {
                     when (input) {
                         is EngineInput.SampleReceived -> samples += input.sample
                         is EngineInput.SensorReceived -> sensors += input.event
