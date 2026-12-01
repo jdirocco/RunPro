@@ -164,7 +164,7 @@ internal val RunProTypography = Typography(
 /** Tabular, bold numeric style for data-page metric cells at a layout-fitted size. */
 internal fun metricValueStyle(fontSizeSp: Int): TextStyle = TextStyle(
     fontFamily = FontFamily.SansSerif,
-    fontWeight = FontWeight.Bold,
+    fontWeight = FontWeight.Black,
     fontSize = fontSizeSp.sp,
     lineHeight = (fontSizeSp + 2).sp,
     fontFeatureSettings = TABULAR_FIGURES,

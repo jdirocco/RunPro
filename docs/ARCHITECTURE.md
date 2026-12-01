@@ -360,8 +360,8 @@ independently of recording. Units change presentation; measurements/export remai
 `DataScreens` holds 1–10 ordered pages of 1–5 catalogue fields. The pre-run watch editor saves stable
 field names in separate display preferences, with a bounded parser and default fallback. `DataPage`
 reads the existing `RunState` snapshot, formats active-run units/profile and wraps pages with rotary,
-horizontal swipes or arrows. Vertical touch scrolling retains access to the run controls; stop still
-requires confirmation. No layout setting or navigation action is sent to the engine. Current power
+horizontal swipes or arrows. The page after the last data page holds the run controls (#142); stop
+still requires confirmation. No layout setting or navigation action is sent to the engine. Current power
 joins the snapshot using the same admitted-sample/source-silence path as other metrics; journal and
 export formats are unchanged. `HR_ZONE` and `PACE_ZONE` read the run's configured zones from the
 immutable snapshot; a missing profile value never produces an assumed zone.
@@ -377,6 +377,17 @@ when zones are configured; critical controls (Lap, Pause/Resume, Stop) use >= 52
 with 10 dp spacing; overlays (`AlertPopup`, `LapSummaryPopup`) use opaque flat borders and vector
 icons without blur or gradients. `AmbientRunScreen` always forces `DisplayTheme.DARK`. Decisions:
 ADR 0023.
+
+## Fixed screens and radial controls (`:wear`, #142)
+
+No run-phase screen scrolls: Home, warm-up, run, stop confirmation and summary each fit the round
+display. `RadialButtons` draws 2–4 equal wedges on one canvas (first wedge centred on top, then
+clockwise) with an optional centre hole; `wedgeAt` maps a tap to its wedge and is unit tested. Home is
+four wedges (Workout, Sensors, History, Settings) around **Get ready**; the run controls are three wedges
+(Pause/Resume, Stop, Lap) with Diagnostics in the centre, reached as the page after the data pages; the
+stop confirmation is two halves. `MainActivity` turns off system swipe-to-dismiss
+(`Theme.RunPro.Pager`), so horizontal page swipes never close the app; the back button closes the open
+screen. Only the workout setup, setup checks and the screens covered by #144 are still lists.
 
 ## Zones and alerts (`:core:model` / `:core:recording` / `:wear`, #25)
 

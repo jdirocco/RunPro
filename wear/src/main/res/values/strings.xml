@@ -13,13 +13,14 @@
     <string name="run_stop">Stop</string>
 
     <string name="run_get_ready">Get ready</string>
+    <string name="home_workout">Workout</string>
+    <string name="home_setup">Setup checks</string>
     <string name="run_lap_button">Lap</string>
     <string name="run_lap">Lap %1$d · %2$s</string>
     <string name="unit_km">km</string>
     <string name="unit_pace">min/km</string>
     <string name="unit_bpm">bpm</string>
 
-    <string name="warmup_title">Getting GPS and heart rate</string>
     <string name="warmup_gps">GPS</string>
     <string name="warmup_heart_rate">Heart rate</string>
     <string name="warmup_ready">ready</string>
