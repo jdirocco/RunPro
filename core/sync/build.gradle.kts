@@ -7,3 +7,10 @@ dependencies {
     api(project(":core:fit"))
     testImplementation(project(":tools:replay"))
 }
+
+// The structured workout fixtures must load as library files (#153, ADR 0025).
+val workouts = rootProject.layout.projectDirectory.dir("testdata/workouts")
+tasks.withType<Test>().configureEach {
+    inputs.dir(workouts).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("runpro.workouts", workouts.asFile.absolutePath)
+}

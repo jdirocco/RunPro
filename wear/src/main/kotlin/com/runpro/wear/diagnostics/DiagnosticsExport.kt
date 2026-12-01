@@ -10,6 +10,7 @@ import com.runpro.core.sync.DiagnosticsBundle
 import com.runpro.core.sync.DiagnosticsProtocol
 import com.runpro.core.sync.DiagnosticsUpload
 import com.runpro.core.sync.PhoneLink
+import com.runpro.core.sync.WorkoutLibrary
 import com.runpro.wear.ble.BlePreferences
 import com.runpro.wear.sync.DataLayerPhoneLink
 import com.runpro.wear.sync.WatchStorage
@@ -112,7 +113,21 @@ internal object DiagnosticsExport {
             .orEmpty()
             .sortedBy { it.lastModified() }
             .map { BundleEntry("traces/${it.name}", it.toPath()) }
-        return logs + traces
+        // Workout files the library could not read (#153): kept on the watch, sent here as evidence.
+        val workouts = WatchStorage.workouts(context)
+        val skipped = library(context).skipped
+            .map { File(workouts, it.file) }
+            .filter { it.isFile }
+            .map { BundleEntry("workouts/skipped/${it.name}", it.toPath()) }
+        return logs + traces + skipped
+    }
+
+    private fun library(context: Context): WorkoutLibrary.Contents = try {
+        WorkoutLibrary(WatchStorage.workouts(context).toPath()).load()
+    } catch (e: IOException) {
+        WorkoutLibrary.Contents(
+            skipped = listOf(WorkoutLibrary.Skipped("workouts/", "${e.message}"))
+        )
     }
 
     internal fun summary(
@@ -138,6 +153,12 @@ internal object DiagnosticsExport {
         appendLine("sources (live view at export):")
         if (rows.isEmpty()) appendLine("  none since the service started")
         rows.forEach { appendLine("  ${describe(it)}") }
+        appendLine()
+        val library = library(context)
+        appendLine(
+            "workout library: ${library.workouts.size} workouts, ${library.skipped.size} skipped"
+        )
+        library.skipped.forEach { appendLine("  skipped ${it.file}: ${it.reason}") }
     }
 
     /** One line of the live view, as the summary file holds it. */

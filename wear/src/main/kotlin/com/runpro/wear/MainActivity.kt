@@ -26,6 +26,7 @@ import androidx.wear.ambient.AmbientLifecycleObserver
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.SourceDiagnostic
 import com.runpro.core.model.WorkoutSettings
+import com.runpro.core.model.workout.StructuredWorkout
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.display.AmbientRefresh
@@ -51,6 +52,8 @@ import com.runpro.wear.history.WatchHistory
 import com.runpro.wear.imu.ImuPreferences
 import com.runpro.wear.sync.PhoneSync
 import com.runpro.wear.tile.RunTile
+import com.runpro.wear.workouts.WatchWorkouts
+import com.runpro.wear.workouts.WorkoutLibraryState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -90,6 +93,7 @@ class MainActivity : ComponentActivity() {
     private var showingDiagnostics by mutableStateOf(false)
     private var dataScreens by mutableStateOf(DataScreens.DEFAULT)
     private lateinit var history: WatchHistory
+    private lateinit var workouts: WatchWorkouts
 
     private val askPermissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -149,6 +153,9 @@ class MainActivity : ComponentActivity() {
         dataScreens = DataScreenPreferences.load(this)
         imuMode = ImuPreferences.load(this)
         history = WatchHistory.forContext(this)
+        workouts = WatchWorkouts.forContext(this)
+        // The interval template saved before the library (#24, #152) becomes a library workout, once.
+        workouts.migrate(workoutSettings.structuredWorkout)
         // Runs waiting for the phone are sent again whenever the app opens (#30).
         PhoneSync.request(this)
         setContent {
@@ -213,6 +220,8 @@ class MainActivity : ComponentActivity() {
         getReadyFromTile = false
         val decision = ServiceStartPolicy.decide(ServiceCommand.PREPARE, runState.value.phase)
         if (readiness.canStart && decision == ServiceStartPolicy.Decision.PREPARE_RUN) {
+            // Like the Free run button of Home: a workout is started from its preview only (#153).
+            selectWorkout(null)
             send(ServiceCommand.PREPARE)
         }
     }
@@ -270,6 +279,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun RunScreen() {
+        val library by workouts.state.collectAsState()
         RunProScreen(
             SetupState(
                 readiness,
@@ -277,7 +287,8 @@ class MainActivity : ComponentActivity() {
                 backgroundLocationSkipped,
                 workoutSettings,
                 imuMode,
-                strapPaired
+                strapPaired,
+                library
             ),
             runState,
             exercise,
@@ -318,6 +329,8 @@ class MainActivity : ComponentActivity() {
             workoutSettings = it
             WorkoutPreferences.save(this, it)
         },
+        refreshWorkouts = workouts::refresh,
+        deleteWorkout = workouts::delete,
         configureImu = {
             imuMode = it
             ImuPreferences.save(this, it)
@@ -334,8 +347,15 @@ class MainActivity : ComponentActivity() {
         openDiagnostics = { showingDiagnostics = true }
     )
 
+    /** The workout of the next run; the service copies the saved settings into the run at the start. */
+    private fun selectWorkout(workout: StructuredWorkout?) {
+        workoutSettings = workoutSettings.copy(workout = null, structuredWorkout = workout)
+        WorkoutPreferences.save(this, workoutSettings)
+    }
+
     override fun onDestroy() {
         history.close()
+        workouts.close()
         super.onDestroy()
     }
 
@@ -407,7 +427,9 @@ data class SetupState(
     val workoutSettings: WorkoutSettings = WorkoutSettings(),
     val imuMode: ImuMode = ImuPreferences.DEFAULT,
     /** A heart rate strap is paired: the warm-up says when it is not streaming yet (#123). */
-    val strapPaired: Boolean = false
+    val strapPaired: Boolean = false,
+    /** The workout library (#153). */
+    val library: WorkoutLibraryState = WorkoutLibraryState()
 )
 
 class SetupActions(
@@ -422,5 +444,7 @@ class SetupActions(
     val openSettings: () -> Unit = {},
     val openSensors: () -> Unit = {},
     val openDataScreens: () -> Unit = {},
-    val openDiagnostics: () -> Unit = {}
+    val openDiagnostics: () -> Unit = {},
+    val refreshWorkouts: () -> Unit = {},
+    val deleteWorkout: (String) -> Unit = {}
 )

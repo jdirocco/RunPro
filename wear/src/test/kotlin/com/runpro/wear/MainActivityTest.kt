@@ -17,6 +17,6 @@ class MainActivityTest {
 
     @Test
     fun launcherDisplaysHome() {
-        compose.onNodeWithText("Get ready").assertIsDisplayed()
+        compose.onNodeWithText("Free run").assertIsDisplayed()
     }
 }

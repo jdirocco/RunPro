@@ -94,6 +94,34 @@ watch UI, FIT workout import, phone sharing and the standalone HTML editor are s
 - **Laps** carry `LapTotals.step` (expanded index and intensity) in structured runs only; free runs and
   legacy journals have none, so their FIT files stay byte-identical and earlier exports still verify.
 
+### Watch library and screens (#153)
+
+- **Storage** (`WorkoutLibrary`, `:core:sync`, next to the other file stores the phone sharing issue will
+  reuse): one `ModelJson` file per workout in `files/workouts/`, named `<id>.json` for ids of
+  `[A-Za-z0-9_-]` (up to 64 chars), `w-<32 hex of SHA-256>.json` otherwise. A save writes
+  `.incoming-*.part`, forces it and renames it over the target (atomic move, plain replace as fallback),
+  so a killed process leaves the old or the new workout. Loading removes leftover temp files and skips,
+  without deleting, any file that does not decode, fails model validation or whose id does not map to its
+  file name (delete works by id); skipped files are counted on the list screen and reported, with their
+  bytes, by the diagnostics export.
+- **Migration**: the pre-library interval template (saved settings migrated by #152) becomes a library
+  entry once; a marker file makes it one-shot, so a deleted entry never returns.
+- **Selection**: the library is never read by a run. **Free run**, the tile's **Get ready** and a
+  preview's **Start** save `WorkoutSettings.structuredWorkout` (null for a free run) and send `PREPARE`;
+  the service passes the saved settings to the engine, which refuses configuration after the start, and
+  `run_started` journals the snapshot (R2). Deleting or replacing a workout never changes a run in
+  progress or its export.
+- **Screens**: no editor (owner decision). Home → **Workouts** lists name, planned time/distance and step
+  count (`StructuredWorkout.totals()`), then the options of every run (free-run auto-lap, IMU, data
+  screens); the preview expands the steps with intensity colour, end, the target resolved against the
+  current profile or a "no target" warning, **Start** and **Delete** (with confirmation). The old interval
+  editor is removed.
+- **Run**: a structured workout adds a first page (step `n/N` and repetition, remaining time/distance or
+  "Tap Next step to continue", target range with in/below/above words, next step) and a one-line strip
+  above the data pages. The lap wedge reads **Next step** while steps remain, **Lap** after completion.
+  The always-on screen (ADR 0022) shows step and target without a countdown; a step change is a lap and
+  redraws at once.
+
 ### FIT laps
 
 Structured laps write `intensity` (1:1 from `StepIntensity`) and `wkt_step_index`. The index follows
@@ -119,6 +147,13 @@ own validator check by the owner (#160).
   fixtures and the HTML editor together.
 
 ## Evidence
+
+#153: `WorkoutLibraryTest` (`:core:sync`: round trip, replace, failed write before the rename keeps the old
+file, leftover temp file, corrupt/invalid/misnamed files skipped and kept, hashed ids, one-shot migration,
+committed fixtures load), `WorkoutTotalsTest` (`:core:model`), `WatchWorkoutsTest` (migration, skipped
+files, deleting the running workout leaves the run unchanged) and `WorkoutLibraryScreenTest` (list, empty
+and skipped states, preview targets and warnings, Start/Free run selection, delete confirmation, run page
+states, step strip, Next step control, previews in both themes).
 
 #152: `StructuredWorkoutEngineTest` (`:core:recording`: step ends, lap-button advance on every step type,
 double-press guard, progress and countdown, pause, sparse distance, target resolution and status, alert

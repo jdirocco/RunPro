@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -25,10 +26,13 @@ import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
+import com.runpro.core.recording.WorkoutProgress
 import com.runpro.core.recording.display.AmbientRefresh
 import com.runpro.wear.DataField
 import com.runpro.wear.R
 import com.runpro.wear.fieldValue
+import com.runpro.wear.stepLabel
+import com.runpro.wear.targetText
 import com.runpro.wear.theme.RunProTheme
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.StateFlow
@@ -77,6 +81,7 @@ fun AmbientRunScreen(state: RunState, display: AmbientDisplay) {
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(stringResource(phaseText(state.phase)), color = dim)
+                state.workout?.let { AmbientStep(it, state.workoutSettings.runSettings.units, dim) }
                 Text(
                     ambientClock(state.totals.timer),
                     color = Color.White,
@@ -94,6 +99,26 @@ fun AmbientRunScreen(state: RunState, display: AmbientDisplay) {
             }
         }
     }
+}
+
+/**
+ * The step of a structured workout (#153): position, name and target, no countdown (it would be wrong between
+ * two redraws). A step change is a lap, which [AmbientRefresh] redraws at once.
+ */
+@Composable
+private fun AmbientStep(progress: WorkoutProgress, units: DisplayUnits, dim: Color) {
+    if (progress.completed) {
+        Text(stringResource(R.string.workout_complete_short), color = dim)
+        return
+    }
+    val step = progress.step
+    Text(
+        "${step.index + 1}/${progress.stepCount} · ${stepLabel(step.step)}",
+        color = Color.White,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+    progress.target?.let { targetText(it, units) }?.let { Text(it, color = dim) }
 }
 
 /** Hours and minutes (`1:05`): seconds would be wrong between two ambient redraws. */

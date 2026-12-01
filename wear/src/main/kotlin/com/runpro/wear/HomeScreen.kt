@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.runpro.core.model.workout.StructuredWorkout
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.exercise.ExerciseStatus
@@ -52,30 +54,56 @@ import com.runpro.wear.theme.RunProTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Home, or one of its two lists: the workout setup and the setup checks (permissions, battery). */
+/**
+ * Home, or one of its lists: the workout library and a workout preview (#153), and the setup checks
+ * (permissions, battery). **Free run** and a workout's **Start** both get ready for the run; the choice is
+ * saved with the workout settings that the service copies into the run at the start.
+ */
 @Composable
 internal fun HomeHost(setup: SetupState, actions: SetupActions) {
     var page by rememberSaveable { mutableStateOf(HomePage.HOME) }
+    var previewId by rememberSaveable { mutableStateOf<String?>(null) }
     val canStart = setup.readiness.canStart
     // Without the foreground permissions nothing else works: the checks are the whole screen until granted.
     val shown = if (canStart) page else HomePage.SETUP
-    if (shown != HomePage.HOME && canStart) BackHandler { page = HomePage.HOME }
+    if (shown != HomePage.HOME && canStart) {
+        BackHandler { page = if (page == HomePage.PREVIEW) HomePage.WORKOUTS else HomePage.HOME }
+    }
+    val getReady = { workout: StructuredWorkout? ->
+        actions.configureWorkout(
+            setup.workoutSettings.copy(workout = null, structuredWorkout = workout)
+        )
+        actions.command(ServiceCommand.PREPARE)
+    }
     when (shown) {
         HomePage.HOME -> HomeScreen(
             setupPending = setupPending(setup),
             actions = actions,
-            openWorkout = { page = HomePage.WORKOUT },
+            freeRun = { getReady(null) },
+            openWorkouts = { page = HomePage.WORKOUTS },
             openSetup = { page = HomePage.SETUP }
         )
 
-        HomePage.WORKOUT -> ListScreen(back = { page = HomePage.HOME }) {
-            item { Paragraph(stringResource(R.string.home_workout)) }
-            workoutSetup(setup.workoutSettings, actions.configureWorkout)
-            item { ImuButton(setup.imuMode, actions.configureImu) }
-            item {
-                QuietButton(stringResource(R.string.data_screens_title), actions.openDataScreens)
-            }
+        HomePage.WORKOUTS -> {
+            LaunchedEffect(Unit) { actions.refreshWorkouts() }
+            WorkoutListScreen(
+                setup,
+                actions,
+                open = {
+                    previewId = it.id
+                    page = HomePage.PREVIEW
+                },
+                back = { page = HomePage.HOME }
+            )
         }
+
+        HomePage.PREVIEW -> WorkoutPreviewPage(
+            setup,
+            previewId,
+            start = getReady,
+            delete = actions.deleteWorkout,
+            back = { page = HomePage.WORKOUTS }
+        )
 
         HomePage.SETUP -> ListScreen(back = if (canStart) ({ page = HomePage.HOME }) else null) {
             item {
@@ -91,20 +119,47 @@ internal fun HomeHost(setup: SetupState, actions: SetupActions) {
     }
 }
 
-private enum class HomePage { HOME, WORKOUT, SETUP }
+private enum class HomePage { HOME, WORKOUTS, PREVIEW, SETUP }
+
+/** The preview of library workout [id]; a workout deleted meanwhile goes [back] to the list. */
+@Composable
+private fun WorkoutPreviewPage(
+    setup: SetupState,
+    id: String?,
+    start: (StructuredWorkout) -> Unit,
+    delete: (String) -> Unit,
+    back: () -> Unit
+) {
+    val workout = setup.library.workouts.firstOrNull { it.id == id }
+    if (workout == null) {
+        LaunchedEffect(id) { back() }
+        return
+    }
+    WorkoutPreviewScreen(
+        workout,
+        setup.workoutSettings.runSettings,
+        start = { start(workout) },
+        delete = {
+            delete(workout.id)
+            back()
+        },
+        back = back
+    )
+}
 
 private fun setupPending(setup: SetupState): Boolean = setup.advice.isNotEmpty() ||
     (setup.readiness.canAskBackgroundLocation && !setup.backgroundLocationSkipped)
 
 /**
- * Home: one circle with four wedges (Workout, Sensors, History, Settings) around the Get ready button in the
+ * Home: one circle with four wedges (Workouts, Sensors, History, Settings) around the Free run button in the
  * centre. Nothing scrolls; a small warning dot on top opens the setup checks while any is still open.
  */
 @Composable
 private fun HomeScreen(
     setupPending: Boolean,
     actions: SetupActions,
-    openWorkout: () -> Unit,
+    freeRun: () -> Unit,
+    openWorkouts: () -> Unit,
     openSetup: () -> Unit
 ) {
     val wedge = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -118,7 +173,7 @@ private fun HomeScreen(
                     wedge,
                     onWedge,
                     "home-workout",
-                    onClick = openWorkout
+                    onClick = openWorkouts
                 ),
                 RadialAction(
                     stringResource(R.string.sensors_open),
@@ -148,7 +203,7 @@ private fun HomeScreen(
             modifier = Modifier.fillMaxSize().padding(RunProSpacing.xs),
             holeFraction = HOME_HOLE
         ) {
-            StartButton { actions.command(ServiceCommand.PREPARE) }
+            StartButton(freeRun)
         }
         if (setupPending) SetupDot(openSetup, Modifier.align(Alignment.TopCenter))
     }
@@ -178,7 +233,7 @@ private fun SetupDot(open: () -> Unit, modifier: Modifier) {
     }
 }
 
-/** The centre of Home: the one action that matters, as large as the hole allows. */
+/** The centre of Home: a free run, the action that matters most, as large as the hole allows. */
 @Composable
 private fun StartButton(onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -199,7 +254,7 @@ private fun StartButton(onClick: () -> Unit) {
             modifier = Modifier.size(START_ICON_SIZE.dp)
         )
         Text(
-            stringResource(R.string.run_get_ready),
+            stringResource(R.string.workout_free),
             style = MaterialTheme.typography.labelMedium,
             color = colors.onPrimary,
             textAlign = TextAlign.Center,

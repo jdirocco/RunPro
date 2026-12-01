@@ -30,6 +30,9 @@ object WatchStorage {
 
     /** The rolling sensor log (#20). */
     fun sensorLog(context: Context): File = File(context.filesDir, "sensor-log")
+
+    /** The workout library (#153): one JSON file per structured workout. */
+    fun workouts(context: Context): File = File(context.filesDir, "workouts")
 }
 
 /**

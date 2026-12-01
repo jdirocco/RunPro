@@ -33,7 +33,7 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
 | F6 | Track or treadmill with footpod | Footpod distance vs GPS vs real |
 | F14 | Run with a Stryd (#21, see below) | Power on the data screen and in the FIT; RunPro distance within 1 % of the Stryd app |
 | F7 | Run with the phone left at home | Watch-only GPS, sync later |
-| F9 | Auto-lap and time/distance intervals | Correct lap summaries, countdowns and haptics with screen on/off; pauses freeze targets (see below) |
+| F9 | Auto-lap and structured workouts | Correct lap summaries, countdowns and haptics with screen on/off; pauses freeze targets (see below) |
 | F8 | Phone sync: phone app installed, several runs with the phone out of range for some of them, then in range | Every run in the phone's `files/runs` once, journals gone from the watch (see below) |
 | F10 | IMU capture and battery cost (see below) | 50 Hz without gaps, battery %/h with IMU off, accelerometer, accelerometer + gyroscope |
 | F11 | Low-resource warnings and automatic saving (see below) | Initial battery, running/paused warnings, saved automatic stop and exercise shutdown |
@@ -43,21 +43,39 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
 
 ## Auto-lap and interval check (F9)
 
-When the sensor adapter delivers distance, select **Workout: Free run**, leave **Auto lap: 1000 m**,
-and cross a kilometre. Check one vibration pattern and a five-second lap summary with distance/time;
-a manual lap must not reset the next kilometre target. Repeat with auto-lap off.
+When the sensor adapter delivers distance, open **Workouts** and leave **Auto lap: 1000 m** (under
+*Options of every run*), then start with **Free run** and cross a kilometre. Check one vibration pattern
+and a five-second lap summary with distance/time; a manual lap must not reset the next kilometre target.
+Repeat with auto-lap off.
 
-Select **Workout: Intervals** before starting. Each target button cycles time then distance presets;
-repetitions cycle 1–20 and warm-up/cool-down can be off. Try short timed stages (30 s), then 100 m work
-with timed recovery. Check stage/repetition, remaining time/metres, 3–2–1 countdown vibrations and
-transition vibration with the screen off. Pause mid-stage: countdown must freeze. Completion must show
-that recording continues until Stop. Since #152 the lap button ends the current stage and starts the next
-one (a press within 2 s of an automatic stage end only ends that stage); distance stages vibrate at 45,
-30 and 15 m left. Report actual observations; JVM replay is not a physical result.
+Structured workouts (#153). The watch has no editor and phone sharing is a separate issue, so put
+workouts on the watch with adb, named `<id>.json` (the fixtures' ids are their file names, except
+`cues-cadence-intensity.json`, whose id is `ripetute-in-salita`):
+
+```bash
+adb push testdata/workouts/threshold-3x2km.json /data/local/tmp/threshold-3x2km.json
+adb shell run-as com.runpro.wear sh -c \
+  'mkdir -p files/workouts && cp /data/local/tmp/threshold-3x2km.json files/workouts/'
+```
+
+An interval workout set up before #153 appears once in the list as *Intervals 6x* (or its count).
+Check: **Workouts** lists each workout with planned time and distance; the preview shows every step with
+its colour, end and target, and **No target** when the profile lacks max HR, LTHR or threshold pace;
+**Delete** asks first and **Keep** changes nothing; a file with broken JSON is not listed, the list says one
+file could not be read, and the diagnostics export has it under `workouts/skipped/`. **Start** a workout
+with short steps (30 s, 100 m work with timed recovery, one open step). The first run page shows step
+`n/N`, repetition, remaining time/distance or *Tap Next step to continue*, target and status, next step;
+data pages show a one-line strip. The control wedge reads **Next step** until the last step ends, then
+**Lap**. Check the 3–2–1 countdown vibrations and the step change vibration with the screen off, and the
+always-on screen (step and target, no countdown). Pause mid-step: the countdown must freeze. Completion
+must show that recording continues until Stop. A **Next step** press within 2 s of an automatic step end
+only ends that step; distance steps vibrate at 45, 30 and 15 m left. Delete the running workout from the
+list after the run: the saved run and its FIT laps must be unchanged. Report actual observations; JVM
+replay is not a physical result.
 
 ## IMU capture and reference runs (F10)
 
-The setup screen has **IMU: accelerometer** (default), **IMU: accel + gyro** and **IMU: Off**; a run keeps
+The end of the **Workouts** list has **IMU: accelerometer** (default), **IMU: accel + gyro** and **IMU: Off**; a run keeps
 the setting it started with. Streams stay on the watch in `files/imu` (phone sync does not send them).
 
 1. Battery cost: three runs of the same length (≥ 45 min) and conditions, one per setting, all with GPS
