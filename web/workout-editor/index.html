@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>RunPro · Workout text editor</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#eef3f8;background:#0d1218;--muted:#a9bacb;--border:#344250;--accent:#a9ef72}
+*{box-sizing:border-box}body{margin:0}main{max-width:1400px;margin:auto;padding:28px}h1{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.15;margin:6px 0 12px}h2{font-size:1.2rem;margin:0 0 16px}p{margin:8px 0 16px}.eyebrow{font-weight:700;color:var(--accent);letter-spacing:.14em}.muted,small{color:var(--muted)}small{font-size:.875rem}
+button,input,select,textarea{font:inherit}button,input,select{border:1px solid var(--border);border-radius:8px;background:#1a2530;color:inherit;padding:10px 12px}button{cursor:pointer;min-height:44px}button:hover,button:focus-visible{border-color:var(--accent)}button.primary{background:var(--accent);color:#112009;font-weight:650}button:disabled{opacity:.5;cursor:default}input{width:100%;margin-top:5px}label{display:block;color:var(--muted);font-size:.9rem}a{color:var(--accent)}.layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:start}.panel{border:1px solid var(--border);border-radius:14px;padding:20px;background:#121b24;min-width:0}.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.toolbar select{max-width:100%}.toolbar label{flex:1;min-width:170px}.profile{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}.editor{position:relative}.editor textarea{display:block;resize:vertical;width:100%;min-height:420px;padding:14px;border:1px solid var(--border);border-radius:8px;background:#0b1118;color:#eef3f8;font: .95rem/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}.editor textarea:focus{outline:2px solid var(--accent);outline-offset:2px}.completions{display:flex;gap:6px;overflow-x:auto;padding:10px 0}.completions button{white-space:nowrap;font:.875rem ui-monospace,monospace;padding:6px 10px}.highlight{overflow:auto;max-height:280px;font:.9rem/1.65 ui-monospace,monospace;background:#0b1118;padding:12px;border-radius:8px;counter-reset:line;white-space:pre}.source-line{display:block;min-height:1.65em}.source-line:before{counter-increment:line;content:counter(line);display:inline-block;width:3ch;margin-right:2ch;color:#8396aa;text-align:right}.header{color:#c6a9ff}.repeat{color:#ffcb77}.end{color:#85dfff}.target{color:#a9ef72}.cue{color:#eef3f8}.error{background:#562630;color:#ffd9df}.error:before{color:#ffbbc5}.error-list{padding-left:22px;color:#ffbbc5}.error-list button{border:0;background:transparent;color:inherit;padding:4px;text-align:left}.warning{color:#ffcf86}.ok{color:var(--accent)}.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.stat{padding:14px;background:#1a2530;border-radius:8px}.stat strong{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums}.chart{display:flex;align-items:flex-end;gap:3px;height:110px;border-bottom:1px solid var(--border);overflow-x:auto;margin:20px 0 6px}.bar{min-width:9px;flex-shrink:0;background:#a9ef72;border-radius:3px 3px 0 0}.WARMUP,.COOLDOWN{--step:#85dfff}.RECOVERY{--step:#c6a9ff}.REST{--step:#a9bacb}.ACTIVE{--step:#a9ef72}.bar{background:var(--step)}.steps{list-style:none;padding:0;max-height:640px;overflow:auto;margin:18px 0 0}.steps li{border-top:1px solid var(--border);padding:12px 0 12px 12px;border-left:3px solid var(--step)}.steps strong{display:block}.steps small{display:block}.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.875rem;color:var(--muted)}.legend span{border-bottom:3px solid var(--step)}details{margin-top:16px}summary{cursor:pointer;min-height:36px;color:var(--muted)}code{color:#85dfff}footer{margin-top:20px;color:var(--muted);font-size:.875rem}#action-status{min-height:1.5em}#profile-status{margin:0}#preview-status{margin-bottom:0}#validation{min-height:28px}
+@media(max-width:850px){main{padding:16px}.layout{grid-template-columns:1fr}.profile{grid-template-columns:1fr 1fr}.panel{padding:16px}.editor textarea{min-height:340px}.steps{max-height:480px}}
+@media(prefers-reduced-motion:no-preference){button{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="eyebrow">RUNPRO / WORKOUTS</div><h1>Write your next run.</h1><p class="muted">A temporary, offline text editor. Write, preview, then share your workout.</p></header>
+<div class="layout">
+<section class="panel" aria-labelledby="editor-title">
+<h2 id="editor-title">Workout text</h2>
+<div class="toolbar"><label>Insert a session or block<select id="snippet"><option value="">Choose a snippet…</option><option value="threshold">Threshold 3×2km</option><option value="kilometers">6×1km</option><option value="quarters">10×400m</option><option value="repeat">Repeat block</option><option value="warmcool">Warm-up / cool-down</option></select></label><button id="insert">Insert snippet</button></div>
+<div class="editor"><textarea id="source" aria-label="Workout source" aria-describedby="editor-help validation" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
+<small id="editor-help">Tap a completion to insert it at the cursor. Ctrl+Space shows all completions. Tab inserts the first suggestion; Escape closes suggestions so Tab moves focus.</small>
+<div id="completions" class="completions" aria-label="Completions"></div>
+<div id="validation" role="status" aria-live="polite"></div>
+<details open><summary>Highlighted syntax · line numbers</summary><pre id="highlight" class="highlight" aria-label="Highlighted workout"></pre><div class="legend"><span class="header">Header</span><span class="repeat">Repeat</span><span class="end">End condition</span><span class="target">Target / cadence</span><span class="cue">Cue</span><span class="error">Error</span></div></details>
+<details><summary>Syntax reference</summary><p><code>- [cue] &lt;end&gt; [target] [cadence]</code></p><p><code>m</code> means minutes; use <code>mtr</code> for metres. Ends: <code>1h2m30s</code>, <code>1'30"</code>, <code>400mtr</code>, <code>2km</code>, <code>1mi</code>, <code>lap</code>.</p><p>Targets: <code>Z2-Z3 HR</code>, <code>75-80% HR</code>, <code>90-95% LTHR</code>, <code>&lt;150bpm</code>, <code>Z3 Pace</code>, <code>95-100% Pace</code>, <code>4:05/km-4:15/km Pace</code>. Cadence: <code>175-185spm</code> or <code>rpm</code>.</p><p>A header ending in <code>3x</code> repeats the following steps until a blank line. Only one repeat level is supported. Ramps, power, freeride and timed prompts are errors.</p></details>
+<div class="toolbar" style="margin-top:20px"><button id="copy" class="primary">Copy text</button><button id="download">Download .txt</button><button id="share">Share</button></div>
+<p id="action-status" role="status" aria-live="polite"></p>
+</section>
+<section class="panel" aria-labelledby="preview-title">
+<h2 id="preview-title">Session preview</h2>
+<details><summary>Optional profile · saved on this browser</summary><div class="profile"><label>Max HR (bpm)<input id="maxHr" type="number" min="60" max="250" inputmode="numeric" placeholder="190"></label><label>LTHR (bpm)<input id="lthr" type="number" min="60" max="250" inputmode="numeric" placeholder="170"></label><label>Threshold pace (/km)<input id="pace" type="text" inputmode="text" placeholder="4:30"></label><label>HR zone method<select id="hrMethod"><option value="MAX_HR">Max HR</option><option value="LTHR">LTHR</option></select></label></div><p id="profile-status" class="warning" role="status"></p><small>These values only resolve the preview. The run uses its own profile snapshot.</small></details>
+<p id="preview-status" aria-live="polite"></p>
+<div id="preview"></div>
+</section>
+</div>
+<footer>One HTML file. No account, server or network required. Keep a copy of your text before closing. Share availability depends on your browser and installed apps.</footer>
+</main>
+<script id="workout-core">
+'use strict';
+// Pure parser and preview functions. test.cjs executes this exact inline script without a DOM.
+globalThis.WorkoutEditor = (() => {
+  const examples = {
+    threshold: 'name: Threshold 3x2km\n\nWarmup\n- 15m Z2 HR\n\nMain Set 3x\n- 2km 4:05/km-4:15/km Pace\n- Recovery 90s Z1 HR\n\nCooldown\n- 10m\n- lap',
+    kilometers: 'name: 6x1km\n\nWarmup\n- 15m Z2 HR\n\nRun 6x\n- 1km 4:10/km Pace\n- Recovery 2m Z1 HR\n\nCooldown\n- 10m',
+    quarters: 'name: 10x400m\n\nWarmup\n- 10m\n\nRun 10x\n- 400mtr 4:00/km Pace\n- Recovery 60s\n\nCooldown\n- 10m',
+    repeat: 'Main Set 4x\n- Run 3m Z3 Pace\n- Recovery 90s Z1 HR\n\n',
+    warmcool: 'Warmup\n- 15m Z2 HR\n\nCooldown\n- 10m Z1 HR\n\n'
+  };
+  const completions = ['m','s','h','mtr','km','mi',"'",'"','lap',
+    ...Array.from({length:5}, (_,i) => `Z${i+1} HR`),
+    ...Array.from({length:5}, (_,i) => `Z${i+1} Pace`),
+    'Z2-Z3 HR','Z2-Z3 Pace','% HR','% LTHR','% Pace','/km Pace','/mi Pace',
+    'bpm','<150bpm','>170bpm','150-160bpm','spm','rpm','175-185spm',
+    '1h2m30s',"1'30\"",'4:10/km Pace','4:05/km-4:15/km Pace','5:00 Pace'];
+  function completionContext(text,pos) {
+    const token=text.slice(0,pos).match(/(?:^|\s)([^\s]*)$/)?.[1]||'';
+    const digits=token.match(/^(?:[<>]|(?:\d+(?:\.\d+)?[hms])*)\d+(?:\.\d+)?([a-z]*)$/i);
+    if(digits) return {start:pos-digits[1].length,prefix:digits[1],units:true};
+    if(/^\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?%$/.test(token)) return {start:pos-1,prefix:'%',units:false};
+    const pace=token.match(/^\d+:\d+(\/[a-z]*)?$/i);
+    if(pace) return {start:pos-(pace[1]||'').length,prefix:pace[1]||'/',units:false};
+    return {start:pos-token.length,prefix:token,units:false};
+  }
+  function suggestions(context,showAll=false) {
+    return completions.filter(t=>showAll||((!context.units||['m','s','h','mtr','km','mi','bpm','spm','rpm',"'",'"'].includes(t))&&t.toLowerCase().startsWith(context.prefix.toLowerCase())));
+  }
+  const endPattern = /^(?:lap|\d+(?:\.\d+)?(?:mtr|km|mi)|(?:\d+(?:\.\d+)?h)?(?:\d+(?:\.\d+)?m)?(?:\d+(?:\.\d+)?s)?|(?:\d+')?(?:\d+")?)$/i;
+  const fail = message => { throw new Error(message); };
+  // Exact decimal arithmetic for durations, matching Kotlin's BigDecimal whole-second check.
+  function decimalSum(terms) {
+    const digits=Math.max(...terms.map(([n])=>(n.split('.')[1]||'').length));
+    const scale=10n**BigInt(digits);
+    const value=terms.reduce((sum,[n,multiplier])=>{
+      const [whole,fraction='']=n.split('.');
+      return sum+(BigInt(whole)*scale+BigInt(fraction.padEnd(digits,'0')||'0'))*BigInt(multiplier);
+    },0n);
+    return {value,scale};
+  }
+  function parseEnd(token) {
+    if (/^lap$/i.test(token)) return {type:'lap', value:null};
+    let m = token.match(/^(\d+(?:\.\d+)?)(mtr|km|mi)$/i);
+    if (m) {
+      const unit=m[2].toLowerCase(), scaled=decimalSum([[m[1],{mtr:1000,km:1000000,mi:1609344}[unit]]]);
+      if (scaled.value<=0n) fail(`Distance must be positive: '${token}'`);
+      if (scaled.value>1000000000n*scaled.scale) fail(`Distance must be at most 1000km: '${token}'`);
+      return {type:'distance',value:Number(scaled.value)/Number(scaled.scale)/1000};
+    }
+    m = token.match(/^(?:(\d+(?:\.\d+)?)h)?(?:(\d+(?:\.\d+)?)m)?(?:(\d+(?:\.\d+)?)s)?$/i) || token.match(/^(?:(\d+)')?(?:(\d+)")?$/);
+    if (!m || !token) fail('Missing duration, distance or lap');
+    const terms=m.length===4?[[m[1]||'0',3600],[m[2]||'0',60],[m[3]||'0',1]]:[[m[1]||'0',60],[m[2]||'0',1]];
+    const scaled=decimalSum(terms);
+    if (scaled.value<=0n) fail(`Duration must be positive: '${token}'`);
+    if (scaled.value>86400n*scaled.scale) fail(`Duration must be at most 24h: '${token}'`);
+    if (scaled.value%scaled.scale!==0n) fail(`Duration must be whole seconds: '${token}'`);
+    return {type:'time',value:Number(scaled.value/scaled.scale)};
+  }
+  function paceSeconds(token) {
+    const m = token.match(/^(\d+):([0-5]\d)(?:\/(km|mi))?$/i);
+    if (!m) fail('Invalid absolute pace');
+    const value = (Number(m[1])*60 + Number(m[2])) / (m[3]?.toLowerCase() === 'mi' ? 1.609344 : 1);
+    if (!Number.isFinite(value) || value <= 0) fail('Invalid absolute pace');
+    return value;
+  }
+  function parseTarget(value,kind) {
+    let m = value.match(/^Z(\d+)(?:-Z(\d+))?$/i);
+    if (m && kind!=='lthr') {
+      const low=Math.min(+m[1],+(m[2]||m[1])),high=Math.max(+m[1],+(m[2]||m[1]));
+      if(low<1||high>5) fail(`Zones are Z1 to Z5: '${value}'`);
+      return {type:kind==='hr'?'hrZone':'paceZone',low,high};
+    }
+    m=value.match(/^(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?%$/);
+    if (m) {
+      const low=Math.min(+m[1],+(m[2]||m[1])),high=Math.max(+m[1],+(m[2]||m[1]));
+      if(low<1||high>200) fail(`Percentages must be in 1..200: '${value}'`);
+      return {type:({hr:'maxHrPercent',lthr:'lthrPercent',pace:'pacePercent'})[kind],low,high};
+    }
+    m=value.match(/^(\d+:\d+)(\/km|\/mi)?(?:-(\d+:\d+)(\/km|\/mi)?)?$/i);
+    if (kind==='pace' && m) {
+      const unit=m[4]||m[2]||'',firstUnit=m[2]||unit;
+      const convert=(time,u)=>{
+        const [minutes,seconds]=time.split(':').map(Number);
+        if(seconds>=60) fail(`Invalid pace '${value}'`);
+        const pace=(minutes*60+seconds)/(u.toLowerCase()==='/mi'?1.609344:1);
+        if(pace<60||pace>1800) fail(`Pace must be between 1:00 and 30:00 per km: '${value}'`);
+        return pace;
+      };
+      const a=convert(m[1],firstUnit),b=m[3]?convert(m[3],unit):a;
+      return {type:'pace',low:Math.min(a,b),high:Math.max(a,b)};
+    }
+    fail(`Invalid ${kind==='pace'?'pace':kind.toUpperCase()} target '${value}'`);
+  }
+  function parseBpm(text) {
+    const m=text.match(/^(<|>)?(\d+)(?:-(\d+))?bpm$/i);
+    if (m) {
+      if(m[1]&&m[3]) fail(`Invalid heart rate '${text}'`);
+      const a=+m[2],b=+(m[3]||m[2]);
+      if(Math.min(a,b)<30||Math.max(a,b)>250) fail(`Heart rate must be in 30..250 bpm: '${text}'`);
+      return {type:'bpm',low:m[1]==='<'?null:Math.min(a,b),high:m[1]==='>'?null:Math.max(a,b)};
+    }
+    return null;
+  }
+  function intensity(text) {
+    for (const [pattern,value] of [[/\b(warmup|warm[ -]up|riscaldamento)\b/i,'WARMUP'],
+      [/\b(cooldown|cool[ -]down|defaticamento)\b/i,'COOLDOWN'],
+      [/\b(recovery|recover|rec|recupero)\b/i,'RECOVERY'],[/\b(rest|riposo|pausa)\b/i,'REST']])
+      if (pattern.test(text)) return value;
+    return null;
+  }
+  function unsupported(text) {
+    if (/<!>/.test(text)) fail('Timed prompts (<!>) are not supported');
+    const tokens=text.toLowerCase().split(/\s+/);
+    if (tokens.includes('ramp')) fail('Ramps are not supported');
+    if (tokens.includes('freeride')) fail('freeride is not supported');
+  }
+  function parseStep(text, header, line) {
+    unsupported(text);
+    const tokens = text.trim().split(/\s+/);
+    const index = tokens.findIndex(token => token.length && endPattern.test(token));
+    if (index < 0) fail('Missing duration, distance or lap');
+    const cue = tokens.slice(0,index).join(' '), end = parseEnd(tokens[index]);
+    let cadence=null,target=null;
+    for(let i=index+1;i<tokens.length;i++) {
+      const token=tokens[i],kind=tokens[i+1]?.toLowerCase(),c=token.match(/^(\d+)(?:-(\d+))?(?:spm|rpm)$/i);
+      if (['hr','lthr','pace'].includes(kind)) {
+        const parsed=parseTarget(token,kind);
+        if(target) fail('Only one target per step');
+        target=parsed;i++;
+      } else {
+        const bpm=parseBpm(token);
+        if(bpm) {
+          if(target) fail('Only one target per step');
+          target=bpm;
+        } else if(c) {
+          const low=Math.min(+c[1],+(c[2]||c[1])),high=Math.max(+c[1],+(c[2]||c[1]));
+          if(low<30||high>300) fail(`Cadence must be in 30..300 spm: '${token}'`);
+          if(cadence) fail('Only one cadence per step');
+          cadence={low,high};
+        } else if(/^z\d+(?:-z\d+)?$|^\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?%$/i.test(token)) fail(`Power targets are not supported: '${token}' (add HR or Pace)`);
+        else if(/^\d+(?:-\d+)?w$/i.test(token)) fail(`Power targets are not supported: '${token}'`);
+        else fail(`Unrecognised '${token}'`);
+      }
+    }
+    return {type:'step',name:cue||null,intensity:intensity(cue)||intensity(header)||'ACTIVE',end,target,cadence,line,header};
+  }
+  function parse(text, fallbackName='Workout') {
+    const items = [], errors = [];
+    let name = fallbackName.trim() || 'Workout', header = '', repeat = null, firstContent = true;
+    const error = (line,message) => errors.push({line,message});
+    function finishRepeat() {
+      if (repeat && !repeat.failed && !repeat.steps.length) error(repeat.line,'Repeat has no steps');
+      repeat = null;
+    }
+    text.split(/\r\n|\n|\r/).forEach((raw,i) => {
+      const line=i+1, value=raw.trim();
+      if (!value) { finishRepeat(); return; }
+      try {
+        if (firstContent && /^name\s*:/i.test(value)) {
+          name=value.replace(/^name\s*:/i,'').trim();
+          if (!name) fail('Workout name is empty');
+        } else if (/^name\s*:/i.test(value)) fail('name: must be the first line');
+        else if (value.startsWith('-')) {
+          const step=parseStep(value.slice(1),header,line);
+          (repeat ? repeat.steps : items).push(step);
+        } else {
+          const m=value.match(/^(?:(.*?)\s+)?(\d+)x$/i);
+          if (m) {
+            if (repeat) {repeat.failed=true;fail('Nested repeats are not supported');}
+            const count=+m[2];
+            header=m[1]||'';
+            repeat={type:'repeat',count,steps:[],line,name:header||null,failed:count<1||count>100};
+            items.push(repeat);
+            if (repeat.failed) fail(`Repeat count must be in 1..100: ${m[2]}x`);
+          } else {finishRepeat();header=value;}
+        }
+      } catch (e) {if(value.startsWith('-')&&repeat)repeat.failed=true;error(line,e.message);}
+      firstContent=false;
+    });
+    finishRepeat();
+    if (!items.length && !errors.length) error(1,'Workout has no steps');
+    errors.sort((a,b)=>a.line-b.line);
+    return {workout:errors.length?null:{name,items},errors};
+  }
+  function expand(workout) {
+    const steps=[];
+    for (const item of workout.items) {
+      if (item.type==='repeat') for (let i=1;i<=item.count;i++) for (const step of item.steps)
+        steps.push({...step,repeatIndex:i,repeatCount:item.count});
+      else steps.push({...item,repeatIndex:null,repeatCount:null});
+    }
+    return steps;
+  }
+  function resolve(target, profile={}) {
+    if (!target) return null;
+    const {type,low,high}=target;
+    if (type==='bpm' || type==='pace') return {low,high,unit:type==='bpm'?'bpm':'/km'};
+    if (type==='hrZone') {
+      const method=profile.hrMethod==='LTHR'?'lthr':'maxHr', base=profile[method];
+      if (!base) return {warning:`Set ${method==='lthr'?'LTHR':'max HR'} to resolve this target.`};
+      const bounds=(method==='lthr'?[65,85,90,95,100]:[50,60,70,80,90]).map(p=>Math.ceil(base*p/100));
+      return {low:bounds[low-1],high:high===5?null:bounds[high]-1,unit:'bpm'};
+    }
+    if (type==='paceZone') {
+      if (!profile.pace) return {warning:'Set threshold pace to resolve this target.'};
+      const b=[129,114,106,99].map(p=>profile.pace*p/100);
+      return {low:high===5?null:b[high-1],high:low===1?null:b[low-2],unit:'/km'};
+    }
+    const key=type==='maxHrPercent'?'maxHr':type==='lthrPercent'?'lthr':'pace';
+    if (!profile[key]) return {warning:`Set ${key==='maxHr'?'max HR':key==='lthr'?'LTHR':'threshold pace'} to resolve this target.`};
+    if (key==='pace') return {low:profile.pace*100/high,high:profile.pace*100/low,unit:'/km'};
+    return {low:Math.round(profile[key]*low/100),high:Math.round(profile[key]*high/100),unit:'bpm'};
+  }
+  function totals(steps) {
+    const total={seconds:0,meters:0,unknownTime:0,unknownDistance:0,estimatedTime:false,estimatedDistance:false};
+    for (const step of steps) {
+      const pace=step.target?.type==='pace'?(step.target.low+step.target.high)/2:null;
+      if (step.end.type==='time') {
+        total.seconds+=step.end.value;
+        if (pace) {total.meters+=step.end.value/pace*1000;total.estimatedDistance=true;}
+        else total.unknownDistance++;
+      } else if (step.end.type==='distance') {
+        total.meters+=step.end.value;
+        if (pace) {total.seconds+=step.end.value/1000*pace;total.estimatedTime=true;}
+        else total.unknownTime++;
+      } else {total.unknownTime++;total.unknownDistance++;}
+    }
+    return total;
+  }
+  const escape = text => String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function highlight(text, errors) {
+    const bad=new Set(errors.map(e=>e.line));
+    return text.split(/\r?\n/).map((raw,i)=>{
+      let content=escape(raw), cls='header';
+      if (/^\s*-/.test(raw)) {
+        cls='cue';
+        const tokens=raw.split(/(\s+)/), index=tokens.findIndex(t=>t.length && endPattern.test(t));
+        content=tokens.map((t,j)=>`<span class="${j===index?'end':index>=0&&j>index?'target':'cue'}">${escape(t)}</span>`).join('');
+      } else if (/\d+x\s*$/i.test(raw)) cls='repeat';
+      return `<span class="source-line ${bad.has(i+1)?'error':cls}">${content||' '}</span>`;
+    }).join('');
+  }
+  function toModel(workout) {
+    function target(t) {
+      if(t.type==='bpm') return {type:'hr_bpm',...(t.low===null?{}:{min:t.low}),...(t.high===null?{}:{max:t.high})};
+      if(t.type==='pace') return {type:'pace',fastestSecondsPerKm:t.low,slowestSecondsPerKm:t.high};
+      return {type:({hrZone:'hr_zone',paceZone:'pace_zone',maxHrPercent:'hr_percent_max',lthrPercent:'hr_percent_lthr',pacePercent:'pace_percent_threshold'})[t.type],low:t.low,high:t.high};
+    }
+    function step(s,topLevel) {
+      return {...(topLevel?{type:'step'}:{}),...(s.name?{name:s.name}:{}),intensity:s.intensity.toLowerCase(),
+        end:s.end.type==='lap'?{type:'lap'}:{type:s.end.type,[s.end.type==='time'?'seconds':'meters']:s.end.value},
+        ...(s.target?{target:target(s.target)}:{}),...(s.cadence?{cadence:{minSpm:s.cadence.low,maxSpm:s.cadence.high}}:{})};
+    }
+    return {id:workout.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'workout',name:workout.name,
+      items:workout.items.map(item=>item.type==='repeat'?{type:'repeat',count:item.count,steps:item.steps.map(s=>step(s,false))}:step(item,true))};
+  }
+  return {parse,expand,resolve,totals,highlight,escape,examples,completions,paceSeconds,toModel,completionContext,suggestions};
+})();
+</script>
+<script>
+'use strict';
+(() => {
+  const api=WorkoutEditor, $=id=>document.getElementById(id), source=$('source');
+  const storageKey='runpro-workout-editor-profile-v1';
+  let current=null, suggestions=[], showAll=false, completionDismissed=false;
+  const escape=api.escape;
+  function duration(seconds) {
+    const s=Math.round(seconds);return `${Math.floor(s/3600)?Math.floor(s/3600)+'h ':''}${Math.floor(s%3600/60)}m ${s%60}s`;
+  }
+  function pace(seconds) {const s=Math.round(seconds);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
+  function range(resolved) {
+    if (!resolved) return 'No target';
+    if (resolved.warning) return resolved.warning+' Runs as no target if unresolved.';
+    const format=resolved.unit==='/km'?pace:Math.round;
+    if (resolved.low===null) return `≤ ${format(resolved.high)} ${resolved.unit}`;
+    if (resolved.high===null) return `≥ ${format(resolved.low)} ${resolved.unit}`;
+    return `${format(resolved.low)}${resolved.low===resolved.high?'':'–'+format(resolved.high)} ${resolved.unit}`;
+  }
+  function profile() {
+    const p={hrMethod:$('hrMethod').value}, problems=[];
+    for (const key of ['maxHr','lthr']) {
+      const value=$(key).value;
+      if (value && (!Number.isInteger(+value)||+value<60||+value>250)) problems.push(`${key==='maxHr'?'Max HR':'LTHR'} must be 60–250 bpm.`);
+      else if(value) p[key]=+value;
+    }
+    if ($('pace').value) try {
+      p.pace=api.paceSeconds($('pace').value.trim());
+      if (p.pace<120 || p.pace>900) {delete p.pace;problems.push('Threshold pace must be 2:00–15:00 /km.');}
+    } catch {problems.push('Threshold pace must use m:ss, for example 4:30.');}
+    if (p.maxHr && p.lthr && p.lthr>=p.maxHr) {delete p.lthr;problems.push('LTHR must be lower than max HR.');}
+    $('profile-status').textContent=problems.join(' ');
+    return p;
+  }
+  function render() {
+    current=api.parse(source.value);
+    $('highlight').innerHTML=api.highlight(source.value,current.errors);
+    $('validation').replaceChildren();
+    if (current.errors.length) {
+      const ul=document.createElement('ul');ul.className='error-list';
+      for (const e of current.errors) {
+        const li=document.createElement('li'),button=document.createElement('button');
+        button.textContent=`Line ${e.line}: ${e.message}`;
+        button.onclick=()=>{const lines=source.value.split('\n'),start=lines.slice(0,e.line-1).reduce((n,l)=>n+l.length+1,0);source.focus();source.setSelectionRange(start,start+lines[e.line-1].length);};
+        li.append(button);ul.append(li);
+      }
+      $('validation').append(ul);
+    } else $('validation').innerHTML='<span class="ok">Valid workout · ready to export</span>';
+    for (const key of ['copy','download','share']) $(key).disabled=!current.workout;
+    $('preview').replaceChildren();
+    $('preview-status').textContent=current.workout?current.workout.name:'Fix the errors to preview or export this workout.';
+    const p=profile();
+    if (!current.workout) {complete();return;}
+    const steps=api.expand(current.workout),total=api.totals(steps);
+    $('preview').innerHTML=`<div class="stats"><div class="stat"><small>${total.estimatedTime?'Estimated time':'Known time'}</small><strong>${duration(total.seconds)}</strong><small>${total.unknownTime?`+ ${total.unknownTime} step(s) of unknown duration`:'All steps included'}</small></div><div class="stat"><small>${total.estimatedDistance?'Estimated distance':'Known distance'}</small><strong>${(total.meters/1000).toFixed(2)} km</strong><small>${total.unknownDistance?`+ ${total.unknownDistance} step(s) of unknown distance`:'All steps included'}</small></div></div><small>Estimates use the midpoint of absolute pace ranges. Symbolic targets and open steps do not supply estimates.</small><div class="chart" role="img" aria-label="Step intensity chart, in workout order"></div><small>Bar height: relative target intensity, or step category when unknown. Bar width: one step.</small><div class="legend"><span class="WARMUP">Warm-up / cool-down</span><span class="ACTIVE">Active</span><span class="RECOVERY">Recovery</span><span class="REST">Rest</span></div><ol class="steps"></ol>`;
+    const chart=$('preview').querySelector('.chart'),list=$('preview').querySelector('.steps');
+    for (const step of steps) {
+      const resolved=api.resolve(step.target,p),name=step.name||step.header||'Run', label=`${name}${step.repeatIndex?` ${step.repeatIndex}/${step.repeatCount}`:''}`;
+      const end=step.end.type==='lap'?'Until lap button':step.end.type==='time'?duration(step.end.value):`${+(step.end.value/1000).toFixed(3)} km`;
+      const li=document.createElement('li');li.className=step.intensity;
+      li.innerHTML=`<strong>${escape(label)}</strong><span>${escape(end)} · ${step.intensity.toLowerCase()}</span><small class="${resolved?.warning?'warning':''}">${escape(range(resolved))}${step.cadence?` · ${step.cadence.low}–${step.cadence.high} spm`:''}</small>`;
+      list.append(li);
+      let height=({WARMUP:35,COOLDOWN:30,RECOVERY:30,REST:18,ACTIVE:65})[step.intensity];
+      if (step.target?.type.endsWith('Zone')) height=15+step.target.high*16;
+      else if(resolved?.unit==='/km') height=Math.max(15,Math.min(100,30000/(resolved.low||resolved.high)));
+      else if(resolved?.unit==='bpm') height=Math.min(100,(resolved.high||resolved.low)/2.3);
+      const bar=document.createElement('div');bar.className=`bar ${step.intensity}`;bar.style.height=`${height}%`;bar.style.width=`${Math.max(9,Math.min(40,650/steps.length))}px`;bar.title=`${label}: ${end}, ${range(resolved)}`;chart.append(bar);
+    }
+    complete();
+  }
+  function completionContext() {
+    return api.completionContext(source.value,source.selectionStart);
+  }
+  function complete() {
+    const context=completionContext();
+    suggestions=completionDismissed?[]:api.suggestions(context,showAll);
+    $('completions').replaceChildren();
+    for (const text of suggestions) {
+      const button=document.createElement('button');button.textContent=text;button.type='button';button.setAttribute('aria-label',`Insert ${text}`);
+      button.onmousedown=e=>e.preventDefault();button.onclick=()=>{source.focus();source.setRangeText(text,context.start,source.selectionEnd,'end');showAll=false;render();};
+      $('completions').append(button);
+    }
+  }
+  source.value=api.examples.threshold;
+  source.addEventListener('input',()=>{showAll=false;completionDismissed=false;render();});
+  source.addEventListener('click',()=>{completionDismissed=false;complete();});source.addEventListener('keyup',complete);
+  source.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();completionDismissed=true;complete();}
+    if(e.ctrlKey&&e.code==='Space'){e.preventDefault();completionDismissed=false;showAll=true;complete();}
+    if(e.key==='Tab'&&!e.shiftKey&&suggestions.length){e.preventDefault();$('completions').firstElementChild.click();}
+  });
+  $('insert').onclick=()=>{
+    const key=$('snippet').value,snippet=api.examples[key];if(!snippet)return;
+    const session=['threshold','kilometers','quarters'].includes(key);
+    const start=session?0:source.selectionStart,end=session?source.value.length:source.selectionEnd;
+    source.setRangeText((start>0?'\n\n':'')+snippet+'\n',start,end,'end');source.focus();render();
+  };
+  try {
+    const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');
+    for(const key of ['maxHr','lthr','pace','hrMethod']) if(typeof saved[key]==='string') $(key).value=saved[key];
+  } catch { $('action-status').textContent='Browser storage is unavailable. The editor still works.'; }
+  for(const key of ['maxHr','lthr','pace','hrMethod']) $(key).addEventListener('input',()=>{
+    try {localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(['maxHr','lthr','pace','hrMethod'].map(k=>[k,$(k).value]))));}
+    catch {$('action-status').textContent='Profile could not be saved in this browser.';}render();
+  });
+  $('copy').onclick=async()=>{
+    try {
+      if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(source.value);
+      else {source.focus();source.select();if(!document.execCommand('copy'))throw new Error('Copy unavailable');}
+      $('action-status').textContent='Workout text copied.';
+    } catch {source.focus();source.select();$('action-status').textContent='Text selected. Use your browser’s Copy command, or download the file.';}
+  };
+  $('download').onclick=()=>{
+    if(!current.workout)return;
+    const blob=new Blob([source.value],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=(current.workout.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').replace(/[. ]+$/,'').slice(0,100)||'Workout')+'.txt';
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);$('action-status').textContent='Workout text downloaded.';
+  };
+  $('share').onclick=async()=>{
+    if(!navigator.share){$('action-status').textContent='Sharing is unavailable here. Copy the text or download the .txt file.';return;}
+    try {await navigator.share({title:current.workout.name,text:source.value});$('action-status').textContent='Workout shared.';}
+    catch(e){$('action-status').textContent=e.name==='AbortError'?'Share cancelled.':'Sharing failed. Copy the text or download the .txt file.';}
+  };
+  render();
+})();
+</script>
+</body>
+</html>
