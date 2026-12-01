@@ -21,7 +21,6 @@
     <string name="sensors_rename">Rename</string>
     <string name="sensors_rename_title">Rename %1$s</string>
     <string name="sensors_rename_hint">Sensor name</string>
-    <string name="sensors_rename_presets">Quick names</string>
     <string name="sensors_rename_save">Save</string>
     <string name="sensors_rename_clear">Reset name</string>
     <string name="sensors_rename_cancel">Cancel</string>

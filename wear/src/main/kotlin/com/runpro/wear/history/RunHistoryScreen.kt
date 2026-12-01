@@ -13,8 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -22,8 +20,9 @@ import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.RunId
 import com.runpro.core.sync.RunHistoryEntry
 import com.runpro.core.sync.RunSyncState
+import com.runpro.wear.FixedPages
+import com.runpro.wear.PagedMenu
 import com.runpro.wear.R
-import com.runpro.wear.WideButton
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
 import kotlinx.coroutines.flow.StateFlow
@@ -117,51 +116,34 @@ private fun HistoryListScreen(
     onOpenRun: (RunId) -> Unit,
     onClose: () -> Unit
 ) {
-    ScalingLazyColumn(modifier = Modifier.fillMaxWidth()) {
-        item {
-            Text(
-                stringResource(R.string.history_title),
-                style = MaterialTheme.typography.titleMedium
+    if (state.runs.isEmpty()) {
+        PagedMenu(
+            title = stringResource(R.string.history_title),
+            choices = emptyList(),
+            close = onClose,
+            notes = listOf(
+                stringResource(
+                    if (state.loading) R.string.history_loading else R.string.history_empty
+                )
             )
-        }
-        when {
-            state.loading && state.runs.isEmpty() -> {
-                item { CenteredText(stringResource(R.string.history_loading)) }
-            }
-
-            state.runs.isEmpty() -> {
-                item { CenteredText(stringResource(R.string.history_empty)) }
-            }
-
-            else -> items(state.runs, key = { it.runId.value }) { entry ->
-                RunHistoryRow(entry, formatDate) { onOpenRun(entry.runId) }
-            }
-        }
-        item { WideButton(stringResource(R.string.history_back), onClick = onClose) }
-    }
-}
-
-@Composable
-private fun RunHistoryRow(
-    entry: RunHistoryEntry,
-    formatDate: (Long) -> String,
-    onClick: () -> Unit
-) {
-    val metrics = entry.summary?.let { summary ->
-        stringResource(
-            R.string.history_row_metrics,
-            formatDistance(summary.distance),
-            formatDuration(summary.timer)
         )
-    } ?: entry.runId.value
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(formatDate(entry.startedAtMillis), textAlign = TextAlign.Center)
-            Text(metrics, textAlign = TextAlign.Center)
-            Text(syncStateText(entry.syncState), textAlign = TextAlign.Center)
+    } else {
+        FixedPages(stringResource(R.string.history_title), state.runs.size, onClose) { page ->
+            val entry = state.runs[page]
+            val metrics = entry.summary?.let { summary ->
+                stringResource(
+                    R.string.history_row_metrics,
+                    formatDistance(summary.distance),
+                    formatDuration(summary.timer)
+                )
+            } ?: entry.runId.value
+            Button(onClick = { onOpenRun(entry.runId) }, modifier = Modifier.fillMaxWidth()) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(formatDate(entry.startedAtMillis), textAlign = TextAlign.Center)
+                    Text(metrics, textAlign = TextAlign.Center)
+                    Text(syncStateText(entry.syncState), textAlign = TextAlign.Center)
+                }
+            }
         }
     }
 }

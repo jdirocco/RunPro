@@ -7,8 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import com.runpro.core.model.HeartRateZones
 import com.runpro.core.model.HrZoneMethod
 import com.runpro.core.model.PaceZones
@@ -28,131 +26,137 @@ internal fun ZonesAndAlertsScreen(
         AlertLimitEditor(settings, field, update) { editing = null }
         return
     }
-    ScalingLazyColumn {
-        item { Paragraph(stringResource(R.string.zones_alerts_title)) }
-        hrZoneItems(settings, update)
-        paceZoneItems(settings)
-        alertLimitItems(settings) { editing = it }
-        alertToggleItems(settings, update)
-        item { QuietButton(stringResource(R.string.history_back), close) }
-    }
+    PagedMenu(
+        title = stringResource(R.string.zones_alerts_title),
+        choices = zoneChoices(settings, update) { editing = it },
+        close = close,
+        notes = hrZoneNotes(settings) + paceZoneNotes(settings)
+    )
 }
 
-private fun ScalingLazyListScope.hrZoneItems(settings: RunSettings, update: (RunSettings) -> Unit) {
-    val method = settings.hrZoneMethod
-    item {
-        val name = stringResource(methodLabel(method))
-        WideButton(stringResource(R.string.zones_hr_method, name)) {
-            val next = if (method == HrZoneMethod.MAX_HR) HrZoneMethod.LTHR else HrZoneMethod.MAX_HR
-            update(settings.copy(hrZoneMethod = next))
-        }
-    }
-    val zones = settings.hrZones()
-    if (zones == null) {
-        val missing = if (method == HrZoneMethod.MAX_HR) {
-            R.string.zones_hr_missing_max
-        } else {
-            R.string.zones_hr_missing_lthr
-        }
-        item { Paragraph(stringResource(missing)) }
-        return
-    }
-    item {
-        Paragraph(stringResource(R.string.zones_hr_heading, stringResource(methodLabel(method))))
-    }
-    for (zone in 1..HeartRateZones.ZONE_COUNT) {
-        val range = zones.rangeFor(zone)
-        item {
-            val text = if (zone < HeartRateZones.ZONE_COUNT) {
-                stringResource(R.string.zones_hr_band, zone, range.first, range.last)
-            } else {
-                stringResource(R.string.zones_hr_band_open, zone, range.first)
-            }
-            Paragraph(text)
-        }
-    }
-}
-
-private fun ScalingLazyListScope.paceZoneItems(settings: RunSettings) {
-    item { Paragraph(stringResource(R.string.zones_pace_heading)) }
-    val zones = settings.paceZones()
-    if (zones == null) {
-        item { Paragraph(stringResource(R.string.zones_pace_missing)) }
-        return
-    }
-    val unit = settings.units.distance
-    for (zone in 1..PaceZones.ZONE_COUNT) {
-        val range = zones.rangeFor(zone)
-        item {
-            val text = when {
-                range.slowest == null -> stringResource(
-                    R.string.zones_pace_band_slow,
-                    zone,
-                    pace(range.fastest, unit)
-                )
-
-                range.fastest == null -> stringResource(
-                    R.string.zones_pace_band_fast,
-                    zone,
-                    pace(range.slowest, unit)
-                )
-
-                else -> stringResource(
-                    R.string.zones_pace_band,
-                    zone,
-                    pace(range.fastest, unit),
-                    pace(range.slowest, unit)
-                )
-            }
-            Paragraph(text)
-        }
-    }
-}
-
-private fun ScalingLazyListScope.alertLimitItems(
+@Composable
+private fun zoneChoices(
     settings: RunSettings,
+    update: (RunSettings) -> Unit,
     edit: (AlertField) -> Unit
-) {
-    AlertField.entries.forEach { field ->
-        item {
-            val display = alertFieldValue(settings, field)
-            WideButton(stringResource(field.label, display)) { edit(field) }
-        }
-    }
-}
-
-private fun ScalingLazyListScope.alertToggleItems(
-    settings: RunSettings,
-    update: (RunSettings) -> Unit
-) {
+): List<MenuChoice> {
     val alerts = settings.alerts
-    item {
-        val label = stringResource(
-            if (alerts.sensorAlerts) R.string.settings_on else R.string.workout_off
+    return listOf(
+        MenuChoice(
+            stringResource(
+                R.string.zones_hr_method,
+                stringResource(methodLabel(settings.hrZoneMethod))
+            )
+        ) {
+            update(
+                settings.copy(
+                    hrZoneMethod = if (settings.hrZoneMethod ==
+                        HrZoneMethod.MAX_HR
+                    ) {
+                        HrZoneMethod.LTHR
+                    } else {
+                        HrZoneMethod.MAX_HR
+                    }
+                )
+            )
+        }
+    ) +
+        AlertField.entries.map { field ->
+            MenuChoice(stringResource(field.label, alertFieldValue(settings, field))) {
+                edit(field)
+            }
+        } +
+        listOf(
+            MenuChoice(stringResource(R.string.alert_sensor_setting, onOff(alerts.sensorAlerts))) {
+                update(settings.copy(alerts = alerts.copy(sensorAlerts = !alerts.sensorAlerts)))
+            },
+            MenuChoice(stringResource(R.string.alert_gps_setting, onOff(alerts.gpsAlerts))) {
+                update(settings.copy(alerts = alerts.copy(gpsAlerts = !alerts.gpsAlerts)))
+            },
+            MenuChoice(
+                stringResource(
+                    R.string.alert_cooldown_setting,
+                    stringResource(R.string.settings_seconds, alerts.cooldownSeconds)
+                )
+            ) {
+                val next = COOLDOWNS[
+                    (COOLDOWNS.indexOf(alerts.cooldownSeconds) + 1) %
+                        COOLDOWNS.size
+                ]
+                update(settings.copy(alerts = alerts.copy(cooldownSeconds = next)))
+            }
         )
-        WideButton(stringResource(R.string.alert_sensor_setting, label)) {
-            update(settings.copy(alerts = alerts.copy(sensorAlerts = !alerts.sensorAlerts)))
-        }
-    }
-    item {
-        val label = stringResource(
-            if (alerts.gpsAlerts) R.string.settings_on else R.string.workout_off
+}
+
+@Composable
+private fun hrZoneNotes(settings: RunSettings): List<String> {
+    val zones =
+        settings.hrZones()
+            ?: return listOf(
+                stringResource(
+                    if (settings.hrZoneMethod ==
+                        HrZoneMethod.MAX_HR
+                    ) {
+                        R.string.zones_hr_missing_max
+                    } else {
+                        R.string.zones_hr_missing_lthr
+                    }
+                )
+            )
+    val heading =
+        stringResource(
+            R.string.zones_hr_heading,
+            stringResource(methodLabel(settings.hrZoneMethod))
         )
-        WideButton(stringResource(R.string.alert_gps_setting, label)) {
-            update(settings.copy(alerts = alerts.copy(gpsAlerts = !alerts.gpsAlerts)))
+    return (1..HeartRateZones.ZONE_COUNT).map { zone ->
+        val range = zones.rangeFor(zone)
+        val band = if (zone <
+            HeartRateZones.ZONE_COUNT
+        ) {
+            stringResource(R.string.zones_hr_band, zone, range.first, range.last)
+        } else {
+            stringResource(R.string.zones_hr_band_open, zone, range.first)
         }
-    }
-    item {
-        val value = stringResource(R.string.settings_seconds, alerts.cooldownSeconds)
-        WideButton(stringResource(R.string.alert_cooldown_setting, value)) {
-            val currentIndex = COOLDOWNS.indexOf(alerts.cooldownSeconds)
-            val next = COOLDOWNS[(currentIndex + 1) % COOLDOWNS.size]
-            update(settings.copy(alerts = alerts.copy(cooldownSeconds = next)))
-        }
+        "$heading\n$band"
     }
 }
 
-private fun methodLabel(method: HrZoneMethod): Int = when (method) {
+@Composable
+private fun paceZoneNotes(settings: RunSettings): List<String> {
+    val zones = settings.paceZones() ?: return listOf(stringResource(R.string.zones_pace_missing))
+    val heading = stringResource(R.string.zones_pace_heading)
+    val unit = settings.units.distance
+    return (1..PaceZones.ZONE_COUNT).map { zone ->
+        val range = zones.rangeFor(zone)
+        val band = when {
+            range.slowest == null -> stringResource(
+                R.string.zones_pace_band_slow,
+                zone,
+                pace(range.fastest, unit)
+            )
+
+            range.fastest == null -> stringResource(
+                R.string.zones_pace_band_fast,
+                zone,
+                pace(range.slowest, unit)
+            )
+
+            else -> stringResource(
+                R.string.zones_pace_band,
+                zone,
+                pace(range.fastest, unit),
+                pace(range.slowest, unit)
+            )
+        }
+        "$heading\n$band"
+    }
+}
+
+@Composable
+private fun onOff(value: Boolean) =
+    stringResource(if (value) R.string.settings_on else R.string.workout_off)
+
+private fun methodLabel(method: HrZoneMethod) = when (method) {
     HrZoneMethod.MAX_HR -> R.string.zones_method_max_hr
     HrZoneMethod.LTHR -> R.string.zones_method_lthr
 }

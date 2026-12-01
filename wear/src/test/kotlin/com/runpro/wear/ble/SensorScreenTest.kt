@@ -2,11 +2,9 @@ package com.runpro.wear.ble
 
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.PairedSensor
@@ -15,6 +13,7 @@ import com.runpro.core.ble.SensorCheckResult
 import com.runpro.core.ble.SensorWarning
 import com.runpro.core.model.SourcePreference
 import com.runpro.core.model.SourcePriorities
+import com.runpro.wear.pageTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -24,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w227dp-h2500dp")
+@Config(sdk = [34], qualifiers = "w227dp-h227dp")
 class SensorScreenTest {
     @get:Rule
     val compose = createComposeRule()
@@ -40,9 +39,9 @@ class SensorScreenTest {
                 SensorActions(pair = { asked += it })
             )
         }
-        compose.onNodeWithText("Pair HR strap").performScrollTo().performClick()
-        compose.onNodeWithText("Pair footpod").performScrollTo().performClick()
-        compose.onNodeWithText("Pair Stryd").performScrollTo().performClick()
+        compose.pageTo("Pair HR strap").performClick()
+        compose.pageTo("Pair footpod").performClick()
+        compose.pageTo("Pair Stryd").performClick()
         assertEquals(
             listOf(BleSensorKind.HEART_RATE, BleSensorKind.FOOTPOD, BleSensorKind.STRYD),
             asked
@@ -59,10 +58,10 @@ class SensorScreenTest {
                 SensorActions(forget = { forgotten += it })
             )
         }
-        compose.onNodeWithText("Stryd: Stryd 4").performScrollTo()
+        compose.pageTo("Stryd: Stryd 4").performClick()
         compose.onNodeWithText("Pair footpod").assertDoesNotExist()
         compose.onNodeWithText("Pair Stryd").assertDoesNotExist()
-        compose.onAllNodesWithText("Forget")[1].performScrollTo().performClick()
+        compose.pageTo("Forget").performClick()
         assertEquals(listOf(BleSensorKind.STRYD), forgotten)
     }
 
@@ -75,9 +74,9 @@ class SensorScreenTest {
                 SensorActions()
             )
         }
-        compose.onNodeWithText("Footpod: Pod").performScrollTo()
+        compose.pageTo("Footpod: Pod")
         compose.onNodeWithText("Pair Stryd").assertDoesNotExist()
-        compose.onNodeWithText("Pair HR strap").performScrollTo()
+        compose.pageTo("Pair HR strap")
     }
 
     @Test
@@ -86,8 +85,8 @@ class SensorScreenTest {
         compose.setContent {
             SensorScreen(SensorScreenState(), SensorActions(allowBluetooth = { asked = true }))
         }
-        compose.onNodeWithText("Pair HR strap").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("Allow").performScrollTo().performClick()
+        compose.pageTo("Pair HR strap").assertIsNotEnabled()
+        compose.pageTo("Allow").performClick()
         assertTrue(asked)
     }
 
@@ -110,12 +109,12 @@ class SensorScreenTest {
                 SensorActions(check = { checked += it })
             )
         }
-        compose.onNodeWithText("Strap: Polar H10").performScrollTo()
-        compose.onNodeWithText("Battery: 85%\nSignal: -64 dBm (Good)").performScrollTo()
-        compose.onNodeWithText(
+        compose.pageTo("Strap: Polar H10").performClick()
+        compose.pageTo("Battery: 85%\nSignal: -64 dBm (Good)")
+        compose.pageTo(
             "Warning: connected to another app on the watch. Disconnect it there."
-        ).performScrollTo()
-        compose.onNodeWithText("Check battery & signal").performScrollTo().performClick()
+        )
+        compose.pageTo("Check battery & signal").performClick()
         assertEquals(listOf(strap), checked)
     }
 
@@ -128,14 +127,15 @@ class SensorScreenTest {
                 SensorActions(rename = { kind, name -> renames += kind to name })
             )
         }
-        compose.onNodeWithText("Rename").performScrollTo().performClick()
+        compose.pageTo("Strap: Polar H10").performClick()
+        compose.pageTo("Rename").performClick()
         compose.onNodeWithTag(SENSOR_RENAME_INPUT_TAG).performTextReplacement("Race Strap")
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.pageTo("Save").performClick()
         assertEquals(listOf(BleSensorKind.HEART_RATE to "Race Strap"), renames)
 
         // Reset clears the custom name.
-        compose.onNodeWithText("Rename").performScrollTo().performClick()
-        compose.onNodeWithText("Reset name").performScrollTo().performClick()
+        compose.pageTo("Rename").performClick()
+        compose.pageTo("Reset name").performClick()
         assertEquals(BleSensorKind.HEART_RATE to null, renames.last())
     }
 
@@ -154,11 +154,11 @@ class SensorScreenTest {
                 SensorActions(updatePriorities = { updates += it })
             )
         }
-        compose.onNodeWithText("Source priorities").performScrollTo().performClick()
-        compose.onNodeWithText("HR: Strap → Wrist").performScrollTo().performClick()
-        compose.onNodeWithText("Cadence: Footpod → Watch").performScrollTo().performClick()
-        compose.onNodeWithText("Distance: Footpod → GPS").performScrollTo().performClick()
-        compose.onNodeWithText("Pace: Footpod → GPS").performScrollTo().performClick()
+        compose.pageTo("Source priorities").performClick()
+        compose.pageTo("HR: Strap → Wrist").performClick()
+        compose.pageTo("Cadence: Footpod → Watch").performClick()
+        compose.pageTo("Distance: Footpod → GPS").performClick()
+        compose.pageTo("Pace: Footpod → GPS").performClick()
         assertEquals(SourcePreference.WATCH_FIRST, updates[0].heartRate)
         assertEquals(SourcePreference.WATCH_FIRST, updates[1].cadence)
         assertEquals(SourcePreference.WATCH_FIRST, updates[2].distance)
@@ -183,11 +183,8 @@ class SensorScreenTest {
                 SensorActions(choose = { chosen += it })
             )
         }
-        compose.onNodeWithText("Pair footpod").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("H10 · -58 dBm (Strong)").performScrollTo().performClick()
-        compose.onNodeWithText(
-            "Warning: seems connected to another device (not connectable)."
-        ).performScrollTo()
+        compose.pageTo("H10 · -58 dBm (Strong)").performClick()
+        compose.pageTo("Warning: seems connected to another device", substring = true)
         assertEquals(listOf(found), chosen)
     }
 }

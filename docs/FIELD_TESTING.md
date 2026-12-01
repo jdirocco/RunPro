@@ -311,10 +311,10 @@ strava.callbackHost=localhost
 
 Record the watch observations in a field report. No physical result for these steps is claimed by JVM tests.
 
-## Data screens check (#23, #143)
+## Data screens check (#23, #143, #144)
 
-1. Before **Get ready**, open **Data screens**. Select a page, tap a numbered field and choose from the
-   catalogue. Add/remove fields (1–5); add/remove pages (1–10), and move pages earlier/later. Changes save
+1. Before **Get ready**, open **Data screens**. Select a page, tap a numbered field, choose its scope (Run / Lap / Prev lap / Split),
+   then its metric and statistic. Add/remove fields (1–5); add/remove pages (1–10), and move pages earlier/later. Changes save
    immediately. Recreate the owner's Gear Tracker layout, then close/reopen the app and verify the
    field and page order. Check layouts with each of 1, 2, 3, 4 and 5 fields on the round watch.
 2. Start a run. Each page must fit its fields together. Turn the bezel in both directions, swipe
@@ -338,6 +338,16 @@ Record the watch observations in a field report. No physical result for these st
    min/max elevation below sea level where available, and estimated steps from cadence. Pause for a
    minute: timer/steps/distance exclude the pause while elapsed duration includes it. Check long labels
    on the round display and verify the extra fields/order survive reopening.
+
+6. In both Dark and Light themes, put Run, Lap, Prev lap and Split fields together. Run fields use the
+   normal background; Lap is blue, Prev lap green and Split amber. Check each tint remains distinct
+   with `--` values, long labels and five fields. Labels still identify the scope without colour.
+7. Navigate Settings (including profile and alert editors), History (including summaries, laps and
+   deletion), Sensors (including scan results, rename and source priorities) and Data screens by
+   horizontal swipe, bezel and arrows. No list should scroll; Back/Cancel stays visible. Check the
+   unsynced-run warning before opening the radial delete confirmation, cancel once, then delete a
+   disposable run. Open a paired sensor to inspect battery/signal and warnings. Check that arriving
+   scan results or a removed history entry never leaves a blank page.
 
 Record the reproduced Gear Tracker layout and actual readability/navigation observations in a field
 report. JVM/Robolectric coverage does not claim physical acceptance or bezel timing on the watch.

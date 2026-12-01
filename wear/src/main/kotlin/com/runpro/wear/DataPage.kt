@@ -42,6 +42,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.recording.FieldKind
+import com.runpro.core.recording.FieldScope
 import com.runpro.core.recording.RunState
 import com.runpro.wear.theme.RunProSpacing
 import com.runpro.wear.theme.RunProTheme
@@ -198,7 +199,12 @@ internal fun DataGrid(fields: List<DataField>, state: RunState, modifier: Modifi
                         totalFields = fields.size,
                         columnsInRow = row.size,
                         valueColor = valueColor,
-                        labelColor = palette.labelMuted,
+                        labelColor = when (field.scope) {
+                            FieldScope.RUN -> palette.labelMuted
+                            FieldScope.LAP -> palette.onInfoContainer
+                            FieldScope.PREVIOUS_LAP -> palette.onPositiveContainer
+                            FieldScope.SPLIT -> palette.onWarningContainer
+                        },
                         zoneColor = palette.zoneColor(fieldZone(field, state)),
                         modifier = Modifier.weight(1f)
                     )
@@ -224,7 +230,10 @@ private fun DataCell(
     val valueSize = fittedValueSize(totalFields, columnsInRow, value.length)
     val labelSize = fittedLabelSize(totalFields, columnsInRow, label.length)
     Column(
-        modifier = modifier.padding(horizontal = CELL_HORIZONTAL_PADDING.dp),
+        modifier = modifier.fillMaxHeight()
+            .background(fieldBackground(field.scope))
+            .testTag("data-cell-${field.name}")
+            .padding(horizontal = CELL_HORIZONTAL_PADDING.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -257,6 +266,15 @@ private fun DataCell(
             textAlign = TextAlign.Center
         )
     }
+}
+
+/** Scope colour is independent of the metric and of missing values; labels retain the scope name. */
+@Composable
+internal fun fieldBackground(scope: FieldScope): Color = when (scope) {
+    FieldScope.RUN -> MaterialTheme.colorScheme.background
+    FieldScope.LAP -> RunProTheme.palette.infoContainer
+    FieldScope.PREVIOUS_LAP -> RunProTheme.palette.positiveContainer
+    FieldScope.SPLIT -> RunProTheme.palette.warningContainer
 }
 
 @Suppress("MagicNumber")

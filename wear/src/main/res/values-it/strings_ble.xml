@@ -21,7 +21,6 @@
     <string name="sensors_rename">Rinomina</string>
     <string name="sensors_rename_title">Rinomina %1$s</string>
     <string name="sensors_rename_hint">Nome sensore</string>
-    <string name="sensors_rename_presets">Nomi rapidi</string>
     <string name="sensors_rename_save">Salva</string>
     <string name="sensors_rename_clear">Ripristina nome</string>
     <string name="sensors_rename_cancel">Annulla</string>

@@ -376,4 +376,9 @@
     <string name="field_power_10s">10s power</string>
     <string name="unit_speed_kmh">km/h</string>
     <string name="unit_speed_mph">mph</string>
+    <string name="data_scope">Scope</string>
+    <string name="data_scope_run">Run</string>
+    <string name="data_scope_lap">Lap</string>
+    <string name="data_scope_previous_lap">Prev lap</string>
+    <string name="data_scope_split">Split</string>
 </resources>

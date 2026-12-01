@@ -1,7 +1,12 @@
 package com.runpro.wear
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -13,14 +18,17 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
+import com.runpro.core.model.DisplayTheme
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.exercise.ExerciseStatus
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.core.recording.service.ServicePermissions
+import com.runpro.wear.theme.RunProTheme
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +42,32 @@ import org.robolectric.annotation.GraphicsMode
 class DataPageTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun `scope backgrounds are distinct for dark and sunlight themes even with unknown values`() {
+        var theme by androidx.compose.runtime.mutableStateOf(DisplayTheme.DARK)
+        val fields =
+            listOf(
+                DataField.TIME,
+                DataField.LAP_TIME,
+                DataField.PREVIOUS_LAP_TIME,
+                DataField.SPLIT_TIME
+            )
+        compose.setContent { RunProTheme(theme) { DataGrid(fields, RunState()) } }
+        DisplayTheme.entries.forEach { displayTheme ->
+            theme = displayTheme
+            val colors = fields.map { field ->
+                compose.onNodeWithTag("data-cell-${field.name}").captureToImage().toPixelMap()[2, 2]
+            }
+            assertEquals(4, colors.distinct().size)
+            val foreground = if (displayTheme == DisplayTheme.DARK) 1f else 0f
+            colors.forEach { color ->
+                val contrast = (maxOf(foreground, color.luminance()) + 0.05f) /
+                    (minOf(foreground, color.luminance()) + 0.05f)
+                assertTrue("Metric contrast $contrast in $displayTheme", contrast >= 7f)
+            }
+        }
+    }
 
     @Test
     fun `rotary touch and buttons navigate complete pages including wraparound while paused`() {

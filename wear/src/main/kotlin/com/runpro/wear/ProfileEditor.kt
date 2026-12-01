@@ -2,11 +2,10 @@ package com.runpro.wear
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.Pace
 import com.runpro.core.model.RunSettings
@@ -27,38 +26,34 @@ internal fun ProfileEditor(
     val paceFactor = paceScale(settings.units)
     val limits = profileLimits(profile, field, weightFactor, paceFactor)
     var value by remember(field) {
-        mutableStateOf(
+        mutableDoubleStateOf(
             initialProfileValue(profile, field, weightFactor, paceFactor).coerceIn(limits)
         )
     }
     val step = profileStep(field, imperial)
-    ScalingLazyColumn {
-        item {
-            val text = formattedProfileValue(field, value, settings.units, weightFactor, paceFactor)
-            Paragraph(stringResource(field.label, text))
-        }
-        item {
-            WideButton(stringResource(R.string.settings_increase)) {
-                value = (value + step).coerceIn(limits)
-            }
-        }
-        item {
-            WideButton(stringResource(R.string.settings_decrease)) {
-                value = (value - step).coerceIn(limits)
-            }
-        }
-        item {
-            WideButton(stringResource(R.string.settings_save)) {
+    PagedMenu(
+        title = stringResource(
+            field.label,
+            formattedProfileValue(field, value, settings.units, weightFactor, paceFactor)
+        ),
+        choices = listOf(
+            MenuChoice(stringResource(R.string.settings_increase)) {
+                value =
+                    (value + step).coerceIn(limits)
+            },
+            MenuChoice(stringResource(R.string.settings_decrease)) {
+                value =
+                    (value - step).coerceIn(limits)
+            },
+            MenuChoice(stringResource(R.string.settings_save)) {
                 update(
                     settings.copy(
                         profile = saveProfile(profile, field, value, weightFactor, paceFactor)
                     )
                 )
                 close()
-            }
-        }
-        item {
-            QuietButton(stringResource(R.string.settings_clear)) {
+            },
+            MenuChoice(stringResource(R.string.settings_clear)) {
                 update(
                     settings.copy(
                         profile = saveProfile(profile, field, null, weightFactor, paceFactor)
@@ -66,9 +61,11 @@ internal fun ProfileEditor(
                 )
                 close()
             }
-        }
-        item { QuietButton(stringResource(R.string.history_cancel), close) }
-    }
+        ),
+        close = close,
+        closeLabel = stringResource(R.string.history_cancel),
+        perPage = 4
+    )
 }
 
 internal fun weightLabel(kg: Double, units: DisplayUnits): String = if (units ==

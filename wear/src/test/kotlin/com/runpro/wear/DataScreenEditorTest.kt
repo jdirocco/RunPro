@@ -4,12 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -18,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w400dp-h2000dp")
+@Config(sdk = [34], qualifiers = "w227dp-h227dp")
 class DataScreenEditorTest {
     @get:Rule
     val compose = createComposeRule()
@@ -28,11 +25,13 @@ class DataScreenEditorTest {
         var screens by mutableStateOf(DataScreens(listOf(listOf(DataField.TIME))))
         compose.setContent { DataScreenEditor(screens, { screens = it }, {}) }
         click("Page 1 · 1 field")
-        compose.onNodeWithText("Remove page").assertIsNotEnabled()
-        compose.onNodeWithText("Remove last field").assertIsNotEnabled()
+        compose.pageTo("Remove page").assertIsNotEnabled()
+        compose.pageTo("Remove last field").assertIsNotEnabled()
         repeat(4) { click("Add field") }
-        compose.onNodeWithText("Add field").assertIsNotEnabled()
+        compose.pageTo("Add field").assertIsNotEnabled()
         click("Field 2: Time")
+        click("Run")
+        click("Power")
         click("Power")
         assertEquals(DataField.POWER, screens.pages[0][1])
         click("Remove last field")
@@ -53,10 +52,11 @@ class DataScreenEditorTest {
         compose.setContent { DataScreenEditor(screens, { screens = it }, {}) }
         click("Page 1 · 1 field")
         click("Field 1: Time")
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Prev lap Avg power"))
+        click("Prev lap")
+        click("Power")
         click("Prev lap Avg power")
         assertEquals(DataField.PREVIOUS_LAP_AVERAGE_POWER, screens.pages[0][0])
     }
 
-    private fun click(text: String) = compose.onNodeWithText(text).performClick()
+    private fun click(text: String) = compose.pageTo(text).performClick()
 }

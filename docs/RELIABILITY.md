@@ -321,6 +321,20 @@ Every real failure seen in the field gets a row here, a recorded trace in `testd
   unknown sensor/profile values. Physical Gear Tracker reproduction/readability is the owner
   *Data screens check (#23)* in `FIELD_TESTING.md`; no field result is claimed.
 
+## Fixed-page UI evidence (#144)
+
+- `FixedPagesTest` checks rotary/swipe/arrows, wraparound, list shrink, the absence of scrolling,
+  persistent Back and disabled radial actions via both touch and accessibility on a 192 dp surface.
+- `DataPageTest` renders run/lap/previous-lap/split cells with unknown values in both themes and checks
+  distinct backgrounds and metric contrast. `DataScreenEditorTest` checks scoped field selection,
+  layout limits, reordering and deletion through page navigation.
+- `SettingsScreenTest`, `ZonesAndAlertsScreenTest`, `SensorScreenTest` and `SensorActivityTest` now use
+  watch-sized pages; save/cancel, pairing, rename, priority persistence and swipe-dismiss suppression
+  remain covered. `RunHistoryScreenTest` retains real verified FIT retry and explicit deletion/cancel
+  coverage. Recording, journaling, BLE transport and export implementations are unchanged (R1–R8).
+- Physical colour/readability and bezel behaviour remain the owner data-screens scenario in
+  `FIELD_TESTING.md`; no watch result is claimed.
+
 ## Additional data field evidence (#143, ADR 0026)
 
 - R2: `AdditionalDataFieldsTest` compares every numeric field, lap statistics and split after real

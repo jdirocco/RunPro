@@ -389,7 +389,7 @@ with 10 dp spacing; overlays (`AlertPopup`, `LapSummaryPopup`) use opaque flat b
 icons without blur or gradients. `AmbientRunScreen` always forces `DisplayTheme.DARK`. Decisions:
 ADR 0023.
 
-## Fixed screens and radial controls (`:wear`, #142)
+## Fixed screens and radial controls (`:wear`, #142, #144)
 
 No run-phase screen scrolls: Home, warm-up, run, stop confirmation and summary each fit the round
 display. `RadialButtons` draws 2–4 equal wedges on one canvas (first wedge centred on top, then
@@ -399,7 +399,14 @@ wedges (Pause/Resume, Stop, Lap, labelled **Next step** while a structured worko
 Diagnostics in the centre, reached as the page after the data pages; the
 stop confirmation is two halves. `MainActivity` turns off system swipe-to-dismiss
 (`Theme.RunPro.Pager`), so horizontal page swipes never close the app; the back button closes the open
-screen. Only the workout list and preview, setup checks and the screens covered by #144 are still lists.
+screen. Settings, profile/alert editors, zone previews, history/detail/laps/delete, sensors/scan/rename/
+source priorities and the data-screen editor use `FixedPages` and `PagedMenu` (#144): full pages with
+rotary/swipe/arrows, a page count and a persistent Back/Cancel. Long actions use two radial halves;
+short editor and scope choices use four wedges. Unsynced deletion shows its warning before the action
+page. Data-field selection narrows scope → metric → statistic without changing preference identifiers.
+Run cells keep the theme background; lap, previous-lap and split cells use blue, green and amber
+containers with explicit scope labels in both themes, including when values are unknown.
+Workout library/preview, setup checks and diagnostics retain their existing layouts.
 
 ## Zones and alerts (`:core:model` / `:core:recording` / `:wear`, #25)
 

@@ -379,4 +379,9 @@
     <string name="field_power_10s">10s potenza</string>
     <string name="unit_speed_kmh">km/h</string>
     <string name="unit_speed_mph">mph</string>
+    <string name="data_scope">Ambito</string>
+    <string name="data_scope_run">Corsa</string>
+    <string name="data_scope_lap">Giro</string>
+    <string name="data_scope_previous_lap">Giro prec.</string>
+    <string name="data_scope_split">Intermedio</string>
 </resources>
