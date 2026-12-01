@@ -4,6 +4,8 @@ import android.app.Application
 import android.os.Vibrator
 import androidx.test.core.app.ApplicationProvider
 import com.runpro.core.model.AlertSettings
+import com.runpro.core.model.Distance
+import com.runpro.core.model.DistanceSample
 import com.runpro.core.model.HeartRate
 import com.runpro.core.model.HeartRateSample
 import com.runpro.core.model.IntervalTarget
@@ -12,6 +14,11 @@ import com.runpro.core.model.RunSettings
 import com.runpro.core.model.SourceId
 import com.runpro.core.model.Timestamp
 import com.runpro.core.model.WorkoutSettings
+import com.runpro.core.model.migrateLegacyWorkout
+import com.runpro.core.model.workout.StepEnd
+import com.runpro.core.model.workout.StructuredWorkout
+import com.runpro.core.model.workout.WorkoutStep
+import com.runpro.core.model.workout.toStructuredWorkout
 import com.runpro.core.recording.AlertKind
 import com.runpro.core.recording.EngineInput
 import com.runpro.core.recording.RecordingStateMachine
@@ -49,6 +56,36 @@ class WorkoutFeedbackTest {
     }
 
     @Test
+    fun `distance steps count down the last 45 metres once per 15 metres`() {
+        val machine = RecordingStateMachine().also {
+            it.handle(
+                EngineInput.ConfigureWorkout(
+                    WorkoutSettings(
+                        structuredWorkout = StructuredWorkout(
+                            "d",
+                            "Distance",
+                            listOf(WorkoutStep(end = StepEnd.Distance(100.0)))
+                        )
+                    )
+                )
+            )
+            it.handle(EngineInput.Prepare(at(0)))
+            it.handle(EngineInput.Start(at(0)))
+        }
+        val pulses = listOf(0.0, 50.0, 56.0, 60.0, 71.0, 86.0).mapIndexed { second, meters ->
+            machine.handle(
+                EngineInput.SampleReceived(
+                    DistanceSample(at(second), SourceId.HEALTH_SERVICES, Distance(meters))
+                )
+            )
+            feedback.update(machine.state)
+            shadowOf(vibrator).isVibrating.also { vibrator.cancel() }
+        }
+        // 50 m left: none; 44 m: 3; 40 m: still 3; 29 m: 2; 14 m: 1.
+        assertEquals(listOf(false, false, true, false, true, true), pulses)
+    }
+
+    @Test
     fun `paused countdown and binding to an existing lap produce no vibration`() {
         val machine = running()
         machine.handle(EngineInput.Tick(at(10)))
@@ -71,7 +108,12 @@ class WorkoutFeedbackTest {
             )
         )
         WorkoutPreferences.save(app, settings)
-        assertEquals(settings, WorkoutPreferences.load(app))
+        // Saved legacy interval settings load as the equivalent structured workout (#152).
+        assertEquals(settings.migrateLegacyWorkout(), WorkoutPreferences.load(app))
+        assertEquals(
+            settings.workout!!.toStructuredWorkout(),
+            WorkoutPreferences.load(app).structuredWorkout
+        )
         app.getSharedPreferences("workout", 0).edit().putString("settings", "{}").commit()
         assertEquals(WorkoutSettings(), WorkoutPreferences.load(app))
         app.getSharedPreferences("workout", 0).edit()

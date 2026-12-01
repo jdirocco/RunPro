@@ -62,11 +62,13 @@ class RecordingStateMachine(
                 phase = phase,
                 run = run,
                 totals = metrics.totals(now),
-                laps = run.laps.zip(metrics.laps(now), ::LapTotals),
+                laps = run.laps.zip(metrics.laps(now)) { lap, totals ->
+                    LapTotals(lap, totals, workout.lapStep(lap.index))
+                },
                 current = current,
                 resources = resources,
                 workoutSettings = settings,
-                workout = workout.progress(metrics.totals(now)),
+                workout = workout.progress(metrics.totals(now), current),
                 activeSources = gate.activeSources,
                 alerts = alerts.alerts
             )
@@ -190,7 +192,8 @@ class RecordingStateMachine(
         val run = run
         val metrics = metrics
         val allowed = when (command) {
-            is EngineInput.Pause, is EngineInput.MarkLap -> phase == RunPhase.RUNNING
+            is EngineInput.Pause -> phase == RunPhase.RUNNING
+            is EngineInput.MarkLap -> phase == RunPhase.RUNNING && !ignoresLapPress(command)
             is EngineInput.Resume -> phase == RunPhase.PAUSED
             is EngineInput.Stop -> phase == RunPhase.RUNNING || phase == RunPhase.PAUSED
         }
@@ -217,6 +220,10 @@ class RecordingStateMachine(
         restoreEvent(event)
         return true
     }
+
+    /** A rejected press is not journaled, so recovery never sees it (ADR 0025). */
+    private fun ignoresLapPress(command: EngineInput.MarkLap): Boolean =
+        run?.let { workout.ignoresManualLap(maxOf(command.time, it.events.last().time)) } == true
 
     /** Replays an existing event exactly, including its lap trigger and sensor/source metadata. */
     internal fun restoreEvent(event: RunEvent) {
@@ -296,6 +303,7 @@ class RecordingStateMachine(
             val live = gate.isLive(sample.metric)
             applySample(sample, display = live)
             if (run != null) {
+                alerts.stepBounds = workout.alertBounds()
                 alerts.onAdmittedSample(sample, time, live, emit = phase == RunPhase.RUNNING)
             }
             if (settings.runSettings.autoPause && sample is SpeedSample) {

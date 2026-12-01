@@ -5,11 +5,15 @@ import com.runpro.core.journal.JournalRecord
 import com.runpro.core.journal.JournalWriter
 import com.runpro.core.model.Distance
 import com.runpro.core.model.DistanceSample
+import com.runpro.core.model.IntervalTarget
+import com.runpro.core.model.IntervalWorkout
 import com.runpro.core.model.LapTrigger
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunId
 import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.StopReason
+import com.runpro.core.model.WorkoutSettings
+import com.runpro.core.model.workout.StepIntensity
 import com.runpro.core.recording.EngineInput
 import com.runpro.core.recording.JournalRecovery
 import com.runpro.core.recording.RecordedRun
@@ -110,6 +114,77 @@ class ExportVerificationTest {
                 name
             )
         }
+    }
+
+    @Test
+    fun `structured workout laps carry their intensity and FIT workout step index`(
+        @TempDir dir: Path
+    ) {
+        val journal = dir.resolve("structured.journal")
+        recordJournal(
+            SyntheticTraces.structured(),
+            listOf(lap(SyntheticTraces.STRUCTURED_LAP_PRESS_SECONDS.toDouble()), stop(2640.0)),
+            journal,
+            settings = WorkoutSettings(structuredWorkout = SyntheticTraces.structuredWorkout)
+        )
+        val export = FitExporter.export(journal, dir.resolve("structured.fit"))
+        val fit = FitDecoder.decode(Files.readAllBytes(export.fit))
+
+        assertEquals(
+            listOf(LapTrigger.TIME) +
+                List(4) { listOf(LapTrigger.DISTANCE, LapTrigger.TIME) }.flatten() +
+                listOf(LapTrigger.MANUAL, LapTrigger.TIME, LapTrigger.STOP),
+            fit.laps.map { it.lapTrigger }
+        )
+        assertEquals(
+            listOf(StepIntensity.WARMUP) +
+                List(4) { listOf(StepIntensity.ACTIVE, StepIntensity.RECOVERY) }.flatten() +
+                listOf(StepIntensity.REST, StepIntensity.COOLDOWN, null),
+            fit.laps.map { it.intensity }
+        )
+        // FIT workout_step order: warm-up 0, repeat body 1-2 and its repeat step 3, drills 4, cool-down 5.
+        assertEquals(
+            listOf(0) + List(4) { listOf(1, 2) }.flatten() + listOf(4, 5, null),
+            fit.laps.map { it.workoutStepIndex }
+        )
+
+        val run = RecordedRun.from(JournalReader.read(journal))
+        val tampered = fit.copy(
+            laps = fit.laps.mapIndexed { i, lap ->
+                if (i == 1) lap.copy(intensity = StepIntensity.REST, workoutStepIndex = 7) else lap
+            }
+        )
+        val problems = ExportVerifier.verify(run, tampered).problems
+        assertTrue(problems.any { it.startsWith("lap 1 intensity") }, problems.toString())
+        assertTrue(problems.any { it.startsWith("lap 1 workout step") }, problems.toString())
+    }
+
+    @Test
+    fun `free and legacy interval runs export laps without intensity as before`(
+        @TempDir dir: Path
+    ) {
+        val legacy = WorkoutSettings(
+            workout = IntervalWorkout(
+                IntervalTarget(seconds = 600),
+                6,
+                IntervalTarget(seconds = 180),
+                IntervalTarget(seconds = 120),
+                IntervalTarget(seconds = 300)
+            )
+        )
+        val journal = dir.resolve("legacy.journal")
+        recordJournal(
+            SyntheticTraces.intervals(),
+            listOf(lap(100.0), stop(2700.0)),
+            journal,
+            settings = legacy
+        )
+        val fit = FitDecoder.decode(
+            Files.readAllBytes(FitExporter.export(journal, dir.resolve("legacy.fit")).fit)
+        )
+        // The manual lap only splits the warm-up, as in #24 journals.
+        assertEquals(16, fit.laps.size)
+        assertTrue(fit.laps.all { it.intensity == null && it.workoutStepIndex == null })
     }
 
     @Test

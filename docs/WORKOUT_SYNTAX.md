@@ -57,7 +57,8 @@ in any order, at most one of each.
 | Lap (RunPro extension) | `lap`: open step, ended by the lap button |
 
 `m` always means minutes: write `400mtr`, not `400m`. Time is at most 24h, distance at most 1000 km.
-During a structured workout the lap button always advances to the next step.
+During a structured workout the lap button always advances to the next step; a press within 2 s of an
+automatic step end only ends that step (ADR 0025).
 
 ### Targets
 

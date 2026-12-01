@@ -64,9 +64,8 @@ internal class WorkoutFeedback(context: Context) {
         closedLaps = closed
         val newAlert = latestAlert?.takeIf { it.id > lastAlertId }
         if (latestAlert != null) lastAlertId = latestAlert.id
-        val remaining = state.workout?.remainingTime?.let {
-            ceil(it.inWholeMilliseconds / MILLIS_PER_SECOND).toInt()
-        }
+        // 3-2-1 in the last seconds of a time step and the last 45 m of a distance step (ADR 0025).
+        val remaining = state.workout?.countdown
         val key = closed to (remaining ?: 0)
         if (state.phase == RunPhase.RUNNING) {
             if (lapChanged) {
@@ -80,7 +79,7 @@ internal class WorkoutFeedback(context: Context) {
                 vibrator?.vibrate(
                     VibrationEffect.createWaveform(AlertFeedback.waveform(newAlert.kind), -1)
                 )
-            } else if (remaining in 1..COUNTDOWN_SECONDS && key != countdown) {
+            } else if (remaining != null && key != countdown) {
                 vibrator?.vibrate(
                     VibrationEffect.createOneShot(
                         COUNTDOWN_PULSE,
@@ -93,8 +92,6 @@ internal class WorkoutFeedback(context: Context) {
     }
 
     private companion object {
-        const val MILLIS_PER_SECOND = 1000.0
-        const val COUNTDOWN_SECONDS = 3
         const val COUNTDOWN_PULSE = 60L
         const val LAP_PULSE = 200L
         const val LAP_GAP = 100L
@@ -108,7 +105,7 @@ internal fun WorkoutCountdown(state: RunState) {
     val text = if (progress.completed) {
         stringResource(R.string.workout_complete)
     } else {
-        val label = stringResource(
+        val label = progress.step.step.name ?: stringResource(
             when (progress.stage) {
                 WorkoutStage.WARM_UP -> R.string.workout_warm_up
                 WorkoutStage.WORK -> R.string.workout_work
@@ -119,14 +116,23 @@ internal fun WorkoutCountdown(state: RunState) {
         val remaining = progress.remainingTime?.let {
             // Round up so a stage never shows 0:00 before the transition.
             clock(ceil(it.inWholeMilliseconds / 1000.0).toInt().seconds)
-        } ?: stringResource(R.string.workout_meters, ceil(progress.remainingMeters ?: 0.0).toInt())
-        stringResource(
-            R.string.workout_progress,
-            label,
-            progress.repetition,
-            progress.repetitions,
-            remaining
-        )
+        } ?: progress.remainingMeters?.let {
+            stringResource(R.string.workout_meters, ceil(it).toInt())
+        }
+        when {
+            remaining == null -> stringResource(R.string.workout_lap_step, label)
+
+            progress.step.repeat == null ->
+                stringResource(R.string.workout_step_progress, label, remaining)
+
+            else -> stringResource(
+                R.string.workout_progress,
+                label,
+                progress.repetition,
+                progress.repetitions,
+                remaining
+            )
+        }
     }
     Box(
         modifier = Modifier

@@ -55,6 +55,54 @@ watch UI, FIT workout import, phone sharing and the standalone HTML editor are s
   and the parser is small, pure and has no dependency beyond the standard library. A `:core:workout`
   module can be split out later if the engine part grows.
 
+### Engine (#152, `:core:recording`)
+
+- `WorkoutSettings.structuredWorkout` holds the selected workout; `run_started` journals it inside the
+  settings JSON, so the snapshot is additive and older journals decode with it absent. The legacy
+  `WorkoutSettings.workout` (#24 template) is kept only to replay journals written before #152, and the
+  two are mutually exclusive. `WorkoutSettings.migrateLegacyWorkout()` turns saved settings into the
+  equivalent structured workout; the watch applies it when loading its preferences, so every new run
+  executes a `StructuredWorkout`.
+- One `WorkoutController` runs both kinds over `expand()`. Time steps end on the active timer, with
+  catch-up to the exact boundary; distance steps end at the first admitted sample reaching the
+  distance; `lap` steps never end by themselves. Each end is an ordinary `LapMarked` event
+  (TIME/DISTANCE/MANUAL), so FIT lap triggers are unchanged. After the last step the run keeps
+  recording and later manual laps are plain splits; free-run auto-laps stay off.
+- **Lap button**: in a structured workout every `LapMarked` advances one step while steps remain, the
+  manual ones included. In legacy journals manual laps keep their old meaning (a split that does not
+  advance the stage). Recovery and export replay the journaled lap events through the same
+  `marked()` call, so the step index and step baselines (timer, distance) are rebuilt exactly; nothing
+  is inferred from timing.
+- **Double-press guard**: a lap press less than 2 s (monotonic) after an automatic step end is
+  rejected (`handle` returns false) and not journaled. The 1 s tick can deliver a time step end just
+  after the runner pressed lap to end that same step; without the guard the press would skip the next
+  step. Because rejected presses never reach the journal, replay is unaffected.
+- **Targets** are resolved once from the run's settings snapshot. While a step with a resolved HR or
+  pace target is active, that target replaces *both* global HR and pace alert bounds of ADR 0020 (the
+  other metric is off for that step: a recovery step in Z1 should not trigger a global "too slow"
+  alert). Steps without a target, with an unresolved one, and the time after the last step use the
+  global bounds. Alert kinds, cooldown, freshness, paused silence and silent recovery are unchanged.
+  Cadence ranges are exposed as `cadenceStatus` only; there are no cadence alerts (no global cadence
+  alert exists to override).
+- **Progress** (`RunState.workout`): workout name, current `ExpandedStep` (with repeat position),
+  step count, resolved target and in/below/above status (for pace, below = slower), cadence status,
+  remaining time or metres (none for `lap` steps), next step and `countdown`.
+- **Countdown**: 3-2-1 in the last three seconds of a time step (as in #24) and, for distance steps,
+  one pulse per 15 m in the last 45 m (3 at ≤ 45 m, 2 at ≤ 30 m, 1 at ≤ 15 m). 15 m is about 4 s at
+  4:00/km, so a 1 Hz distance source does not skip a band at running speed. The watch feedback
+  vibrates on `countdown` changes and never runs while paused.
+- **Laps** carry `LapTotals.step` (expanded index and intensity) in structured runs only; free runs and
+  legacy journals have none, so their FIT files stay byte-identical and earlier exports still verify.
+
+### FIT laps
+
+Structured laps write `intensity` (1:1 from `StepIntensity`) and `wkt_step_index`. The index follows
+the FIT `workout_step` layout: a repeat lists its steps once followed by its own "repeat until" step, so
+the steps after a repeat move one index further (`RunProFit.workoutStepIndexes`). `ExportVerifier`
+checks both fields. The `workout`/`workout_step` messages are not written into the activity file yet;
+how Garmin Connect and Strava use them is not verified, so writing them is a separate issue with its
+own validator check by the owner (#160).
+
 ### Conformance fixtures
 
 `testdata/workouts/<name>.txt` + `<name>.json` and `testdata/workouts/errors/<name>.txt` +
@@ -63,13 +111,25 @@ watch UI, FIT workout import, phone sharing and the standalone HTML editor are s
 
 ## Consequences
 
-- No dependency is added and no recording, journal, BLE or export code changes: R1–R8 are unaffected
-  by this issue. The engine issue must state how the workout snapshot is journaled (R2) and how the
-  lap button advances steps without changing recorded laps (R3).
+- #149 added no dependency and changed no recording, journal, BLE or export code. #152 changes
+  recording, the journal snapshot and export: the snapshot is additive (R2), recovery rebuilds the step
+  from journaled laps (R2), lap triggers and legacy exports are unchanged and the new lap fields are
+  verified (R3). No sensor, BLE or threading code changes (R4–R8).
 - The parser accepts a subset of intervals.icu; new forms must be added to `WORKOUT_SYNTAX.md`, the
   fixtures and the HTML editor together.
 
 ## Evidence
+
+#152: `StructuredWorkoutEngineTest` (`:core:recording`: step ends, lap-button advance on every step type,
+double-press guard, progress and countdown, pause, sparse distance, target resolution and status, alert
+override and restore, recovery mid-step from a real journal, legacy journal replay, free runs),
+`WorkoutSettingsMigrationTest` (`:core:model`), `StructuredWorkoutReplayTest` (`:tools:replay`: the
+committed `structured-workout` trace, and five process deaths mid-step through real journals and
+`JournalRecovery`), `ExportVerificationTest` (FIT lap intensity and `wkt_step_index`, legacy export
+unchanged) and the watch `WorkoutFeedbackTest`/`WorkoutScreenTest` (distance countdown, preference
+migration, interval editor round trip).
+
+#149:
 
 `:core:model` tests: `WorkoutTextParserTest` (every syntax form and error case), `StructuredWorkoutTest`
 (golden JSON, round trips with `ModelJson` and `WorkoutJson`, validation, `expand`, legacy conversion,

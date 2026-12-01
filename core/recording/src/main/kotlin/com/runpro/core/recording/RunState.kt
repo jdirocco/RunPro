@@ -54,7 +54,11 @@ data class RunState(
     val alerts: List<RunAlert> = emptyList()
 )
 
-data class LapTotals(val lap: Lap, val totals: Totals)
+/**
+ * [step] is the structured workout step the lap belonged to; null in free runs, in legacy interval runs
+ * and after the last step.
+ */
+data class LapTotals(val lap: Lap, val totals: Totals, val step: LapStep? = null)
 
 /**
  * Totals of a run or a lap.

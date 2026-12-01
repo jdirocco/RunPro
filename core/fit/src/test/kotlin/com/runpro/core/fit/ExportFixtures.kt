@@ -60,7 +60,8 @@ internal fun recordJournal(
     trace: Trace,
     commands: List<Command>,
     file: Path,
-    runId: String = "run-1"
+    runId: String = "run-1",
+    settings: WorkoutSettings = WorkoutSettings(autoLapMeters = null)
 ) {
     val start = trace.records.first().time
     fun timeOf(command: Command) =
@@ -69,7 +70,7 @@ internal fun recordJournal(
     RecordingSession(runIds = {
         RunId(runId)
     }, journal = JournalWriter.create(file)).use { session ->
-        session.handle(EngineInput.ConfigureWorkout(WorkoutSettings(autoLapMeters = null)))
+        session.handle(EngineInput.ConfigureWorkout(settings))
         check(session.handle(EngineInput.Prepare(start)))
         check(session.handle(EngineInput.Start(start)))
         for (record in trace.records) {

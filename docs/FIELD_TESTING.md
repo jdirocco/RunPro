@@ -51,7 +51,9 @@ Select **Workout: Intervals** before starting. Each target button cycles time th
 repetitions cycle 1–20 and warm-up/cool-down can be off. Try short timed stages (30 s), then 100 m work
 with timed recovery. Check stage/repetition, remaining time/metres, 3–2–1 countdown vibrations and
 transition vibration with the screen off. Pause mid-stage: countdown must freeze. Completion must show
-that recording continues until Stop. Report actual observations; JVM replay is not a physical result.
+that recording continues until Stop. Since #152 the lap button ends the current stage and starts the next
+one (a press within 2 s of an automatic stage end only ends that stage); distance stages vibrate at 45,
+30 and 15 m left. Report actual observations; JVM replay is not a physical result.
 
 ## IMU capture and reference runs (F10)
 

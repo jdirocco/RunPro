@@ -27,12 +27,12 @@ import com.garmin.fit.Sport
 import com.garmin.fit.SubSport
 import com.garmin.fit.TimerTrigger
 import com.runpro.core.model.HeartRateSample
-import com.runpro.core.model.LapTrigger
 import com.runpro.core.model.ModelJson
 import com.runpro.core.model.PauseReason
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SourceId
+import com.runpro.core.recording.LapTotals
 import com.runpro.core.recording.RecordedRun
 import com.runpro.core.recording.Totals
 import java.util.Date
@@ -75,6 +75,8 @@ object FitEncoder {
             description(RunProFit.SENSOR_EVENT_FIELD, RunProFit.SENSOR_EVENT_NAME)
         private val devices = deviceIndexes(run)
         private val state = run.state
+        private val stepIndexes =
+            state.workoutSettings.structuredWorkout?.let(RunProFit::workoutStepIndexes).orEmpty()
         private val endMillis = run.wallClockMillis(checkNotNull(run.run.stoppedAt))
 
         fun header(): List<Mesg> = buildList {
@@ -112,9 +114,7 @@ object FitEncoder {
             recordContents(run).forEach { entries += it.sortMillis to record(it) }
             state.laps.forEachIndexed { i, lap ->
                 val end = run.wallClockMillis(checkNotNull(lap.lap.end))
-                entries +=
-                    end to
-                    lap(i, lap.lap.trigger, run.wallClockMillis(lap.lap.start), end, lap.totals)
+                entries += end to lap(i, lap, run.wallClockMillis(lap.lap.start), end)
             }
             // Stable sort: within one millisecond the order above (events, records, laps) is kept.
             return entries.sortedBy { it.first }.map { it.second }
@@ -252,30 +252,34 @@ object FitEncoder {
             content.powerWatts?.let { setPower(it) }
         }
 
-        private fun lap(index: Int, trigger: LapTrigger?, start: Long, end: Long, totals: Totals) =
-            LapMesg().apply {
-                setMessageIndex(index)
-                setTimestamp(time(end))
-                setStartTime(time(start))
-                setEvent(Event.LAP)
-                setEventType(EventType.STOP)
-                setSport(Sport.RUNNING)
-                setLapTrigger(RunProFit.fitLapTrigger(checkNotNull(trigger)))
-                setTotals(totals, this::setTotalElapsedTime, this::setTotalTimerTime)
-                setTotalMovingTime(seconds(totals.moving))
-                setTotalDistance(totals.distance.meters.toFloat())
-                totals.averageSpeed?.let { setEnhancedAvgSpeed(it.metersPerSecond.toFloat()) }
-                totals.averageHeartRate?.let { setAvgHeartRate(it.bpm.toShort()) }
-                totals.maxHeartRate?.let { setMaxHeartRate(it.bpm.toShort()) }
-                totals.averageCadence?.let {
-                    cadence(it.stridesPerMinute, ::setAvgCadence, ::setAvgFractionalCadence)
-                }
-                totals.maxCadence?.let {
-                    cadence(it.stridesPerMinute, ::setMaxCadence, ::setMaxFractionalCadence)
-                }
-                setTotalAscent(totals.ascent.meters.roundToInt())
-                setTotalDescent(totals.descent.meters.roundToInt())
+        private fun lap(index: Int, lap: LapTotals, start: Long, end: Long) = LapMesg().apply {
+            val totals = lap.totals
+            setMessageIndex(index)
+            setTimestamp(time(end))
+            setStartTime(time(start))
+            setEvent(Event.LAP)
+            setEventType(EventType.STOP)
+            setSport(Sport.RUNNING)
+            setLapTrigger(RunProFit.fitLapTrigger(checkNotNull(lap.lap.trigger)))
+            lap.step?.let { step ->
+                setIntensity(RunProFit.fitIntensity(step.intensity))
+                setWktStepIndex(stepIndexes[step.index])
             }
+            setTotals(totals, this::setTotalElapsedTime, this::setTotalTimerTime)
+            setTotalMovingTime(seconds(totals.moving))
+            setTotalDistance(totals.distance.meters.toFloat())
+            totals.averageSpeed?.let { setEnhancedAvgSpeed(it.metersPerSecond.toFloat()) }
+            totals.averageHeartRate?.let { setAvgHeartRate(it.bpm.toShort()) }
+            totals.maxHeartRate?.let { setMaxHeartRate(it.bpm.toShort()) }
+            totals.averageCadence?.let {
+                cadence(it.stridesPerMinute, ::setAvgCadence, ::setAvgFractionalCadence)
+            }
+            totals.maxCadence?.let {
+                cadence(it.stridesPerMinute, ::setMaxCadence, ::setMaxFractionalCadence)
+            }
+            setTotalAscent(totals.ascent.meters.roundToInt())
+            setTotalDescent(totals.descent.meters.roundToInt())
+        }
     }
 
     private fun setTotals(totals: Totals, elapsed: (Float) -> Unit, timer: (Float) -> Unit) {
