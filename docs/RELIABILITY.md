@@ -146,6 +146,10 @@ Watch behaviour (real GPS and wrist HR, another app taking over) is a field resu
   `RecordingEngine`, real journals and `JournalRecovery`: identical lap triggers, intensities and step
   indexes, timer and distance, and the export rebuild matches (R2). `ExportVerificationTest` checks FIT
   lap `intensity`/`wkt_step_index` and that legacy interval runs export without them as before (R3).
+  `StructuredWorkoutExportTest` (#160) checks the `workout`/`workout_step` messages built from the
+  run's snapshot, that `ExportVerifier` rejects any changed, missing, duplicate or reordered one (a
+  file without them is removed and the journal kept), and that free and legacy files are byte-identical
+  (R3).
 
 ## IMU capture evidence
 

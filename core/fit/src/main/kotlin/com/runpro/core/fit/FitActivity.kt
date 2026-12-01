@@ -20,7 +20,32 @@ data class FitActivity(
     val session: FitTotals?,
     val sessionCount: Int,
     val runId: String?,
-    val activityTimerSeconds: Double?
+    val activityTimerSeconds: Double?,
+    val workouts: List<FitWorkout> = emptyList(),
+    val workoutSteps: List<FitWorkoutStep> = emptyList()
+)
+
+/** One `workout` message: only structured runs have one (#160). */
+data class FitWorkout(val name: String?, val sport: String?, val stepCount: Int?)
+
+/**
+ * One `workout_step` message in file order, with FIT raw values: [durationValue] is ms, cm, or the first
+ * step of a repeat; target bounds are mm/s, bpm + 100 or steps per minute; enums are FIT enum names.
+ */
+data class FitWorkoutStep(
+    val messageIndex: Int?,
+    val name: String?,
+    val durationType: String?,
+    val durationValue: Long?,
+    val targetType: String?,
+    val targetValue: Long?,
+    val targetLow: Long?,
+    val targetHigh: Long?,
+    val intensity: String?,
+    val secondaryTargetType: String?,
+    val secondaryTargetValue: Long?,
+    val secondaryTargetLow: Long?,
+    val secondaryTargetHigh: Long?
 )
 
 /**

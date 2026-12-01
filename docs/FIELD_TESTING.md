@@ -153,13 +153,19 @@ Needs a Stryd; the owner has none, so this waits for one (#21 is JVM-tested only
 
 ## FIT file acceptance (no watch needed)
 
-`./rp check` writes `core/fit/build/fit-samples/easy-run-30min.fit` and `every-record.fit`.
+`./rp check` writes `core/fit/build/fit-samples/easy-run-30min.fit`, `every-record.fit` and
+`structured-workout.fit` (a 44-minute structured run with `workout`/`workout_step` messages, #160).
 
 1. Open each file in Garmin's FIT File Tools / FitCSVTool (FIT SDK) or https://www.fitfileviewer.com:
    no errors, one running session, laps and events present.
 2. Upload `easy-run-30min.fit` to Strava (Upload activity → File): it is accepted as a run of about
    4.91 km, 30:00 elapsed, 3 laps, average HR 139 (Strava computes its own moving time). Delete it afterwards.
 3. Report the result on the export issue (#28): accepted or the exact error message.
+4. Structured workout (#160): run `structured-workout.fit` through the Garmin FIT validator / FitCSVTool
+   (no errors; one `workout` "Structured 4x1km" with 6 `workout_step` messages, the fourth a
+   "repeat until steps complete" ×4; laps carry `wkt_step_index`). Upload it to Strava and to Garmin
+   Connect (Import data): both accept it as a run of 12 laps. Report on #160 whether either shows the
+   workout or step names, and any error message.
 
 ## Phone sync check (F8)
 
