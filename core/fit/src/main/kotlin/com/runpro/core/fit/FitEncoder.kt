@@ -45,10 +45,10 @@ import kotlin.time.DurationUnit
  * Writes a [RecordedRun] as a FIT activity file (FIT protocol 2.0, Garmin FIT SDK, ADR 0009).
  *
  * The file holds `file_id`, the RunPro developer data definitions, one `device_info` per source (the watch
- * itself is device 0), then `event`, `record` and `lap` messages in time order, one `session` and one
- * `activity`. Every journal run event and sensor event becomes an `event` message whose RunPro developer
- * field carries the exact event as JSON, so nothing (source switches included, R5) is lost to the lack of a
- * matching FIT event.
+ * itself is device 0), the `workout` and `workout_step` messages of a structured run (#160), then `event`,
+ * `record` and `lap` messages in time order, one `session` and one `activity`. Every journal run event and
+ * sensor event becomes an `event` message whose RunPro developer field carries the exact event as JSON, so
+ * nothing (source switches included, R5) is lost to the lack of a matching FIT event.
  */
 object FitEncoder {
     /**
@@ -104,6 +104,7 @@ object FitEncoder {
                 }
             )
             devices.forEach { (source, index) -> add(device(source, index)) }
+            addAll(FitWorkoutExport.messages(state.workoutSettings))
         }
 
         /** Events, records and laps ordered by their exact wall time (events first within a tie). */

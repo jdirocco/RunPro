@@ -421,7 +421,9 @@ the #24 template. `testdata/workouts/` is the conformance suite shared with the 
 by active time, distance or lap button, each end is a `LapMarked` event, and recovery/export rebuild the
 step from those events. `RunState.workout` publishes step, resolved target and status, remaining
 time/metres, next step and countdown; `LapTotals.step` gives each lap its step for FIT `intensity` and
-`wkt_step_index`. An active step target replaces the global HR/pace alert bounds in `AlertMonitor`.
+`wkt_step_index`; the activity file also embeds the run's workout as `workout`/`workout_step` messages
+with the targets resolved at start (#160), checked by `ExportVerifier`. An active step target replaces
+the global HR/pace alert bounds in `AlertMonitor`.
 Decisions: ADR 0025.
 
 `FitWorkoutImporter` in `:core:fit` imports running/generic FIT workout files using the existing

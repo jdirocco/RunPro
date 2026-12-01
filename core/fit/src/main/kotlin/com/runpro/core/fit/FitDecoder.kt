@@ -12,6 +12,8 @@ import com.garmin.fit.Mesg
 import com.garmin.fit.MesgNum
 import com.garmin.fit.RecordMesg
 import com.garmin.fit.SessionMesg
+import com.garmin.fit.WorkoutMesg
+import com.garmin.fit.WorkoutStepMesg
 import com.runpro.core.model.ModelJson
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.SensorEvent
@@ -58,7 +60,11 @@ object FitDecoder {
             session = sessions.firstOrNull()?.let(::session),
             sessionCount = sessions.size,
             runId = sessions.firstOrNull()?.developerString(RunProFit.RUN_ID_NAME),
-            activityTimerSeconds = activity?.totalTimerTime?.toDouble()
+            activityTimerSeconds = activity?.totalTimerTime?.toDouble(),
+            workouts = messages.filter { it.num == MesgNum.WORKOUT }
+                .map { FitWorkoutCheck.decode(WorkoutMesg(it)) },
+            workoutSteps = messages.filter { it.num == MesgNum.WORKOUT_STEP }
+                .map { FitWorkoutCheck.decode(WorkoutStepMesg(it)) }
         )
     }
 
