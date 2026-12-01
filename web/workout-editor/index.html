@@ -403,7 +403,7 @@ globalThis.WorkoutEditor = (() => {
     const mirror=$('caret-mirror'),marker=document.createElement('span');
     mirror.textContent=source.value.slice(0,source.selectionStart);marker.textContent='\u200b';mirror.append(marker);
     const x=marker.offsetLeft-source.scrollLeft,y=marker.offsetTop-source.scrollTop,lineHeight=26;
-    if(x<0||x>source.clientWidth||y<0||y+lineHeight>source.clientHeight) {popup.hidden=true;return;}
+    if(x<0||x>source.clientWidth||y+lineHeight<=0||y>=source.clientHeight) {popup.hidden=true;return;}
     const rect=$('editor').getBoundingClientRect(),viewport=window.visualViewport;
     const top=Math.max(0,(viewport?.offsetTop||0)-rect.top)+6;
     const bottom=Math.min(source.clientHeight,(viewport?.offsetTop||0)+(viewport?.height||innerHeight)-rect.top)-6;
