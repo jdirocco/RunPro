@@ -102,7 +102,9 @@ object FitDecoder {
         descentMeters = mesg.totalDescent,
         averageSpeedMetersPerSecond = (mesg.enhancedAvgSpeed ?: mesg.avgSpeed)?.toDouble(),
         sport = mesg.sport?.name,
-        lapTrigger = RunProFit.lapTriggerOf(mesg.lapTrigger)
+        lapTrigger = RunProFit.lapTriggerOf(mesg.lapTrigger),
+        intensity = RunProFit.intensityOf(mesg.intensity),
+        workoutStepIndex = mesg.wktStepIndex
     )
 
     private fun session(mesg: SessionMesg) = FitTotals(

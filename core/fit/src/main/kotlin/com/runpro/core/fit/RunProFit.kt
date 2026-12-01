@@ -2,9 +2,14 @@ package com.runpro.core.fit
 
 import com.garmin.fit.Event
 import com.garmin.fit.EventType
+import com.garmin.fit.Intensity
 import com.runpro.core.model.LapTrigger
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.SensorEvent
+import com.runpro.core.model.workout.StepIntensity
+import com.runpro.core.model.workout.StructuredWorkout
+import com.runpro.core.model.workout.WorkoutRepeat
+import com.runpro.core.model.workout.WorkoutStep
 import kotlin.math.roundToLong
 
 /** How RunPro maps its data onto FIT (ADR 0009). Shared by [FitEncoder] and [FitDecoder]. */
@@ -76,5 +81,44 @@ internal object RunProFit {
         com.garmin.fit.LapTrigger.TIME -> LapTrigger.TIME
         com.garmin.fit.LapTrigger.SESSION_END -> LapTrigger.STOP
         else -> null
+    }
+
+    fun fitIntensity(intensity: StepIntensity): Intensity = when (intensity) {
+        StepIntensity.WARMUP -> Intensity.WARMUP
+        StepIntensity.ACTIVE -> Intensity.ACTIVE
+        StepIntensity.RECOVERY -> Intensity.RECOVERY
+        StepIntensity.REST -> Intensity.REST
+        StepIntensity.COOLDOWN -> Intensity.COOLDOWN
+    }
+
+    fun intensityOf(intensity: Intensity?): StepIntensity? = when (intensity) {
+        Intensity.WARMUP -> StepIntensity.WARMUP
+        Intensity.ACTIVE -> StepIntensity.ACTIVE
+        Intensity.RECOVERY -> StepIntensity.RECOVERY
+        Intensity.REST -> StepIntensity.REST
+        Intensity.COOLDOWN -> StepIntensity.COOLDOWN
+        else -> null
+    }
+
+    /**
+     * The FIT `workout_step` index of every step of `workout.expand()`, in that order. FIT lists the steps
+     * of a repeat once, followed by a "repeat until" step of its own, so the steps after a repeat move one
+     * index further (ADR 0025).
+     */
+    fun workoutStepIndexes(workout: StructuredWorkout): List<Int> {
+        val indexes = mutableListOf<Int>()
+        var next = 0
+        for (item in workout.items) {
+            when (item) {
+                is WorkoutStep -> indexes += next++
+
+                is WorkoutRepeat -> {
+                    val first = next
+                    repeat(item.count) { indexes += first until first + item.steps.size }
+                    next = first + item.steps.size + 1
+                }
+            }
+        }
+        return indexes
     }
 }

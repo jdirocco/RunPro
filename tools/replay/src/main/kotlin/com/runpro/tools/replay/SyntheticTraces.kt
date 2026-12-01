@@ -13,6 +13,9 @@ import com.runpro.core.model.SourceId
 import com.runpro.core.model.Speed
 import com.runpro.core.model.SpeedSample
 import com.runpro.core.model.Timestamp
+import com.runpro.core.model.workout.StructuredWorkout
+import com.runpro.core.model.workout.WorkoutParseResult
+import com.runpro.core.model.workout.WorkoutTextParser
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -30,6 +33,34 @@ object SyntheticTraces {
     const val INTERVALS = "intervals-6x3min.jsonl.gz"
     const val STRAP_DROPOUT = "strap-dropout.jsonl.gz"
     const val SCREEN_OFF = "screen-off-batching.jsonl.gz"
+    const val STRUCTURED = "structured-workout.jsonl.gz"
+
+    /**
+     * The workout run on [STRUCTURED] (#152): warm-up by time, 4 x (1 km + 2 min recovery), an open drills
+     * step ended by the lap button, cool-down by time.
+     */
+    const val STRUCTURED_WORKOUT_TEXT = """name: Structured 4x1km
+Warmup
+- 10m Z2 HR
+
+Main set 4x
+- 1km 3:55/km-4:05/km Pace
+- Recovery 2m Z1 HR
+
+Drills
+- Rest lap
+
+Cooldown
+- 5m
+"""
+
+    /** Seconds from the start of [STRUCTURED] at which the runner presses lap to end the drills step. */
+    const val STRUCTURED_LAP_PRESS_SECONDS = 2260
+
+    /** [STRUCTURED_WORKOUT_TEXT] parsed. */
+    val structuredWorkout: StructuredWorkout by lazy {
+        (WorkoutTextParser.parse(STRUCTURED_WORKOUT_TEXT) as WorkoutParseResult.Success).workout
+    }
 
     /**
      * Seconds from the start of [SCREEN_OFF] during which the screen is off, as on the watch in #108
@@ -55,7 +86,8 @@ object SyntheticTraces {
         EASY_RUN to ::easyRun,
         INTERVALS to ::intervals,
         STRAP_DROPOUT to ::strapDropout,
-        SCREEN_OFF to ::screenOff
+        SCREEN_OFF to ::screenOff,
+        STRUCTURED to ::structured
     )
 
     /**
@@ -99,6 +131,31 @@ object SyntheticTraces {
                 inReps >= 6 * 5 * 60 -> EASY
                 inReps % (5 * 60) < 3 * 60 -> FAST
                 else -> JOG
+            }
+        }
+    )
+
+    /**
+     * [STRUCTURED_WORKOUT_TEXT] as run: 10 min easy, 4 x (250 s at 4:00/km + 120 s jog), 180 s of drills at
+     * jog pace until the lap press at [STRUCTURED_LAP_PRESS_SECONDS], 5 min easy cool-down, 80 s more easy
+     * running before the stop: 44 min.
+     */
+    fun structured(): Trace = simulate(
+        TraceHeader(
+            name = "structured-workout",
+            description =
+                "Structured workout: 10 min warm-up, 4 x (1 km at 4:00/km + 2 min jog), " +
+                    "drills until a lap press at 37:40, 5 min cool-down",
+            device = "synthetic"
+        ),
+        seconds = 44 * 60,
+        targetSpeed = { second ->
+            val inReps = second - 10 * 60
+            when {
+                inReps < 0 -> EASY
+                inReps < 4 * 370 -> if (inReps % 370 < 250) FAST else JOG
+                second < STRUCTURED_LAP_PRESS_SECONDS -> JOG
+                else -> EASY
             }
         }
     )

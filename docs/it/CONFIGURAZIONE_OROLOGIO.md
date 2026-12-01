@@ -280,9 +280,11 @@ secondi; puoi chiuderlo toccandolo.
 Nelle ripetute, tocca i pulsanti per cambiare numero di ripetizioni (1–20) e obiettivo di ogni fase:
 30/60/120/180/300/600 secondi oppure 100/200/400/800/1000 metri. Riscaldamento e defaticamento possono
 anche essere disattivati. Ogni ripetizione comprende lavoro e recupero, anche l’ultima. Le impostazioni
-restano salvate. La pausa ferma il conteggio della fase; il giro manuale non passa alla fase successiva.
-L’orologio vibra negli ultimi tre secondi e al cambio fase, anche con l’app chiusa; mostra tempo o metri
-rimanenti. Al termine dell’allenamento la registrazione continua: premi **Stop** per salvarla.
+restano salvate (dalla versione con l'issue #152 vengono salvate come allenamento strutturato). La
+pausa ferma il conteggio della fase. Il tasto **Giro** chiude la fase in corso e passa alla successiva;
+se lo premi entro 2 secondi da un cambio fase automatico chiude solo quella fase, senza saltare la
+successiva. L’orologio vibra negli ultimi tre secondi delle fasi a tempo, a 45, 30 e 15 m dalla fine
+delle fasi a distanza e al cambio fase, anche con l’app chiusa; mostra tempo o metri rimanenti. Al termine dell’allenamento la registrazione continua: premi **Stop** per salvarla.
 La prova sul campo è F9 in `docs/FIELD_TESTING.md`; i risultati fisici devono ancora essere verificati.
 
 ### Impostazioni e profilo

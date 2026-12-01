@@ -38,6 +38,9 @@ object ExportVerifier {
         private val fit: FitActivity,
         private val problems: MutableList<String>
     ) {
+        private val stepIndexes = run.state.workoutSettings.structuredWorkout
+            ?.let(RunProFit::workoutStepIndexes).orEmpty()
+
         fun all() {
             file()
             devices()
@@ -141,6 +144,12 @@ object ExportVerifier {
                     got.endMillis
                 )
                 equal("$name trigger", lap.lap.trigger, got.lapTrigger)
+                equal("$name intensity", lap.step?.intensity, got.intensity)
+                equal(
+                    "$name workout step",
+                    lap.step?.let { stepIndexes[it.index] },
+                    got.workoutStepIndex
+                )
                 totals(name, lap.totals, got)
             }
         }

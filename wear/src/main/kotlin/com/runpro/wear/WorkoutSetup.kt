@@ -6,34 +6,72 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import com.runpro.core.model.IntervalTarget
 import com.runpro.core.model.IntervalWorkout
 import com.runpro.core.model.WorkoutSettings
+import com.runpro.core.model.workout.StepEnd
+import com.runpro.core.model.workout.StructuredWorkout
+import com.runpro.core.model.workout.WorkoutRepeat
+import com.runpro.core.model.workout.WorkoutStep
+import com.runpro.core.model.workout.toStructuredWorkout
 import kotlin.time.Duration.Companion.seconds
 
-/** Large tap targets cycle useful time/distance targets, without a watch keyboard. */
+/**
+ * Large tap targets cycle useful time/distance targets, without a watch keyboard. The interval template is
+ * edited as an [IntervalWorkout] and saved as the equivalent structured workout (#152); the workout library
+ * of #153 replaces this editor.
+ */
 internal fun ScalingLazyListScope.workoutSetup(
     settings: WorkoutSettings,
     update: (WorkoutSettings) -> Unit
 ) {
-    val workout = settings.workout
+    val workout = settings.structuredWorkout
+    val intervals = workout?.toIntervalWorkout()
     item {
-        val mode = stringResource(
-            if (workout ==
-                null
-            ) {
-                R.string.workout_free
-            } else {
-                R.string.workout_intervals
-            }
-        )
+        val mode = when {
+            workout == null -> stringResource(R.string.workout_free)
+            intervals != null -> stringResource(R.string.workout_intervals)
+            else -> workout.name
+        }
         WideButton(stringResource(R.string.workout_mode, mode)) {
-            val next = if (workout == null) defaultIntervals() else null
-            update(settings.copy(workout = next))
+            val next = if (workout == null) defaultIntervals().toStructuredWorkout() else null
+            update(settings.copy(workout = null, structuredWorkout = next))
         }
     }
     if (workout == null) {
         item { AutoLapButton(settings, update) }
-    } else {
-        intervalSetup(workout) { update(settings.copy(workout = it)) }
+    } else if (intervals != null) {
+        intervalSetup(intervals) {
+            update(settings.copy(structuredWorkout = it.toStructuredWorkout()))
+        }
     }
+}
+
+/** The #24 template back from [IntervalWorkout.toStructuredWorkout], or null for any other workout. */
+internal fun StructuredWorkout.toIntervalWorkout(): IntervalWorkout? {
+    val repeat = (items.singleOrNull { it is WorkoutRepeat } as? WorkoutRepeat)
+        ?.takeIf { id == StructuredWorkout.LEGACY_INTERVALS_ID && it.steps.size == 2 }
+    // Any other shape fails a cast or a target here, or the round trip below.
+    val candidate = repeat?.let {
+        val split = items.indexOf(it)
+        runCatching {
+            IntervalWorkout(
+                warmUp = items.getOrNull(split - 1)?.let { step ->
+                    (step as WorkoutStep).toTarget()
+                },
+                repetitions = it.count,
+                work = it.steps[0].toTarget(),
+                recovery = it.steps[1].toTarget(),
+                coolDown = items.getOrNull(split + 1)?.let { step ->
+                    (step as WorkoutStep).toTarget()
+                }
+            )
+        }.getOrNull()
+    }
+    return candidate?.takeIf { it.toStructuredWorkout(id, name) == this }
+}
+
+private fun WorkoutStep.toTarget(): IntervalTarget = when (val end = end) {
+    is StepEnd.Time -> IntervalTarget(seconds = end.seconds)
+    is StepEnd.Distance -> IntervalTarget(meters = end.meters)
+    StepEnd.Lap -> error("The interval template has no lap steps")
 }
 
 private fun ScalingLazyListScope.intervalSetup(

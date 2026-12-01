@@ -1,5 +1,7 @@
 package com.runpro.core.model
 
+import com.runpro.core.model.workout.StructuredWorkout
+import com.runpro.core.model.workout.toStructuredWorkout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -31,21 +33,35 @@ data class IntervalWorkout(
     }
 }
 
-/** Interval workouts suppress automatic distance laps. A null auto-lap distance disables auto-lap. */
+/**
+ * Workouts suppress automatic distance laps. A null auto-lap distance disables auto-lap.
+ *
+ * [structuredWorkout] is what new runs execute (ADR 0025): the lap button advances its steps. [workout] is
+ * the legacy #24 template, kept only so journals written before #152 replay with their old semantics
+ * (manual laps did not advance stages); [migrateLegacyWorkout] converts saved settings.
+ */
 @Serializable
 data class WorkoutSettings(
     val autoLapMeters: Double? = DEFAULT_AUTO_LAP_METERS,
     val workout: IntervalWorkout? = null,
-    val runSettings: RunSettings = RunSettings()
+    val runSettings: RunSettings = RunSettings(),
+    val structuredWorkout: StructuredWorkout? = null
 ) {
     init {
         require(autoLapMeters == null || (autoLapMeters.isFinite() && autoLapMeters > 0))
+        require(workout == null || structuredWorkout == null) {
+            "Choose a legacy interval workout or a structured workout, not both"
+        }
     }
 
     companion object {
         const val DEFAULT_AUTO_LAP_METERS = 1000.0
     }
 }
+
+/** The saved legacy interval template as a [StructuredWorkout]; other settings are returned unchanged. */
+fun WorkoutSettings.migrateLegacyWorkout(): WorkoutSettings =
+    workout?.let { copy(workout = null, structuredWorkout = it.toStructuredWorkout()) } ?: this
 
 /** Settings must retain explicit nulls: omitted autoLapMeters means the default, null means disabled. */
 object WorkoutJson {

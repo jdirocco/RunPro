@@ -87,6 +87,8 @@
     <string name="workout_target">%1$s: %2$s</string>
     <string name="workout_complete">Workout complete — recording continues</string>
     <string name="workout_progress">%1$s %2$d/%3$d · %4$s remaining</string>
+    <string name="workout_step_progress">%1$s · %2$s remaining</string>
+    <string name="workout_lap_step">%1$s · press lap to continue</string>
     <string name="workout_lap_summary">Lap %1$d\n%2$d m · %3$s</string>
     <string name="imu_mode">IMU: %1$s</string>
     <string name="imu_accelerometer">accelerometer</string>

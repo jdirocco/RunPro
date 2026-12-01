@@ -30,6 +30,9 @@ internal class AlertMonitor(private var settings: AlertSettings = AlertSettings(
 
     val alerts: List<RunAlert> get() = emitted.toList()
 
+    /** Bounds of the active structured workout step; they replace the global HR and pace bounds (ADR 0025). */
+    var stepBounds: AlertBounds? = null
+
     fun configure(settings: AlertSettings) {
         this.settings = settings
     }
@@ -41,6 +44,7 @@ internal class AlertMonitor(private var settings: AlertSettings = AlertSettings(
         lastFired.clear()
         bleConnected.clear()
         gpsAcquired = null
+        stepBounds = null
     }
 
     fun onAdmittedSample(sample: Sample, now: Timestamp, live: Boolean, emit: Boolean) {
@@ -118,8 +122,8 @@ internal class AlertMonitor(private var settings: AlertSettings = AlertSettings(
 
     private fun checkHeartRate(heartRate: HeartRate, time: Timestamp) {
         if (heartRate.bpm == 0) return
-        val high = settings.hrHighBpm
-        val low = settings.hrLowBpm
+        val (low, high) = stepBounds?.let { it.hrLowBpm to it.hrHighBpm }
+            ?: (settings.hrLowBpm to settings.hrHighBpm)
         when {
             high != null && heartRate.bpm > high ->
                 fire(AlertKind.HR_HIGH, time, heartRate = heartRate)
@@ -131,11 +135,12 @@ internal class AlertMonitor(private var settings: AlertSettings = AlertSettings(
 
     private fun checkPace(pace: Pace?, time: Timestamp) {
         if (pace == null || pace.secondsPerKilometer > MAX_VALID_PACE_SECONDS_PER_KM) return
-        val fast = settings.paceFast
-        val slow = settings.paceSlow
+        val (fast, slow) = stepBounds?.let { it.fastestSecondsPerKm to it.slowestSecondsPerKm }
+            ?: (settings.paceFast?.secondsPerKilometer to settings.paceSlow?.secondsPerKilometer)
+        val seconds = pace.secondsPerKilometer
         when {
-            fast != null && pace < fast -> fire(AlertKind.PACE_TOO_FAST, time, pace = pace)
-            slow != null && pace > slow -> fire(AlertKind.PACE_TOO_SLOW, time, pace = pace)
+            fast != null && seconds < fast -> fire(AlertKind.PACE_TOO_FAST, time, pace = pace)
+            slow != null && seconds > slow -> fire(AlertKind.PACE_TOO_SLOW, time, pace = pace)
         }
     }
 

@@ -341,8 +341,10 @@ git-ignored `local.properties` for a private owner-only build. Decisions: ADR 00
 ## Auto-lap and intervals (`:core:recording`)
 
 `ConfigureWorkout` selects a free run (default 1 km auto-lap) or warm-up, repeated work/recovery,
-and cool-down by time or distance. The recording thread emits ordinary TIME/DISTANCE lap events;
-manual laps do not advance the workout. `RunState.workout` exposes stage and remaining target.
+and cool-down by time or distance. The recording thread emits ordinary TIME/DISTANCE lap events.
+Since #152 the template is saved as a structured workout (below), in which the lap button advances
+the step; only legacy journals keep manual laps as splits. `RunState.workout` exposes the step and
+remaining target.
 Settings are retained in the journal start, and recovery/export replay existing marks without
 regenerating them. The service handles countdown/transition haptics independently of the activity;
 Compose observes countdown and lap summaries. Semantics and durability: ADR 0011.
@@ -414,6 +416,12 @@ list of `(line, message)` errors, never a partial workout. Targets stay symbolic
 `StepTarget.resolve(profile, hrZoneMethod)` makes them concrete with the ADR 0020 zones at run start.
 `expand()` unrolls repeats for the engine and previews; `IntervalWorkout.toStructuredWorkout()` converts
 the #24 template. `testdata/workouts/` is the conformance suite shared with the HTML editor.
+
+`WorkoutController` (#152) runs `WorkoutSettings.structuredWorkout` on the recording thread: steps end
+by active time, distance or lap button, each end is a `LapMarked` event, and recovery/export rebuild the
+step from those events. `RunState.workout` publishes step, resolved target and status, remaining
+time/metres, next step and countdown; `LapTotals.step` gives each lap its step for FIT `intensity` and
+`wkt_step_index`. An active step target replaces the global HR/pace alert bounds in `AlertMonitor`.
 Decisions: ADR 0025.
 
 `FitWorkoutImporter` in `:core:fit` imports running/generic FIT workout files using the existing

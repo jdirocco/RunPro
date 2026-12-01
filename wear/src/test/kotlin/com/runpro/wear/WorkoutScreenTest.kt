@@ -11,12 +11,20 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.material3.MaterialTheme
 import com.runpro.core.model.Distance
 import com.runpro.core.model.DistanceSample
+import com.runpro.core.model.IntervalTarget
+import com.runpro.core.model.IntervalWorkout
 import com.runpro.core.model.SourceId
 import com.runpro.core.model.Timestamp
 import com.runpro.core.model.WorkoutSettings
+import com.runpro.core.model.workout.StepEnd
+import com.runpro.core.model.workout.StructuredWorkout
+import com.runpro.core.model.workout.WorkoutStep
+import com.runpro.core.model.workout.toStructuredWorkout
 import com.runpro.core.recording.EngineInput
 import com.runpro.core.recording.RecordingStateMachine
 import com.runpro.core.recording.imu.ImuMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +47,39 @@ class WorkoutScreenTest {
         }
         compose.onNodeWithText("Auto lap: 1000 m").performClick()
         compose.onNodeWithText("Auto lap: 2000 m").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the interval editor edits the structured workout that new runs execute`() {
+        var settings by mutableStateOf(WorkoutSettings())
+        compose.setContent {
+            MaterialTheme {
+                ScalingLazyColumn { workoutSetup(settings) { settings = it } }
+            }
+        }
+        compose.onNodeWithText("Workout: Free run").performClick()
+        compose.onNodeWithText("Workout: Intervals").assertIsDisplayed()
+        compose.onNodeWithText("Repetitions: 6").performClick()
+        compose.onNodeWithText("Repetitions: 7").assertIsDisplayed()
+        val workout = settings.structuredWorkout!!
+        assertNull(settings.workout)
+        assertEquals(7, workout.toIntervalWorkout()!!.repetitions)
+        assertEquals(workout, workout.toIntervalWorkout()!!.toStructuredWorkout())
+    }
+
+    @Test
+    fun `only the interval template converts back for the editor`() {
+        val template = IntervalWorkout(
+            null,
+            3,
+            IntervalTarget(meters = 400.0),
+            IntervalTarget(seconds = 60),
+            IntervalTarget(seconds = 300)
+        )
+        assertEquals(template, template.toStructuredWorkout().toIntervalWorkout())
+        val other = StructuredWorkout("x", "Other", listOf(WorkoutStep(end = StepEnd.Lap)))
+        assertNull(other.toIntervalWorkout())
+        assertNull(other.copy(id = StructuredWorkout.LEGACY_INTERVALS_ID).toIntervalWorkout())
     }
 
     @Test

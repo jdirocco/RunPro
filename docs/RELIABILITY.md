@@ -139,6 +139,13 @@ Watch behaviour (real GPS and wrist HR, another app taking over) is a field resu
   Automatic marks use the existing synced event path; `JournaledEngineTest`, `RecordingThreadingTest`
   and `LowResourceReplayTest` continue to cover start-before-publication, worker isolation and emergency
   saves (R1/R6/R7). No sensor arbitration or BLE reconnect policy is changed (R5/R8).
+- Structured workouts (#152, ADR 0025): `StructuredWorkoutEngineTest` rebuilds the same step, laps and
+  lap steps after a process death mid-step from a real journal, including lap-button advances, and
+  replays a legacy interval journal with its old semantics (R2/R3). `StructuredWorkoutReplayTest` runs
+  the committed `structured-workout` trace and a chaos variant with five deaths mid-step through
+  `RecordingEngine`, real journals and `JournalRecovery`: identical lap triggers, intensities and step
+  indexes, timer and distance, and the export rebuild matches (R2). `ExportVerificationTest` checks FIT
+  lap `intensity`/`wkt_step_index` and that legacy interval runs export without them as before (R3).
 
 ## IMU capture evidence
 

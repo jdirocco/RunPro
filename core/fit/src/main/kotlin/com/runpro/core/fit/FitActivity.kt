@@ -3,6 +3,7 @@ package com.runpro.core.fit
 import com.runpro.core.model.LapTrigger
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.SensorEvent
+import com.runpro.core.model.workout.StepIntensity
 
 // What FitDecoder reads back from a FIT activity file, in SI units and RunPro types, so ExportVerifier can
 // compare it with the journal without knowing FIT scales and enums. Times are Unix epoch milliseconds,
@@ -58,7 +59,10 @@ data class FitRecord(
     val powerWatts: Int?
 )
 
-/** The totals of one `lap` or `session` message. */
+/**
+ * The totals of one `lap` or `session` message. A lap of a structured workout also has the step
+ * [intensity] and the FIT [workoutStepIndex] (`wkt_step_index`); other laps have neither.
+ */
 data class FitTotals(
     val startMillis: Long?,
     val endMillis: Long?,
@@ -75,5 +79,7 @@ data class FitTotals(
     val averageSpeedMetersPerSecond: Double?,
     val sport: String?,
     val lapTrigger: LapTrigger? = null,
-    val lapCount: Int? = null
+    val lapCount: Int? = null,
+    val intensity: StepIntensity? = null,
+    val workoutStepIndex: Int? = null
 )
