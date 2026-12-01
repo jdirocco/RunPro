@@ -58,8 +58,18 @@ Il parser FIT nel core accetta file di tipo **workout** per corsa o sport generi
 intervallo e cadenza. La FC personalizzata può essere in battiti oppure percentuale della FC massima.
 Potenza, condizioni di fine basate su FC/calorie/potenza, ripetute annidate e obiettivi secondari danno
 un errore con il `message_index` del passo; l'intero allenamento viene rifiutato. Un FIT di una corsa
-registrata non è un FIT workout. La condivisione dal telefono è un'attività separata. Dettagli tecnici:
-`docs/FIT_WORKOUTS.md`.
+registrata non è un FIT workout. Dettagli tecnici: `docs/FIT_WORKOUTS.md`.
+
+## Condivisione dal telefono all'orologio
+
+Sul telefono, condividi il testo dell'allenamento (dall'editor HTML, da intervals.icu o da un'altra app)
+oppure un file `.txt` o `.fit` verso **Send workout to RunPro** (funziona anche **Apri con** su file di
+testo e `.fit`, e la condivisione multipla di più file). L'app mostra l'elenco completo dei passi espansi
+(oppure gli errori numerati per riga/passo, senza editor) e un solo pulsante **Send to watch**. La
+sincronizzazione usa il Wearable Data Layer (`DataClient`): se l'orologio è fuori portata, l'allenamento
+arriva appena torna connesso, senza mai toccare una corsa già avviata. Dalla schermata principale dell'app
+telefono (**Workouts on watch**) puoi vedere gli allenamenti già inviati e rimuoverli dall'orologio con
+**Delete from watch**.
 
 ## Sull'orologio
 

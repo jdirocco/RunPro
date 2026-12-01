@@ -17,6 +17,7 @@ import com.runpro.core.sync.strava.StravaTokens
 import com.runpro.core.sync.strava.StravaUploadStatus
 import com.runpro.core.sync.strava.StravaUploader
 import com.runpro.mobile.R
+import com.runpro.mobile.workouts.WorkoutShareActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,6 +69,9 @@ class StravaActivity : ComponentActivity() {
             runInBackground({ uploader().account.disconnect() }) { refresh() }
         }
         uploadButton.setOnClickListener { uploadPending() }
+        findViewById<Button>(R.id.strava_workouts_button).setOnClickListener {
+            startActivity(Intent(this, WorkoutShareActivity::class.java))
+        }
 
         // A recreated activity keeps its intent: only a fresh launch may consume the OAuth callback.
         if (savedInstanceState == null && isOAuthCallback(intent)) {

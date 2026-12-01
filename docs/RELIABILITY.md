@@ -150,6 +150,14 @@ Watch behaviour (real GPS and wrist HR, another app taking over) is a field resu
   run's snapshot, that `ExportVerifier` rejects any changed, missing, duplicate or reordered one (a
   file without them is removed and the journal kept), and that free and legacy files are byte-identical
   (R3).
+- Phone workout sharing (#154, ADR 0010 addendum): `WorkoutSyncProtocolTest`, `WorkoutSyncInboxTest` and
+  `WorkoutImportTest` (`:core:sync`) verify versioned canonical JSON encoding, unknown schema version
+  rejection without crashing, path-id consistency, and atomic watch library storage/rollback.
+  `WorkoutSyncListenerServiceTest` (`:wear`) and `WorkoutShareActivityTest` (`:mobile`) verify `DataClient`
+  intent filters, off-main-thread I/O (R6), and that incoming workout updates or deletions never alter a
+  run in progress (R2). Recording, journal, BLE and FIT export paths are unchanged (R1–R8). Delivery over
+  the real Wearable Data Layer is an owner field check (`docs/FIELD_TESTING.md`, F9); no field result is
+  claimed.
 
 ## IMU capture evidence
 

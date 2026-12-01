@@ -123,6 +123,7 @@ dependencies {
         implementation(libs.androidx.fragment)
     }
     testImplementation(libs.junit4)
+    testImplementation(libs.garmin.fit)
     testImplementation(libs.robolectric)
     robolectricSdk30(libs.robolectric.android.all.api30)
     robolectricSdk34(libs.robolectric.android.all.api34)
