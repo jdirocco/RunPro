@@ -74,6 +74,7 @@ class RecordingStateMachine(
 
     /** Applies [input]; false means a command was rejected or a measurement was not admitted. */
     fun handle(input: EngineInput): Boolean {
+        backfilled = emptyList()
         // Laps due before a runner command belong before it, so pause/lap/stop never swallow them.
         if (input is EngineInput.Command) {
             autoPause.reset()
@@ -267,6 +268,13 @@ class RecordingStateMachine(
     internal var backupSample = false
         private set
 
+    /**
+     * Backup samples of a stale window admitted by the last input's STALE takeovers (#145), besides the input
+     * itself. The session journals them right after the switch events, so recovery admits the same samples.
+     */
+    var backfilled: List<Sample> = emptyList()
+        private set
+
     private fun onSample(sample: Sample): Boolean {
         backupSample = false
         val collecting = phase != RunPhase.IDLE && phase != RunPhase.STOPPED
@@ -279,7 +287,10 @@ class RecordingStateMachine(
         val time = maxOf(sample.time, now ?: sample.time)
         arbitrate(time, listOf(sample.metric))
         val accepted = gate.admit(sample)
-        if (!accepted) keepBackup(sample)
+        if (!accepted) {
+            gate.hold(sample)
+            keepBackup(sample)
+        }
         // A late sample of a still silent source counts but is too old to show.
         if (accepted) {
             val live = gate.isLive(sample.metric)
@@ -345,6 +356,7 @@ class RecordingStateMachine(
                 current = current.cleared(event.metric)
             } else {
                 restoreEvent(event.copy(time = maxOf(event.time, run!!.events.last().time)))
+                admitBackfill(decisions.backfill[event.metric].orEmpty())
             }
         }
         if (run != null) {
@@ -355,6 +367,13 @@ class RecordingStateMachine(
                 emit = phase == RunPhase.RUNNING
             )
         }
+    }
+
+    /** The stale window's backup samples count but are too old to show or to drive auto-pause and alerts. */
+    private fun admitBackfill(samples: List<Sample>) {
+        val admitted = samples.filter(gate::admit)
+        admitted.forEach { applySample(it, display = false) }
+        backfilled = backfilled + admitted
     }
 
     /** Journal decisions are authoritative: do not recompute switches from an admitted-only history. */

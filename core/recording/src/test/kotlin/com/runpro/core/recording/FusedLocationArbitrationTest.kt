@@ -1,17 +1,23 @@
 package com.runpro.core.recording
 
+import com.runpro.core.journal.JournalReader
+import com.runpro.core.journal.JournalWriter
 import com.runpro.core.model.Distance
 import com.runpro.core.model.LocationSample
 import com.runpro.core.model.Metric
 import com.runpro.core.model.RunEvent
+import com.runpro.core.model.RunId
 import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SourceId
 import com.runpro.core.model.SwitchReason
 import com.runpro.core.recording.TestTime.at
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import org.junit.jupiter.api.io.TempDir
 
 /**
  * Issue #96 (ADR 0019): `watch:fused-location` backs up `watch:health-services` for location, distance and
@@ -125,6 +131,53 @@ class FusedLocationArbitrationTest {
         assertEquals(1, machine.switches(Metric.DISTANCE).size)
         assertEquals(15.0, machine.state.totals.distance.meters, 1e-9)
         assertEquals(RunPhase.RUNNING, machine.state.phase)
+    }
+
+    @Test
+    fun `a stale takeover keeps the fused positions of the stale window (#145)`(
+        @TempDir dir: Path
+    ) {
+        val file = dir.resolve("stale-window.journal")
+        val session =
+            RecordingSession(journal = JournalWriter.create(file), runIds = {
+                RunId("stale-window")
+            })
+        listOf(prepare(0), start(0)).forEach(session::handle)
+        // Health Services reports until 10 s, then batches with the screen off; fused location stays live.
+        (0..40).forEach { s ->
+            session.handle(tick(s))
+            if (s <= 10) session.handle(loc(s))
+            session.handle(loc(s, FUSED))
+        }
+        val switch = session.state.run!!.events.filterIsInstance<RunEvent.SourceSwitched>()
+            .last { it.metric == Metric.LOCATION }
+        assertEquals(WATCH to FUSED, switch.from to switch.to)
+        assertEquals(SwitchReason.STALE, switch.reason)
+        // Dated at the first fused position after the last Health Services one, not when the timeout fired.
+        assertEquals(at(11.0), switch.time)
+        // The batch of the replaced source arrives late and stays out (ADR 0013).
+        (11..20).forEach { s -> assertFalse(session.handle(loc(s))) }
+        session.handle(stop(41))
+        assertTrue(session.state.journalSaved)
+
+        // Every second has a position, and recovery admits the same samples (R2, R4).
+        val recorded = RecordedRun.from(JournalReader.read(file))
+        val seconds = recorded.samples.map { it.sample }.filterIsInstance<LocationSample>()
+            .map { it.time.elapsedSince(at(0.0)).inWholeSeconds }
+        assertEquals((0L..40L).toList(), seconds.distinct().sorted())
+        assertEquals(session.state.totals, recorded.state.totals)
+    }
+
+    @Test
+    fun `held backup samples older than the last admitted one are not replayed`() {
+        val machine = runningMachine()
+        // Fused reports first, Health Services takes over at 5 s and stays live until 12 s.
+        (0..4).forEach { s -> machine.feed(tick(s), loc(s, FUSED)) }
+        (5..12).forEach { s -> machine.feed(tick(s), loc(s, FUSED), loc(s)) }
+        (13..30).forEach { s -> machine.feed(tick(s), loc(s, FUSED)) }
+        val back = machine.switches(Metric.LOCATION).last()
+        assertEquals(WATCH to FUSED, back.from to back.to)
+        assertEquals(at(13.0), back.time)
     }
 
     private fun loc(seconds: Number, source: SourceId = WATCH) = EngineInput.SampleReceived(

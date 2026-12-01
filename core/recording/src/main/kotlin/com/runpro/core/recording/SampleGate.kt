@@ -8,12 +8,18 @@ import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SourceId
 import com.runpro.core.model.SwitchReason
 import com.runpro.core.model.Timestamp
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
-/** The decisions of one arbitration: switches to record, and metrics whose only source fell silent. */
+/**
+ * The decisions of one arbitration: switches to record, metrics whose only source fell silent, and per switched
+ * metric the backup samples of the stale window that the new source brings with it (#145).
+ */
 internal data class Arbitration(
     val switches: List<RunEvent.SourceSwitched>,
     val silenced: List<Metric>,
-    val silencedSources: Set<SourceId> = emptySet()
+    val silencedSources: Set<SourceId> = emptySet(),
+    val backfill: Map<Metric, List<Sample>> = emptyMap()
 )
 
 /**
@@ -22,6 +28,9 @@ internal data class Arbitration(
  * When the active source goes stale and no other source can take over, the source keeps the metric but is
  * marked silent: it is not shown as active and no switch is recorded. A platform source that batches its
  * data (Health Services with the screen off, #108) then delivers the gap late and every sample still counts.
+ *
+ * When a backup takes over a stale source, the switch is dated at the backup's first held sample after the
+ * metric's last admitted one, and those held samples count (#145, ADR 0024): the stale window is not lost.
  */
 internal class SampleGate(internal var policy: SourcePolicy) {
     private val sources = mutableMapOf<Metric, SourceId?>()
@@ -30,6 +39,7 @@ internal class SampleGate(internal var policy: SourcePolicy) {
     private val admittedTimes = mutableMapOf<Metric, Timestamp>()
     private val switchedAt = mutableMapOf<Metric, Timestamp>()
     private val silent = mutableSetOf<Metric>()
+    private val held = mutableMapOf<Metric, ArrayDeque<Sample>>()
 
     val activeSources: Map<Metric, SourceId> get() = sources.mapNotNull { (metric, source) ->
         source?.takeIf { metric !in silent }?.let { metric to it }
@@ -52,6 +62,20 @@ internal class SampleGate(internal var policy: SourcePolicy) {
             readings[key] = sample
         }
         return true
+    }
+
+    /**
+     * Keeps an observed sample that was not admitted, so a later STALE takeover by its source can count it.
+     * Cumulative and differential metrics are bridged by their trackers instead (ADR 0022).
+     */
+    fun hold(sample: Sample) {
+        if (sample.metric !in BACKFILL_METRICS || sources[sample.metric] == sample.source) return
+        val queue = held.getOrPut(sample.metric) { ArrayDeque() }
+        val window = policy.forMetric(sample.metric).staleAfter * 2
+        queue.addLast(sample)
+        while (queue.size > MAX_HELD || sample.time.elapsedSince(queue.first().time) > window) {
+            queue.removeFirst()
+        }
     }
 
     fun sensor(event: SensorEvent) {
@@ -81,6 +105,7 @@ internal class SampleGate(internal var policy: SourcePolicy) {
         val switches = mutableListOf<RunEvent.SourceSwitched>()
         val silenced = mutableListOf<Metric>()
         val silencedSources = mutableSetOf<SourceId>()
+        val backfill = mutableMapOf<Metric, List<Sample>>()
         for (metric in metrics) {
             val rule = policy.forMetric(metric)
             val from = sources[metric]
@@ -103,17 +128,58 @@ internal class SampleGate(internal var policy: SourcePolicy) {
                 from == to -> silent.remove(metric)
 
                 else -> {
-                    val reason = if (from != null && candidates.none { it.source == from }) {
-                        SwitchReason.STALE
-                    } else {
-                        SwitchReason.HIGHER_PRIORITY
-                    }
-                    switches +=
-                        RunEvent.SourceSwitched(time, metric, from, to, reason).also(::restore)
+                    val stale = from != null && candidates.none { it.source == from }
+                    val takeover = to?.takeIf { stale }
+                    val window = takeover?.let { staleWindow(metric, it, time) }.orEmpty()
+                    switches += switchTo(metric, from, to, stale, window, time, rule.staleAfter)
+                    if (window.isNotEmpty()) backfill[metric] = window
                 }
             }
         }
-        return Arbitration(switches, silenced, silencedSources)
+        return Arbitration(switches, silenced, silencedSources, backfill)
+    }
+
+    /**
+     * A takeover is dated when the old source fell silent, so a later backfill of another metric is not pushed
+     * after it by event order: at the first [window] sample, or for a timeout just after the last admitted
+     * sample and not before the metric's last switch. A loss reported earlier (GPS lost, disconnect) keeps
+     * [time], the moment it was reported.
+     */
+    @Suppress("LongParameterList")
+    private fun switchTo(
+        metric: Metric,
+        from: SourceId?,
+        to: SourceId?,
+        stale: Boolean,
+        window: List<Sample>,
+        time: Timestamp,
+        staleAfter: Duration
+    ): RunEvent.SourceSwitched {
+        val admitted = admittedTimes[metric]
+        val timedOut = stale && admitted != null && time.elapsedSince(admitted) >= staleAfter
+        val at = when {
+            window.isNotEmpty() -> window.first().time
+
+            timedOut -> minOf(
+                listOfNotNull(admitted!! + 1.milliseconds, switchedAt[metric]).max(),
+                time
+            )
+
+            else -> time
+        }
+        val reason = if (stale) SwitchReason.STALE else SwitchReason.HIGHER_PRIORITY
+        return RunEvent.SourceSwitched(at, metric, from, to, reason).also(::restore)
+    }
+
+    /** Held samples of [to] measured after the last admitted sample of [metric] and not after [time]. */
+    private fun staleWindow(metric: Metric, to: SourceId, time: Timestamp): List<Sample> {
+        val admitted = admittedTimes[metric]
+        val boundary = switchedAt[metric]
+        return held[metric].orEmpty().filter {
+            it.source == to && it.time <= time &&
+                (admitted == null || it.time > admitted) &&
+                (boundary == null || it.time >= boundary)
+        }.distinctBy { it.time }
     }
 
     fun admit(sample: Sample): Boolean {
@@ -133,6 +199,15 @@ internal class SampleGate(internal var policy: SourcePolicy) {
         sources[event.metric] = event.to
         switchedAt[event.metric] = event.time
         silent.remove(event.metric)
+        held.remove(event.metric)
+    }
+
+    private companion object {
+        /** Metrics whose samples stand alone; distance and elevation are bridged by their trackers. */
+        val BACKFILL_METRICS = Metric.entries.toSet() - setOf(Metric.DISTANCE, Metric.ELEVATION)
+
+        /** At 1 Hz this is well over the longest window (2 × 15 s for location). */
+        const val MAX_HELD = 64
     }
 
     /** How a journal sample is restored: as live, a sample that was observed but not admitted is a backup. */

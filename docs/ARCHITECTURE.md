@@ -77,6 +77,8 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   same-boot recovery. With no
   other eligible source a stale source keeps its metric while *silent*: the value and icon clear, no
   switch is recorded, and its late batches (Health Services with the screen off) still count (ADR 0016).
+  When a backup takes over after the timeout, the switch is dated when the old source fell silent and the
+  backup's samples of that window count; they are journaled after the switch (ADR 0024).
   The journal stores decisions before admitted samples; recovery/export replay them exactly. Elevation
   baselines restart across switches; distance continues from the new source's own reading at the last
   counted step (backup distance samples are journaled for this, ADR 0022). `RunState.activeSources` drives the HR

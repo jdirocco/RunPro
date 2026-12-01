@@ -62,3 +62,4 @@ A trace that shows a bug goes here with a name like `YYYY-MM-DD-<short-descripti
 failure catalogue of `docs/RELIABILITY.md`. Field traces are never regenerated or edited. A trace
 whose recording was cut short is still readable: `Trace.truncated` is set and every complete
 record is kept.
+| `2026-12-01-stale-window-backup-dropped.jsonl.gz` | #145 | Galaxy Watch 5 Pro, 2026-12-01, full 52 min run (run 2 of #14) | Polar H10 from 50 s, Health Services batched up to 180 s late with the screen off, live fused location (skips about one second in four), 55 speed and 39 location round trips |
