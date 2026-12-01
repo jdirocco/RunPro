@@ -9,10 +9,12 @@ import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SensorListener
 import com.runpro.core.model.SourceId
 import com.runpro.core.model.SwitchReason
+import com.runpro.core.recording.DataField
 import com.runpro.core.recording.EngineInput
 import com.runpro.core.recording.RecordedRun
 import com.runpro.core.recording.RecordingSession
 import com.runpro.core.recording.RunPhase
+import com.runpro.core.recording.read
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -98,5 +100,9 @@ class SensorDropoutReplayTest {
         assertEquals(events, recorded.run.events)
         assertEquals(session.state.totals, recorded.state.totals)
         assertEquals(session.state.laps, recorded.state.laps)
+        assertEquals(session.state.split, recorded.state.split)
+        DataField.entries.forEach { field ->
+            assertEquals(field.read(session.state), field.read(recorded.state), field.name)
+        }
     }
 }

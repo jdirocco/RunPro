@@ -62,7 +62,9 @@ class DataFieldTest {
             val now = Instant.parse("2026-11-28T12:04:00Z")
             assertEquals(
                 expected,
-                DataField.entries.map { fieldValue(it, state, now, ZoneId.of("Europe/Rome")) }
+                DataField.entries.take(14).map {
+                    fieldValue(it, state, now, ZoneId.of("Europe/Rome"))
+                }
             )
         } finally {
             Locale.setDefault(previous)

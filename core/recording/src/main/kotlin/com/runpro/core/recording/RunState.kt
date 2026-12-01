@@ -51,7 +51,9 @@ data class RunState(
     /** Persistence failed; a stopped phase must not be presented as a successful save. */
     val journalFailed: Boolean = false,
     val activeSources: Map<Metric, SourceId> = emptyMap(),
-    val alerts: List<RunAlert> = emptyList()
+    val alerts: List<RunAlert> = emptyList(),
+    val split: Totals? = null,
+    val smoothing: SmoothedValues = SmoothedValues()
 )
 
 /**
@@ -82,7 +84,10 @@ data class Totals(
     val averageCadence: Cadence? = null,
     val maxCadence: Cadence? = null,
     val ascent: Distance = Distance.ZERO,
-    val descent: Distance = Distance.ZERO
+    val descent: Distance = Distance.ZERO,
+    val statistics: Map<Metric, SensorStatistics> = emptyMap(),
+    /** Estimated from admitted cadence during known active time, not a sensor step counter. */
+    val steps: Double? = null
 ) {
     /** Distance over timer time; null before any timer time. */
     val averageSpeed: Speed?

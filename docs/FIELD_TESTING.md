@@ -304,15 +304,15 @@ strava.callbackHost=localhost
 
 Record the watch observations in a field report. No physical result for these steps is claimed by JVM tests.
 
-## Data screens check (#23)
+## Data screens check (#23, #143)
 
 1. Before **Get ready**, open **Data screens**. Select a page, tap a numbered field and choose from the
    catalogue. Add/remove fields (1–5); add/remove pages (1–10), and move pages earlier/later. Changes save
    immediately. Recreate the owner's Gear Tracker layout, then close/reopen the app and verify the
    field and page order. Check layouts with each of 1, 2, 3, 4 and 5 fields on the round watch.
 2. Start a run. Each page must fit its fields together. Turn the bezel in both directions, swipe
-   horizontally, or use the arrows: page numbers wrap at the ends. Swipe vertically to reach lap,
-   pause/resume and Stop; Stop must still ask for confirmation. Check navigation while paused and after
+   horizontally, or use the arrows: page numbers wrap at the ends. The page after the last data page
+   holds Lap, Pause/Resume and Stop; Stop must still ask for confirmation. Check navigation while paused and after
    leaving/reopening the activity. Verify readability while running and with long timers (> 1 hour).
 3. Compare current pace, average pace and lap pace; mark a lap and check only lap values reset. Check
    Metric and Imperial display units on separate runs. Cadence is steps/min, power is watts, elevation
@@ -321,6 +321,16 @@ Record the watch observations in a field report. No physical result for these st
    Without maximum HR or current HR it reads `--`. Missing/stale sensor values, including power without
    a compatible sensor, must also read `--`; no dropout may pause or stop recording. Power comes from
    a Stryd paired as **Pair Stryd** (F14).
+
+5. Choose run, lap, previous-lap and split fields for time/distance and min/avg/max HR, pace, speed,
+   cadence, elevation and (with a power sensor) power. Before the first completed lap, previous-lap
+   fields read `--`. Mark a lap away from a kilometre/mile boundary: lap fields reset and previous-lap
+   fields retain the finished values; split fields continue. Cross the next kilometre/mile: split
+   fields restart at the first distance sample past the boundary. Repeat with a structured workout:
+   splits must not advance its steps. Check 3/5/10 s pace/power smoothing, unknowns during sensor silence,
+   min/max elevation below sea level where available, and estimated steps from cadence. Pause for a
+   minute: timer/steps/distance exclude the pause while elapsed duration includes it. Check long labels
+   on the round display and verify the extra fields/order survive reopening.
 
 Record the reproduced Gear Tracker layout and actual readability/navigation observations in a field
 report. JVM/Robolectric coverage does not claim physical acceptance or bezel timing on the watch.

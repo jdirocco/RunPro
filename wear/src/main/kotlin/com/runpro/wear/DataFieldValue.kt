@@ -1,11 +1,18 @@
 package com.runpro.wear
 
 import com.runpro.core.model.DisplayUnits
+import com.runpro.core.model.Distance
+import com.runpro.core.model.Pace
+import com.runpro.core.model.Speed
+import com.runpro.core.recording.FieldKind
 import com.runpro.core.recording.RunState
+import com.runpro.core.recording.read
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
 
 /** Presentation only: use admitted engine values, including source silence and lap resets. */
 internal fun fieldValue(
@@ -15,41 +22,45 @@ internal fun fieldValue(
     zone: ZoneId = ZoneId.systemDefault()
 ): String {
     val settings = state.workoutSettings.runSettings
-    val lap = state.laps.lastOrNull()?.totals
-    return when (field) {
-        DataField.TIME -> clock(state.totals.timer)
-        DataField.LAP_TIME -> lapTime(state)
-        DataField.DISTANCE -> displayDistance(state.totals.distance, settings.units.distance)
-        DataField.CURRENT_PACE -> pace(state.current.pace, settings.units.distance)
-        DataField.AVERAGE_PACE -> pace(state.totals.averagePace, settings.units.distance)
-        DataField.LAP_PACE -> pace(lap?.averagePace, settings.units.distance)
-        DataField.CLOCK -> CLOCK_FORMAT.format(now.atZone(zone))
-        DataField.BATTERY -> state.resources.batteryPercent?.let { "$it%" } ?: NO_VALUE
-        else -> sensorValue(field, state) ?: NO_VALUE
+    return when (field.kind) {
+        FieldKind.HR_ZONE -> hrZone(state)?.toString() ?: NO_VALUE
+        FieldKind.PACE_ZONE -> paceZone(state)?.toString() ?: NO_VALUE
+        FieldKind.CLOCK -> CLOCK_FORMAT.format(now.atZone(zone))
+        FieldKind.BATTERY -> state.resources.batteryPercent?.let { "$it%" } ?: NO_VALUE
+        else -> field.read(state)?.let { numericValue(field.kind, it, settings.units) } ?: NO_VALUE
     }
 }
 
-private fun lapTime(state: RunState): String =
-    state.laps.lastOrNull()?.totals?.let { clock(it.timer) } ?: NO_VALUE
+private fun numericValue(kind: FieldKind, value: Double, units: DisplayUnits): String =
+    when (kind) {
+        FieldKind.TIME, FieldKind.ELAPSED_TIME, FieldKind.MOVING_TIME -> clock(value.seconds)
 
-private fun sensorValue(field: DataField, state: RunState): String? = when (field) {
-    DataField.HEART_RATE -> heartRate(state.current.heartRate)
+        FieldKind.DISTANCE -> displayDistance(Distance(value), units.distance)
 
-    DataField.HR_ZONE -> hrZone(state)?.toString()
+        FieldKind.PACE -> pace(Pace(value), units.distance)
 
-    DataField.PACE_ZONE -> paceZone(state)?.toString()
+        FieldKind.SPEED -> displaySpeed(Speed(value), units)
 
-    DataField.CADENCE -> state.current.cadence?.stepsPerMinute?.roundToInt()?.toString()
+        FieldKind.ELEVATION, FieldKind.ASCENT, FieldKind.DESCENT ->
+            (
+                if (units ==
+                    DisplayUnits.IMPERIAL
+                ) {
+                    value / METERS_PER_FOOT
+                } else {
+                    value
+                }
+                ).roundToInt().toString()
 
-    DataField.POWER -> state.current.power?.watts?.toString()
-
-    DataField.ELEVATION -> state.current.elevation?.let {
-        val imperial = state.workoutSettings.runSettings.units == DisplayUnits.IMPERIAL
-        (if (imperial) it.feet else it.meters).roundToInt().toString()
+        else -> value.roundToInt().toString()
     }
 
-    else -> null
-}
+private fun displaySpeed(speed: Speed, units: DisplayUnits): String = "%.1f".format(
+    Locale.getDefault(),
+    if (units == DisplayUnits.IMPERIAL) speed.milesPerHour else speed.kilometersPerHour
+)
+
+private const val METERS_PER_FOOT = 0.3048
 
 /** Five HR zones from configured Max HR or LTHR; unknown profile or 0 bpm stays unknown. */
 private fun hrZone(state: RunState): Int? {
