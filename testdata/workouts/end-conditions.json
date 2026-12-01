@@ -1,0 +1,101 @@
+{
+    "id": "end-conditions",
+    "name": "end-conditions",
+    "items": [
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 3600
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 600
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 30
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 3750
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 300
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 30
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 90
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "distance",
+                "meters": 400.0
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "distance",
+                "meters": 2000.0
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "distance",
+                "meters": 400.0
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "distance",
+                "meters": 1609.344
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "lap"
+            }
+        }
+    ]
+}

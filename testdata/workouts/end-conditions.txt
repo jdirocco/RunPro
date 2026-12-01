@@ -1,0 +1,17 @@
+Times
+- 1h
+- 10m
+- 30s
+- 1h2m30s
+- 5'
+- 30"
+- 1'30"
+
+Distances
+- 400mtr
+- 2km
+- 0.4km
+- 1mi
+
+Open step ended by the lap button
+- lap

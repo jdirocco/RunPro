@@ -16,6 +16,7 @@ Everything runs from the repository root: `/Users/juridirocco/development/RunPro
 | Invariants | `docs/RELIABILITY.md` | R1–R8: what can never break |
 | Field tests | `docs/FIELD_TESTING.md` + "Field report" issue template | Your runs on the watch, fed back to agents |
 | Watch setup (Italian) | `docs/it/CONFIGURAZIONE_OROLOGIO.md` | Developer options, Wi-Fi ADB, install, permissions, battery, strap |
+| Workout syntax | `docs/WORKOUT_SYNTAX.md` (Italian summary: `docs/it/ALLENAMENTI_STRUTTURATI.md`), fixtures in `testdata/workouts/` | Text format of structured workouts (intervals.icu-compatible) |
 | Handoff log | `docs/HANDOFF.md` | Notes between sessions |
 | CI | `.github/workflows/ci.yml` | Runs on every push to `main` and every PR: `./gradlew check :wear:assembleDebug` (tests, ktlint, detekt, lint). Artifacts: `wear-debug-apk` and `reports` (14 days) |
 

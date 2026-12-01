@@ -1,0 +1,87 @@
+{
+    "id": "repeat-forms",
+    "name": "repeat-forms",
+    "items": [
+        {
+            "type": "step",
+            "intensity": "warmup",
+            "end": {
+                "type": "time",
+                "seconds": 600
+            }
+        },
+        {
+            "type": "repeat",
+            "count": 4,
+            "steps": [
+                {
+                    "intensity": "active",
+                    "end": {
+                        "type": "distance",
+                        "meters": 400.0
+                    },
+                    "target": {
+                        "type": "pace",
+                        "fastestSecondsPerKm": 210.0,
+                        "slowestSecondsPerKm": 210.0
+                    }
+                },
+                {
+                    "name": "Rec",
+                    "intensity": "recovery",
+                    "end": {
+                        "type": "distance",
+                        "meters": 200.0
+                    }
+                }
+            ]
+        },
+        {
+            "type": "repeat",
+            "count": 2,
+            "steps": [
+                {
+                    "intensity": "active",
+                    "end": {
+                        "type": "distance",
+                        "meters": 3000.0
+                    },
+                    "target": {
+                        "type": "pace_zone",
+                        "low": 3,
+                        "high": 3
+                    }
+                },
+                {
+                    "name": "Recovery",
+                    "intensity": "recovery",
+                    "end": {
+                        "type": "lap"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 300
+            },
+            "target": {
+                "type": "hr_zone",
+                "low": 2,
+                "high": 2
+            }
+        },
+        {
+            "type": "step",
+            "name": "1x400mtr is a cue",
+            "intensity": "cooldown",
+            "end": {
+                "type": "time",
+                "seconds": 300
+            }
+        }
+    ]
+}

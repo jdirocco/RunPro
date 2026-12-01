@@ -1,0 +1,10 @@
+name: Heart rate targets
+
+- 10m Z2 HR
+- 10m Z2-Z3 HR
+- 10m 75-80% HR
+- 10m 75% HR
+- 10m 90-95% LTHR
+- 10m 150-160bpm
+- 10m <150bpm
+- 10m >170bpm

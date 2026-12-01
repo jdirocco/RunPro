@@ -1,0 +1,12 @@
+name: Threshold 3x2km
+
+Warmup
+- 15m Z2 HR
+
+Main Set 3x
+- 2km 4:05/km-4:15/km Pace
+- Recovery 90s Z1 HR
+
+Cooldown
+- 10m
+- lap

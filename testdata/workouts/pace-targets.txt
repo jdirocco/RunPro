@@ -1,0 +1,10 @@
+name: Pace targets
+
+- 1km Z3 Pace
+- 1km Z2-Z3 Pace
+- 1km 95-100% Pace
+- 1km 4:10/km Pace
+- 1km 4:05/km-4:15/km Pace
+- 1km 4:05-4:15/km Pace
+- 1km 5:00 Pace
+- 1mi 7:00/mi-7:20/mi Pace

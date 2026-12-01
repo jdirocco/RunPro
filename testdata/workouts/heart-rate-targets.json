@@ -1,0 +1,108 @@
+{
+    "id": "heart-rate-targets",
+    "name": "Heart rate targets",
+    "items": [
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 600
+            },
+            "target": {
+                "type": "hr_zone",
+                "low": 2,
+                "high": 2
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 600
+            },
+            "target": {
+                "type": "hr_zone",
+                "low": 2,
+                "high": 3
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 600
+            },
+            "target": {
+                "type": "hr_percent_max",
+                "low": 75.0,
+                "high": 80.0
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 600
+            },
+            "target": {
+                "type": "hr_percent_max",
+                "low": 75.0,
+                "high": 75.0
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 600
+            },
+            "target": {
+                "type": "hr_percent_lthr",
+                "low": 90.0,
+                "high": 95.0
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 600
+            },
+            "target": {
+                "type": "hr_bpm",
+                "min": 150,
+                "max": 160
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 600
+            },
+            "target": {
+                "type": "hr_bpm",
+                "max": 150
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 600
+            },
+            "target": {
+                "type": "hr_bpm",
+                "min": 170
+            }
+        }
+    ]
+}
