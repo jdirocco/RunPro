@@ -1,0 +1,45 @@
+# Allenamenti strutturati: come scriverli
+
+Guida breve per il proprietario. Il riferimento completo (in inglese) è `docs/WORKOUT_SYNTAX.md`.
+
+RunPro non ha un editor di allenamenti nell'app. Gli allenamenti si scrivono come testo nel formato di
+intervals.icu (oppure si importano come file FIT) e si condividono dal telefono all'orologio. Un
+allenamento di corsa scritto in intervals.icu con le forme qui sotto funziona senza modifiche.
+
+## Esempio
+
+```text
+name: Soglia 3x2km
+
+Riscaldamento
+- 15m Z2 HR
+
+Principale 3x
+- 2km 4:05/km-4:15/km Pace
+- Recupero 90s Z1 HR
+
+Defaticamento
+- 10m
+- lap
+```
+
+## Regole principali
+
+- `name: ...` (solo come prima riga) dà il nome all'allenamento; altrimenti si usa il nome del file.
+- Ogni passo è una riga che inizia con `- `: `- [testo] <fine> [obiettivo] [cadenza]`.
+- **Fine del passo**: tempo `1h`, `10m`, `30s`, `1h2m30s`, `5'`, `1'30"` (`m` = minuti!); distanza
+  `400mtr`, `2km`, `1mi`; `lap` = il passo finisce quando premi il tasto giro. Durante un allenamento
+  strutturato il tasto giro passa sempre al passo successivo.
+- **Obiettivi**: zona FC `Z2 HR`, `Z2-Z3 HR`; `75-80% HR` (della FC massima); `90-95% LTHR`; battiti
+  `150-160bpm`, `<150bpm`, `>170bpm`; zona di passo `Z3 Pace`; `95-100% Pace` (della velocità di soglia);
+  passo `4:10/km Pace`, `4:05/km-4:15/km Pace`, `5:00 Pace`.
+- **Cadenza**: `175-185spm`.
+- **Ripetute**: una riga `4x` oppure un titolo che finisce con ` 4x`; i passi successivi fino alla prima
+  riga vuota si ripetono. Un solo livello: niente ripetute dentro le ripetute.
+- **Intensità** (warm-up, attivo, recupero, riposo, defaticamento): dalle parole nel testo del passo o
+  nel titolo sopra: `riscaldamento`/`warmup`, `defaticamento`/`cooldown`, `recupero`/`recovery`/`rec`,
+  `riposo`/`pausa`/`rest`.
+- Zone e percentuali usano il profilo (FC max, LTHR, passo di soglia) all'inizio della corsa: se manca il
+  valore, l'anteprima mostra un avviso e il passo si corre senza obiettivo.
+- **Non supportati** (errore con numero di riga): rampe, obiettivi di potenza, `freeride`, prompt a tempo
+  `<!>`, ripetute annidate. Con un errore qualsiasi l'allenamento non viene caricato.

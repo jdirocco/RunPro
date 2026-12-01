@@ -405,6 +405,17 @@ from journals on crash recovery. `WorkoutFeedback` vibrates eight distinct wavef
 thread (R6); `AlertPopup` shows the latest alert for 4 s (tap to dismiss). Pre-run configuration
 lives under **Settings → Zones and alerts**. Decisions: ADR 0020.
 
+## Structured workouts (`:core:model`, #149)
+
+`com.runpro.core.model.workout` holds `StructuredWorkout(id, name, items)`: `WorkoutStep`s (cue,
+FIT intensity, end by time/distance/lap, optional target and cadence) and one-level `WorkoutRepeat`s.
+`WorkoutTextParser` reads intervals.icu-compatible text (`docs/WORKOUT_SYNTAX.md`) into a workout or a
+list of `(line, message)` errors, never a partial workout. Targets stay symbolic until
+`StepTarget.resolve(profile, hrZoneMethod)` makes them concrete with the ADR 0020 zones at run start.
+`expand()` unrolls repeats for the engine and previews; `IntervalWorkout.toStructuredWorkout()` converts
+the #24 template. `testdata/workouts/` is the conformance suite shared with the HTML editor.
+Decisions: ADR 0025.
+
 ## Diagnostics and sensor log (`:core:ble` / `:core:sync` / `:wear` diagnostics / `:mobile`, #20)
 
 ```

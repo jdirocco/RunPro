@@ -1,0 +1,15 @@
+name: Ripetute in salita
+
+Riscaldamento
+- 15m Z1-Z2 HR
+
+Salite 8x
+- Hill sprint 30s Z5 HR 180-190spm
+- Recupero jog down 90s
+- Pausa 15s
+
+- Strides 20s 175-185rpm
+- Rest 1m
+
+Defaticamento
+- Easy 10m <140bpm

@@ -1,0 +1,110 @@
+{
+    "id": "pace-targets",
+    "name": "Pace targets",
+    "items": [
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "distance",
+                "meters": 1000.0
+            },
+            "target": {
+                "type": "pace_zone",
+                "low": 3,
+                "high": 3
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "distance",
+                "meters": 1000.0
+            },
+            "target": {
+                "type": "pace_zone",
+                "low": 2,
+                "high": 3
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "distance",
+                "meters": 1000.0
+            },
+            "target": {
+                "type": "pace_percent_threshold",
+                "low": 95.0,
+                "high": 100.0
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "distance",
+                "meters": 1000.0
+            },
+            "target": {
+                "type": "pace",
+                "fastestSecondsPerKm": 250.0,
+                "slowestSecondsPerKm": 250.0
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "distance",
+                "meters": 1000.0
+            },
+            "target": {
+                "type": "pace",
+                "fastestSecondsPerKm": 245.0,
+                "slowestSecondsPerKm": 255.0
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "distance",
+                "meters": 1000.0
+            },
+            "target": {
+                "type": "pace",
+                "fastestSecondsPerKm": 245.0,
+                "slowestSecondsPerKm": 255.0
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "distance",
+                "meters": 1000.0
+            },
+            "target": {
+                "type": "pace",
+                "fastestSecondsPerKm": 300.0,
+                "slowestSecondsPerKm": 300.0
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "active",
+            "end": {
+                "type": "distance",
+                "meters": 1609.344
+            },
+            "target": {
+                "type": "pace",
+                "fastestSecondsPerKm": 260.97590073968024,
+                "slowestSecondsPerKm": 273.4033245844269
+            }
+        }
+    ]
+}

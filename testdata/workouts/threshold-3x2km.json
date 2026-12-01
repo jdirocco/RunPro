@@ -1,0 +1,65 @@
+{
+    "id": "threshold-3x2km",
+    "name": "Threshold 3x2km",
+    "items": [
+        {
+            "type": "step",
+            "intensity": "warmup",
+            "end": {
+                "type": "time",
+                "seconds": 900
+            },
+            "target": {
+                "type": "hr_zone",
+                "low": 2,
+                "high": 2
+            }
+        },
+        {
+            "type": "repeat",
+            "count": 3,
+            "steps": [
+                {
+                    "intensity": "active",
+                    "end": {
+                        "type": "distance",
+                        "meters": 2000.0
+                    },
+                    "target": {
+                        "type": "pace",
+                        "fastestSecondsPerKm": 245.0,
+                        "slowestSecondsPerKm": 255.0
+                    }
+                },
+                {
+                    "name": "Recovery",
+                    "intensity": "recovery",
+                    "end": {
+                        "type": "time",
+                        "seconds": 90
+                    },
+                    "target": {
+                        "type": "hr_zone",
+                        "low": 1,
+                        "high": 1
+                    }
+                }
+            ]
+        },
+        {
+            "type": "step",
+            "intensity": "cooldown",
+            "end": {
+                "type": "time",
+                "seconds": 600
+            }
+        },
+        {
+            "type": "step",
+            "intensity": "cooldown",
+            "end": {
+                "type": "lap"
+            }
+        }
+    ]
+}

@@ -1,0 +1,93 @@
+{
+    "id": "ripetute-in-salita",
+    "name": "Ripetute in salita",
+    "items": [
+        {
+            "type": "step",
+            "intensity": "warmup",
+            "end": {
+                "type": "time",
+                "seconds": 900
+            },
+            "target": {
+                "type": "hr_zone",
+                "low": 1,
+                "high": 2
+            }
+        },
+        {
+            "type": "repeat",
+            "count": 8,
+            "steps": [
+                {
+                    "name": "Hill sprint",
+                    "intensity": "active",
+                    "end": {
+                        "type": "time",
+                        "seconds": 30
+                    },
+                    "target": {
+                        "type": "hr_zone",
+                        "low": 5,
+                        "high": 5
+                    },
+                    "cadence": {
+                        "minSpm": 180,
+                        "maxSpm": 190
+                    }
+                },
+                {
+                    "name": "Recupero jog down",
+                    "intensity": "recovery",
+                    "end": {
+                        "type": "time",
+                        "seconds": 90
+                    }
+                },
+                {
+                    "name": "Pausa",
+                    "intensity": "rest",
+                    "end": {
+                        "type": "time",
+                        "seconds": 15
+                    }
+                }
+            ]
+        },
+        {
+            "type": "step",
+            "name": "Strides",
+            "intensity": "active",
+            "end": {
+                "type": "time",
+                "seconds": 20
+            },
+            "cadence": {
+                "minSpm": 175,
+                "maxSpm": 185
+            }
+        },
+        {
+            "type": "step",
+            "name": "Rest",
+            "intensity": "rest",
+            "end": {
+                "type": "time",
+                "seconds": 60
+            }
+        },
+        {
+            "type": "step",
+            "name": "Easy",
+            "intensity": "cooldown",
+            "end": {
+                "type": "time",
+                "seconds": 600
+            },
+            "target": {
+                "type": "hr_bpm",
+                "max": 140
+            }
+        }
+    ]
+}
