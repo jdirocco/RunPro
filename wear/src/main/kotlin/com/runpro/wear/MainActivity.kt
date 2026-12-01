@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -154,6 +155,18 @@ class MainActivity : ComponentActivity() {
             // The interactive screens keep their saved state (data page, stop confirmation) across ambient.
             val saved = rememberSaveableStateHolder()
             val display = ambient
+            // Swipe-to-dismiss is off (#142): the back button closes the open screen, the topmost first.
+            BackHandler(
+                enabled =
+                    showingDiagnostics || showingDataScreens || showingSettings || showingHistory
+            ) {
+                when {
+                    showingDiagnostics -> showingDiagnostics = false
+                    showingDataScreens -> showingDataScreens = false
+                    showingSettings -> showingSettings = false
+                    else -> showingHistory = false
+                }
+            }
             when {
                 display != null -> AmbientRunHost(runState, display)
 

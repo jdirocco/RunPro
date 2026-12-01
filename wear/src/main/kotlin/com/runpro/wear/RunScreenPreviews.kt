@@ -108,39 +108,23 @@ internal fun PreviewDataLayout(fields: List<DataField>, theme: DisplayTheme) {
 @Composable
 internal fun PreviewPausedControls(theme: DisplayTheme) {
     val state = previewRunState(phase = RunPhase.PAUSED)
-    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
     RunProTheme(theme) {
         RunProScaffold {
-            ScalingLazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(RunProSpacing.controlGap),
-                autoCentering = AutoCenteringParams(itemIndex = 0)
-            ) {
-                runItems(
-                    state = state,
-                    actions = SetupActions({}, {}, {}, {}, {}),
-                    screens = DataScreens.DEFAULT,
-                    askToStop = {}
-                )
-            }
+            RunScreen(
+                state = state,
+                actions = SetupActions({}, {}, {}, {}, {}),
+                screens = DataScreens.DEFAULT,
+                askToStop = {}
+            )
         }
     }
 }
 
 @Composable
 internal fun PreviewStopConfirmation(theme: DisplayTheme) {
-    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
     RunProTheme(theme) {
         RunProScaffold {
-            ScalingLazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(RunProSpacing.controlGap),
-                autoCentering = AutoCenteringParams(itemIndex = 0)
-            ) {
-                confirmStopItems(stop = {}, keepRunning = {})
-            }
+            ConfirmStopScreen(stop = {}, keepRunning = {})
         }
     }
 }

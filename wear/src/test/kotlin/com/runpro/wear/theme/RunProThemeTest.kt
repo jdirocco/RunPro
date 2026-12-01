@@ -9,10 +9,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -240,7 +242,7 @@ class RunProThemeTest {
 
     @Test
     @Config(sdk = [34], qualifiers = "w227dp-h1200dp")
-    fun `essential run controls meet 48dp touch targets and are spaced apart`() {
+    fun `essential run controls are three large wedges that never overlap`() {
         val setup = SetupState(
             ServicePermissions.readiness(emptySet()),
             emptyList(),
@@ -255,24 +257,19 @@ class RunProThemeTest {
                 actions = SetupActions({}, {}, {}, {}, {})
             )
         }
-        val lap = compose.onNodeWithTag("control-lap").assertHeightIsAtLeast(48.dp)
-            .getUnclippedBoundsInRoot()
-        val pause = compose.onNodeWithTag("control-pause").assertHeightIsAtLeast(48.dp)
-            .getUnclippedBoundsInRoot()
-        val stop = compose.onNodeWithTag("control-stop").assertHeightIsAtLeast(48.dp)
-            .getUnclippedBoundsInRoot()
-
-        assertTrue("Lap height >= 48dp", lap.height >= 48.dp)
-        assertTrue("Pause height >= 48dp", pause.height >= 48.dp)
-        assertTrue("Stop height >= 48dp", stop.height >= 48.dp)
-        assertTrue(
-            "Gap between Lap and Pause must prevent stray taps (gap=${pause.top - lap.bottom})",
-            pause.top - lap.bottom >= 8.dp
-        )
-        assertTrue(
-            "Gap between Pause and Stop must prevent stray taps (gap=${stop.top - pause.bottom})",
-            stop.top - pause.bottom >= 8.dp
-        )
+        compose.onNodeWithTag("previous-page").performClick()
+        val bounds = listOf("control-pause", "control-stop", "control-lap").map {
+            compose.onNodeWithTag(it).assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+                .getUnclippedBoundsInRoot()
+        }
+        // Wedge labels sit in different thirds of the circle: no two targets touch.
+        bounds.forEachIndexed { i, one ->
+            bounds.drop(i + 1).forEach { other ->
+                val apart = one.bottom <= other.top || other.bottom <= one.top ||
+                    one.right <= other.left || other.right <= one.left
+                assertTrue("Controls must not overlap: $one / $other", apart)
+            }
+        }
     }
 
     @Test

@@ -178,14 +178,23 @@ può leggere dall'app: RunPro te la ricorda finché non tocchi **Fatto, controll
    può metterla da solo in **Applicazioni in sospensione** (successo nella prova di #10). Toglila
    (**⋮ → Rimuovi**) e aggiungila ad **Applicazioni mai in sospensione**.
 
-**Come si registra una corsa.** Tocca **Preparati**: RunPro cerca il GPS e il battito e mostra se sono
-pronti (**GPS: pronto** appena il GPS dell'orologio o la posizione fusa hanno il segnale). Aspetta
-**GPS: pronto** e tocca **Avvia** (puoi avviare anche prima: la distanza parte quando arriva il GPS) oppure
+**La Home.** Un cerchio diviso in quattro spicchi, senza scorrimento: **Allenamento** (in alto),
+**Sensori** (a destra), **Cronologia** (in basso) e **Impostazioni** (a sinistra), con **Preparati** al
+centro. Finché manca qualche controllo iniziale (batteria, posizione in background) compare un pallino
+giallo in alto che lo apre. Lo scorrimento orizzontale non fa più uscire dall'app: per tornare indietro
+usa il tasto inferiore dell'orologio.
+
+**Come si registra una corsa.** Tocca **Preparati**: RunPro cerca il GPS e il battito e mostra due icone
+colorate (verde pronto, giallo in ricerca, rosso non disponibile) con sotto la parola, per esempio
+**pronto** sotto il GPS appena il GPS dell'orologio o la posizione fusa hanno il segnale. Aspetta
+il GPS pronto e tocca **Avvia** (puoi avviare anche prima: la distanza parte quando arriva il GPS) oppure
 **Indietro** per rinunciare. Se dopo **Preparati** non tocchi **Avvia** entro 10 minuti, RunPro
 rinuncia da solo: spegne GPS e notifica per non scaricare la batteria (una corsa avviata non viene mai
-interrotta). Durante la corsa vedi tempo, distanza, passo e battito, con **Giro**,
-**Pausa**/**Riprendi** e **Stop**. Stop chiede conferma: **Continua a correre** è la prima scelta, la corsa
-si ferma solo con **Ferma e salva**. Alla fine il riepilogo mostra i totali e **Salvata**; se mostra
+interrotta). Durante la corsa vedi tempo, distanza, passo e battito; la pagina dopo
+l'ultima pagina dati (o una freccia indietro dalla prima) è il cerchio dei comandi in tre spicchi:
+**Pausa**/**Riprendi** in alto, **Stop** in basso a destra, **Giro** in basso a sinistra (spento in pausa),
+e al centro **Diagnostica**. Stop chiede conferma in un cerchio diviso a metà: **Continua a correre**
+sopra, **Ferma e salva** sotto; la corsa si ferma solo con **Ferma e salva**. Alla fine il riepilogo mostra i totali e **Salvata**; se mostra
 **Non salvata**, apri una issue **Field report**.
 
 **Durante una corsa** RunPro mostra un'icona sul quadrante (Ongoing Activity) con il tempo che scorre:
@@ -262,7 +271,8 @@ la prova F1/F2 dell’issue #22.
 
 ### Giri automatici e ripetute
 
-Prima di **Preparati**, il pulsante **Allenamento** alterna corsa libera e ripetute. Nella corsa libera,
+Prima di **Preparati**, apri **Allenamento** dalla Home: il primo pulsante alterna corsa libera e
+ripetute; nella stessa schermata ci sono anche l'IMU e **Schermate dati**. Nella corsa libera,
 **Giro automatico** passa fra 500 m, 1000 m (predefinito), 2000 m e disattivato. Il giro manuale non
 sposta il prossimo chilometro automatico. Un riepilogo mostra distanza e tempo del giro per cinque
 secondi; puoi chiuderlo toccandolo.
@@ -321,7 +331,8 @@ La prova fisica è la sezione *Settings check (#27)* in `docs/FIELD_TESTING.md`.
 (letto ogni 5 secondi; più vicino a 0 è più forte, sotto circa −90 dBm il collegamento è debole), quante
 volte è caduto e quante si è ricollegato; per ogni fonte quanto tempo fa è arrivato l'ultimo dato
 (**Silenzioso** dopo 5 secondi senza dati) e l'ultimo evento (per esempio `gps_lost`). Si apre da
-**Impostazioni**, e durante **Preparati** e la corsa dal pulsante **Diagnostica** in fondo alla schermata:
+**Impostazioni**, durante **Preparati** dal pulsante **Diagnostica** e durante la corsa dal centro del
+cerchio dei comandi:
 guardarla non cambia la registrazione.
 
 RunPro tiene sempre un **log dei sensori** sull'orologio (`files/sensor-log`, al massimo circa 2 MB, i file
@@ -342,7 +353,7 @@ Per controllare le tracce sul Mac, dalla cartella di RunPro, dopo aver estratto 
 
 ### Schermate dati
 
-Prima di **Preparati**, apri **Schermate dati**. Scegli una pagina, poi un campo numerato per cambiarlo.
+Prima di **Preparati**, apri **Allenamento → Schermate dati**. Scegli una pagina, poi un campo numerato per cambiarlo.
 **Aggiungi campo** e **Rimuovi ultimo campo** scelgono il numero di campi (da 1 a 5); puoi aggiungere
 fino a 10 pagine, rimuoverle e spostarle prima o dopo. Le modifiche si salvano subito e restano dopo
 la riapertura dell'app. Puoi ricreare la disposizione di Gear Tracker scegliendo lo stesso ordine.
@@ -350,9 +361,8 @@ la riapertura dell'app. Puoi ricreare la disposizione di Gear Tracker scegliendo
 Durante la corsa, la ghiera, uno scorrimento orizzontale o le frecce cambiano pagina, anche in pausa.
 Dopo l'ultima pagina si torna alla prima. I numeri usano cifre a larghezza fissa (così tempo e passo
 non saltano da un secondo all'altro) e, quando le zone sono impostate, una sottile barra colorata
-sotto FC o passo indica subito la zona attiva. Scorri verticalmente per raggiungere i pulsanti ben
-distanziati di **Giro**, **Pausa**/**Riprendi** e **Stop** (con conferma); in pausa compare un
-riquadro evidente in alto. Avvisi e riepiloghi di giro compaiono a pieno schermo ad alto contrasto
+sotto FC o passo indica subito la zona attiva. L'ultima pagina è il cerchio dei comandi **Pausa**/**Riprendi**,
+**Stop** (con conferma) e **Giro**; in pausa compare un riquadro evidente in alto. Avvisi e riepiloghi di giro compaiono a pieno schermo ad alto contrasto
 e si chiudono con un tocco.
 Il tempo e il tempo giro escludono le pause; passo medio e passo giro usano tempo e distanza relativi.
 La quota è l'altitudine in m o ft, la cadenza è in passi/min, la potenza in W, l'ora locale in formato

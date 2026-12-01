@@ -63,7 +63,7 @@ class DataPageTest {
     }
 
     @Test
-    fun `embedded pages receive rotary focus and vertical swipes still reach run controls`() {
+    fun `embedded pages receive rotary focus and the page after the data holds the run controls`() {
         val commands = mutableListOf<ServiceCommand>()
         val setup = SetupState(ServicePermissions.readiness(emptySet()), emptyList(), false)
         compose.setContent {
@@ -77,8 +77,10 @@ class DataPageTest {
         compose.onNodeWithTag("data-page").performRotaryScrollInput {
             rotateToScrollVertically(20f)
         }
-        compose.onNodeWithText("2 / 3").assertIsDisplayed()
-        compose.onRoot().performTouchInput { swipeUp() }
+        compose.onNodeWithText("2 / 4").assertIsDisplayed()
+        compose.onNodeWithTag("next-page").performClick()
+        compose.onNodeWithTag("next-page").performClick()
+        compose.onNodeWithText("4 / 4").assertIsDisplayed()
         compose.onNodeWithText("Pause").assertIsDisplayed().performClick()
         assertEquals(listOf(ServiceCommand.PAUSE), commands)
     }

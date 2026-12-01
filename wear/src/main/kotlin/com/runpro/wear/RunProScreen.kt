@@ -1,16 +1,35 @@
 package com.runpro.wear
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.AutoCenteringParams
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
@@ -34,9 +53,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The one screen of the app, by phase of the run: start (setup checks, then warm-up), warm-up with GPS and
- * heart-rate readiness, run, stop confirmation, summary. Only reads the service state (R6) and sends
- * commands; nothing here can stop a run without the confirmation.
+ * The one screen of the app, by phase of the run: Home (or the setup checks it still needs), warm-up with GPS
+ * and heart-rate readiness, run, stop confirmation, summary. Every phase is a fixed screen that fits the round
+ * display (#142); only the occasional setup and workout lists scroll. Only reads the service state (R6) and
+ * sends commands; nothing here can stop a run without the confirmation.
  */
 @Composable
 fun RunProScreen(
@@ -58,128 +78,71 @@ fun RunProScreen(
     val runKey = state.run?.id?.value.orEmpty()
     var summaryDismissed by rememberSaveable(runKey) { mutableStateOf(false) }
     var confirmingStop by rememberSaveable(runKey) { mutableStateOf(false) }
-    val screenKey = runScreenKey(state.phase, confirmingStop, summaryDismissed)
-    val listState = key(runKey, screenKey) {
-        rememberScalingLazyListState(initialCenterItemIndex = 0)
-    }
-    val itemGap = if (screenKey == "run" || screenKey == "confirm") {
-        RunProSpacing.controlGap
-    } else {
-        RunProSpacing.sm
-    }
     RunProTheme(theme = setup.workoutSettings.runSettings.theme) {
         RunProScaffold {
-            ScalingLazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(itemGap),
-                autoCentering = AutoCenteringParams(itemIndex = 0),
-                rotaryScrollableBehavior = if (screenKey == "run") {
-                    null
-                } else {
-                    RotaryScrollableDefaults.behavior(listState)
-                }
-            ) {
-                phaseItems(
-                    state = state,
-                    status = status,
-                    setup = setup,
+            when (state.phase) {
+                RunPhase.IDLE -> HomeHost(setup, actions)
+
+                RunPhase.PREPARING -> WarmUpScreen(
+                    status,
+                    state,
                     actions = actions,
-                    screens = screens,
-                    batteryUse = batteryUse,
-                    confirmingStop = confirmingStop,
-                    summaryDismissed = summaryDismissed,
-                    onConfirmStopChange = { confirmingStop = it },
-                    onDismissSummary = { summaryDismissed = true }
+                    countdownSeconds = setup.workoutSettings.runSettings.countdownSeconds,
+                    strapPaired = setup.strapPaired
                 )
+
+                RunPhase.RUNNING, RunPhase.PAUSED -> if (confirmingStop) {
+                    BackHandler { confirmingStop = false }
+                    ConfirmStop(
+                        state,
+                        stop = {
+                            confirmingStop = false
+                            actions.command(ServiceCommand.STOP)
+                        },
+                        keepRunning = { confirmingStop = false }
+                    )
+                } else {
+                    RunScreen(state, actions, screens, askToStop = { confirmingStop = true })
+                }
+
+                RunPhase.STOPPED -> if (summaryDismissed) {
+                    HomeHost(setup, actions)
+                } else {
+                    SummaryScreen(state, batteryUse, done = { summaryDismissed = true })
+                }
             }
             if (!confirmingStop) RunOverlays(state)
         }
     }
 }
 
-@Suppress("LongParameterList")
-private fun ScalingLazyListScope.phaseItems(
-    state: RunState,
-    status: ExerciseStatus,
-    setup: SetupState,
-    actions: SetupActions,
-    screens: DataScreens,
-    batteryUse: BatteryUse?,
-    confirmingStop: Boolean,
-    summaryDismissed: Boolean,
-    onConfirmStopChange: (Boolean) -> Unit,
-    onDismissSummary: () -> Unit
-) {
-    when (state.phase) {
-        RunPhase.IDLE -> startItems(setup, actions)
-
-        RunPhase.PREPARING -> warmUpItems(
-            status,
-            state,
-            actions = actions,
-            strapPaired = setup.strapPaired,
-            countdownSeconds = setup.workoutSettings.runSettings.countdownSeconds
-        )
-
-        RunPhase.RUNNING, RunPhase.PAUSED -> if (confirmingStop) {
-            resourceItems(state, beforeStart = false)
-            confirmStopItems(
-                stop = {
-                    onConfirmStopChange(false)
-                    actions.command(ServiceCommand.STOP)
-                },
-                keepRunning = { onConfirmStopChange(false) }
-            )
-        } else {
-            runItems(state, actions, screens, askToStop = { onConfirmStopChange(true) })
-        }
-
-        RunPhase.STOPPED -> if (summaryDismissed) {
-            startItems(setup, actions)
-        } else {
-            summaryItems(state, batteryUse, done = onDismissSummary)
+@Composable
+private fun ConfirmStop(state: RunState, stop: () -> Unit, keepRunning: () -> Unit) {
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        ResourceNotices(state, beforeStart = false)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            ConfirmStopScreen(stop = stop, keepRunning = keepRunning)
         }
     }
 }
 
-private fun runScreenKey(
-    phase: RunPhase,
-    confirmingStop: Boolean,
-    summaryDismissed: Boolean
-): String = when {
-    confirmingStop -> "confirm"
-    summaryDismissed -> "setup"
-    phase == RunPhase.RUNNING || phase == RunPhase.PAUSED -> "run"
-    else -> phase.name
+/** The few screens that are still lists (#144 pages them too): rotary scrolls, Back closes. */
+@Composable
+internal fun ListScreen(back: (() -> Unit)?, items: ScalingLazyListScope.() -> Unit) {
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
+    ScalingLazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(RunProSpacing.sm),
+        autoCentering = AutoCenteringParams(itemIndex = 0),
+        rotaryScrollableBehavior = RotaryScrollableDefaults.behavior(listState)
+    ) {
+        items()
+        if (back != null) item { QuietButton(stringResource(R.string.warmup_cancel), back) }
+    }
 }
 
-private fun ScalingLazyListScope.startItems(setup: SetupState, actions: SetupActions) {
-    item {
-        Text(
-            stringResource(R.string.app_name),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-    }
-    permissionItems(setup, actions)
-    batteryItems(setup.advice, actions)
-    workoutSetup(setup.workoutSettings, actions.configureWorkout)
-    item { ImuButton(setup.imuMode, actions.configureImu) }
-    if (setup.readiness.canStart) {
-        item {
-            WideButton(stringResource(R.string.run_get_ready)) {
-                actions.command(ServiceCommand.PREPARE)
-            }
-        }
-    }
-    item { QuietButton(stringResource(R.string.data_screens_title), actions.openDataScreens) }
-    item { QuietButton(stringResource(R.string.settings_title), actions.openSettings) }
-    item { QuietButton(stringResource(R.string.sensors_open), actions.openSensors) }
-    item { QuietButton(stringResource(R.string.history_title), actions.openHistory) }
-}
-
-private fun ScalingLazyListScope.permissionItems(setup: SetupState, actions: SetupActions) {
+internal fun ScalingLazyListScope.permissionItems(setup: SetupState, actions: SetupActions) {
     val readiness = setup.readiness
     if (readiness.missingForeground.isNotEmpty()) {
         item { Paragraph(stringResource(R.string.setup_permissions_intro)) }
@@ -199,7 +162,7 @@ private fun ScalingLazyListScope.permissionItems(setup: SetupState, actions: Set
     }
 }
 
-private fun ScalingLazyListScope.batteryItems(advice: List<BatteryAdvice>, actions: SetupActions) {
+internal fun ScalingLazyListScope.batteryItems(advice: List<BatteryAdvice>, actions: SetupActions) {
     if (BatteryAdvice.ALLOW_UNRESTRICTED_BATTERY in advice) {
         // No button: the watch has no settings screen for this (field bug #10), only adb.
         item { Paragraph(stringResource(R.string.setup_battery_unrestricted)) }

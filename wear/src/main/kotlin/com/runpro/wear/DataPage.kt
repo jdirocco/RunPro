@@ -30,7 +30,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,27 +49,30 @@ import com.runpro.wear.theme.metricValueStyle
 import kotlin.math.abs
 import kotlin.math.min
 
-/** One complete page fits together; vertical touch scrolling reaches the existing run controls. */
+/**
+ * One complete page fits together. Pages change by swipe, rotary or the arrows, never by scrolling; an optional
+ * [controls] page follows the data pages (the radial Pause / Lap / Stop screen) and is reached the same way.
+ */
 @Composable
-internal fun DataPage(state: RunState, screens: DataScreens) {
+internal fun DataPage(
+    state: RunState,
+    screens: DataScreens,
+    modifier: Modifier = Modifier,
+    controls: (@Composable () -> Unit)? = null
+) {
     var page by rememberSaveable(state.run?.id?.value) { mutableIntStateOf(0) }
-    val selected = page.coerceIn(screens.pages.indices)
+    val total = screens.pages.size + if (controls != null) 1 else 0
+    val selected = page.coerceIn(0, total - 1)
     val focus = remember { FocusRequester() }
     val rotary = remember { RotaryPages() }
-    val change = remember(screens.pages.size) {
+    val change = remember(total) {
         { direction: Int ->
-            page =
-                Math.floorMod(page.coerceIn(screens.pages.indices) + direction, screens.pages.size)
+            page = Math.floorMod(page.coerceIn(0, total - 1) + direction, total)
         }
     }
-    val height = (LocalConfiguration.current.screenHeightDp * PAGE_HEIGHT_FRACTION).coerceAtMost(
-        MAX_PAGE_HEIGHT
-    ).dp
     LaunchedEffect(Unit) { focus.requestFocus() }
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(height)
+        modifier = modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .testTag("data-page")
             .onRotaryScrollEvent {
@@ -79,7 +81,7 @@ internal fun DataPage(state: RunState, screens: DataScreens) {
             }
             .focusRequester(focus)
             .focusable()
-            .pointerInput(selected, screens) {
+            .pointerInput(selected, total) {
                 var drag = 0f
                 detectHorizontalDragGestures(
                     onDragStart = { drag = 0f },
@@ -96,8 +98,14 @@ internal fun DataPage(state: RunState, screens: DataScreens) {
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        DataGrid(screens.pages[selected], state, Modifier.weight(1f))
-        PageNavigation(selected, screens.pages.size, change)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (selected < screens.pages.size) {
+                DataGrid(screens.pages[selected], state, Modifier.fillMaxSize())
+            } else {
+                controls?.invoke()
+            }
+        }
+        PageNavigation(selected, total, change)
     }
 }
 
@@ -313,8 +321,6 @@ internal class RotaryPages {
     }
 }
 
-private const val PAGE_HEIGHT_FRACTION = 0.88f
-private const val MAX_PAGE_HEIGHT = 280f
 private const val SWIPE_DISTANCE = 24
 private const val ROTARY_INTERVAL_MS = 250
 private const val GRID_HORIZONTAL_PADDING = 10

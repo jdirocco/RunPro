@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A tall screen, so every item of the scrolling column is composed. */
+/** A tall screen, so every item of the workout and setup lists is composed. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w400dp-h2000dp")
 class RunProScreenTest {
@@ -48,6 +48,7 @@ class RunProScreenTest {
     private val commands = mutableListOf<ServiceCommand>()
     private var historyOpened = 0
     private var dataScreensOpened = 0
+    private var diagnosticsOpened = 0
     private val runState = MutableStateFlow(RunState())
     private val exercise = MutableStateFlow(ExerciseStatus())
     private var strapPaired = false
@@ -67,7 +68,8 @@ class RunProScreenTest {
             {},
             commands::add,
             openHistory = { historyOpened++ },
-            openDataScreens = { dataScreensOpened++ }
+            openDataScreens = { dataScreensOpened++ },
+            openDiagnostics = { diagnosticsOpened++ }
         )
         compose.setContent { RunProScreen(setup, runState, exercise, actions, location) }
     }
@@ -76,13 +78,72 @@ class RunProScreenTest {
 
     private fun shows(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
 
+    private fun sensor(description: String) =
+        compose.onNodeWithContentDescription(description).assertIsDisplayed()
+
+    /** The radial controls are the page after the last data page: one step back from the first. */
+    private fun controls() = compose.onNodeWithContentDescription("Previous page").performClick()
+
     @Test
     fun `data screen configuration is available before a run and absent while recording`() {
         show()
+        click("Workout")
         click("Data screens")
         assertEquals(1, dataScreensOpened)
         runState.value = running()
         compose.onNodeWithText("Data screens").assertDoesNotExist()
+    }
+
+    @Test
+    fun `home is one circle with workout, sensors, history and settings around get ready`() {
+        var sensors = 0
+        var settings = 0
+        val setup = SetupState(
+            ServicePermissions.readiness(RunPermission.entries.toSet()),
+            advice = emptyList(),
+            backgroundLocationSkipped = false
+        )
+        val actions = SetupActions(
+            {},
+            {},
+            {},
+            {},
+            commands::add,
+            openHistory = { historyOpened++ },
+            openSettings = { settings++ },
+            openSensors = { sensors++ }
+        )
+        compose.setContent { RunProScreen(setup, runState, exercise, actions, location) }
+        click("Sensors")
+        click("History")
+        click("Settings")
+        assertEquals(listOf(1, 1, 1), listOf(sensors, historyOpened, settings))
+        compose.onNodeWithContentDescription("Setup checks").assertDoesNotExist()
+        click("Workout")
+        shows("Auto lap: 1000 m")
+        click("Back")
+        shows("Get ready")
+    }
+
+    @Test
+    fun `without the run permissions home shows only the setup checks`() {
+        val setup = SetupState(
+            ServicePermissions.readiness(emptySet()),
+            advice = emptyList(),
+            backgroundLocationSkipped = false
+        )
+        compose.setContent {
+            RunProScreen(
+                setup,
+                runState,
+                exercise,
+                SetupActions({
+                }, {}, {}, {}, commands::add),
+                location
+            )
+        }
+        shows("Allow")
+        compose.onNodeWithText("Get ready").assertDoesNotExist()
     }
 
     @Test
@@ -97,11 +158,11 @@ class RunProScreenTest {
         runState.value = RunState(phase = RunPhase.PREPARING)
         exercise.value = ExerciseStatus(gps = Readiness.WAITING, heartRate = Readiness.READY)
         show()
-        shows("GPS: searching")
+        sensor("GPS: searching")
         location.value = LocationStatus(readiness = Readiness.READY)
-        shows("GPS: ready")
+        sensor("GPS: ready")
         location.value = LocationStatus(readiness = Readiness.WAITING)
-        shows("GPS: searching")
+        sensor("GPS: searching")
     }
 
     @Test
@@ -110,10 +171,10 @@ class RunProScreenTest {
         exercise.value = ExerciseStatus(gps = Readiness.WAITING, heartRate = Readiness.READY)
         show()
 
-        shows("GPS: searching")
-        shows("Heart rate: ready")
+        sensor("GPS: searching")
+        sensor("Heart rate: ready")
         exercise.value = exercise.value.copy(gps = Readiness.READY)
-        shows("GPS: ready")
+        sensor("GPS: ready")
 
         click("Start")
         click("Back")
@@ -169,17 +230,22 @@ class RunProScreenTest {
     fun `lap and pause go to the service`() {
         runState.value = running()
         show()
+        controls()
         click("Lap")
         click("Pause")
         assertEquals(listOf(ServiceCommand.LAP, ServiceCommand.PAUSE), commands)
+        compose.onNodeWithContentDescription("Diagnostics").performClick()
+        assertEquals(1, diagnosticsOpened)
     }
 
     @Test
-    fun `a paused run resumes and has no lap button`() {
+    fun `a paused run resumes and its lap wedge does nothing`() {
         runState.value = running().copy(phase = RunPhase.PAUSED)
         show()
         shows("Paused")
-        compose.onNodeWithText("Lap").assertDoesNotExist()
+        controls()
+        click("Lap")
+        assertEquals(emptyList<ServiceCommand>(), commands)
         click("Resume")
         assertEquals(listOf(ServiceCommand.RESUME), commands)
     }
@@ -189,12 +255,14 @@ class RunProScreenTest {
         runState.value = running()
         show()
 
+        controls()
         click("Stop")
         shows("Stop and save the run?")
         assertEquals(emptyList<ServiceCommand>(), commands)
 
         click("Keep running")
         shows("25:00")
+        controls()
         click("Stop")
         click("Stop and save")
         assertEquals(listOf(ServiceCommand.STOP), commands)

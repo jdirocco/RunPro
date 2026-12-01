@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,6 +71,18 @@ internal fun QuietButton(label: String, onClick: () -> Unit) {
     }
 }
 
+/** A smaller secondary button for fixed screens where every row counts. */
+@Composable
+internal fun CompactButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = COMPACT_BUTTON_HEIGHT.dp),
+        contentPadding = PaddingValues(horizontal = RunProSpacing.sm, vertical = RunProSpacing.xs)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    }
+}
+
 /**
  * High-contrast, ergonomic in-run control button (>= 52 dp touch target, flat geometric border,
  * lightweight vector icon) designed for sweaty fingers and moving arms.
@@ -119,20 +132,28 @@ internal fun StatusBanner(
     accentColor: Color,
     containerColor: Color,
     contentColor: Color,
-    tag: String? = null
+    tag: String? = null,
+    compact: Boolean = false
 ) {
     val base = Modifier
         .fillMaxWidth()
         .background(containerColor, MaterialTheme.shapes.medium)
         .border(RunProSpacing.accentBorder, accentColor, MaterialTheme.shapes.medium)
-        .padding(horizontal = RunProSpacing.md, vertical = RunProSpacing.sm)
+        .padding(
+            horizontal = if (compact) RunProSpacing.sm else RunProSpacing.md,
+            vertical = if (compact) RunProSpacing.xs else RunProSpacing.sm
+        )
     Box(
         modifier = if (tag != null) base.testTag(tag) else base,
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.titleSmall,
+            style = if (compact) {
+                MaterialTheme.typography.labelMedium
+            } else {
+                MaterialTheme.typography.titleSmall
+            },
             color = contentColor,
             textAlign = TextAlign.Center
         )
@@ -140,30 +161,32 @@ internal fun StatusBanner(
 }
 
 @Composable
-internal fun ResourceBanner(text: String, critical: Boolean) {
+internal fun ResourceBanner(text: String, critical: Boolean, compact: Boolean = false) {
     val palette = RunProTheme.palette
     StatusBanner(
         text = text,
         accentColor = if (critical) palette.danger else palette.warning,
         containerColor = if (critical) palette.dangerContainer else palette.warningContainer,
-        contentColor = if (critical) palette.onDangerContainer else palette.onWarningContainer
+        contentColor = if (critical) palette.onDangerContainer else palette.onWarningContainer,
+        compact = compact
     )
 }
 
 @Composable
-internal fun SummaryMetric(value: String, unit: String) {
-    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+internal fun SummaryMetric(value: String, unit: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             value,
-            style = MaterialTheme.typography.displaySmall,
+            style = MaterialTheme.typography.numeralSmall,
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
             unit,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = RunProTheme.palette.labelMuted
         )
     }
 }
 
 private const val CONTROL_ICON_SIZE = 18
+private const val COMPACT_BUTTON_HEIGHT = 40

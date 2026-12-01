@@ -16,7 +16,7 @@ class MainActivityTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun launcherDisplaysRunPro() {
-        compose.onNodeWithText("RunPro").assertIsDisplayed()
+    fun launcherDisplaysHome() {
+        compose.onNodeWithText("Get ready").assertIsDisplayed()
     }
 }
