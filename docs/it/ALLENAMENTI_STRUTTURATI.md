@@ -46,7 +46,8 @@ Defaticamento
   gli avvisi FC/passo usano i limiti del passo al posto di quelli generali (l'altra metrica non avvisa);
   senza obiettivo, o a fine allenamento, tornano i limiti generali. Vibrazione 3-2-1 negli ultimi tre
   secondi dei passi a tempo e a 45, 30 e 15 m dalla fine dei passi a distanza. Finiti i passi la corsa
-  continua a registrare finché premi **Stop**. I giri del file FIT hanno l'intensità del passo.
+  continua a registrare finché premi **Stop**. I giri del file FIT hanno l'intensità del passo e il
+  file contiene anche l'allenamento (passi, ripetute e obiettivi calcolati all'avvio).
 - **Non supportati** (errore con numero di riga): rampe, obiettivi di potenza, `freeride`, prompt a tempo
   `<!>`, ripetute annidate. Con un errore qualsiasi l'allenamento non viene caricato.
 

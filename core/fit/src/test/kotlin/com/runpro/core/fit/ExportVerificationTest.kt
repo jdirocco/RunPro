@@ -8,10 +8,13 @@ import com.runpro.core.model.DistanceSample
 import com.runpro.core.model.IntervalTarget
 import com.runpro.core.model.IntervalWorkout
 import com.runpro.core.model.LapTrigger
+import com.runpro.core.model.Pace
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunId
+import com.runpro.core.model.RunSettings
 import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.StopReason
+import com.runpro.core.model.UserProfile
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.model.workout.StepIntensity
 import com.runpro.core.recording.EngineInput
@@ -453,6 +456,20 @@ class ExportVerificationTest {
         val every = dir.resolve("every.journal")
         everyRecordJournal(every)
         FitExporter.export(every, out.resolve("every-record.fit"))
+        // Structured run with laps, workout and workout_step messages (#160), targets resolved.
+        val structured = dir.resolve("structured.journal")
+        recordJournal(
+            SyntheticTraces.structured(),
+            listOf(lap(SyntheticTraces.STRUCTURED_LAP_PRESS_SECONDS.toDouble()), stop(2640.0)),
+            structured,
+            settings = WorkoutSettings(
+                structuredWorkout = SyntheticTraces.structuredWorkout,
+                runSettings = RunSettings(
+                    profile = UserProfile(maxHeartRate = 190, thresholdPace = Pace(270.0))
+                )
+            )
+        )
+        FitExporter.export(structured, out.resolve("structured-workout.fit"))
         assertTrue(out.resolve("easy-run-30min.fit").exists())
     }
 

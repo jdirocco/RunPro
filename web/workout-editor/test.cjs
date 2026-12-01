@@ -136,9 +136,37 @@ test('completions and snippets parse', () => {
   }
 });
 
+test('highlight preserves source characters and empty lines in the editing layer', () => {
+  const source='Warmup\n\t- Easy 1m Z2 HR\n\n- lap\n';
+  const highlighted=api.highlight(source,[{line:4,message:'Bad'}]);
+  assert.ok(highlighted.includes('data-line="4"'), 'Line numbers belong to their source lines');
+  const text=highlighted.replace(/<\/span>(?=<span class="source-line)/g,'\n').replace(/<[^>]+>/g,'').replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&');
+  assert.equal(text,source);
+  assert.equal((highlighted.match(/class="source-line/g)||[]).length,5);
+});
+test('caret completion replaces the whole token, including a suffix after the caret', () => {
+  for (const [source,pos,choice,expected] of [
+    ['- 10mi',4,'mtr','- 10mtr'],
+    ['- 1m Z2 HR',7,'Z3 Pace','- 1m Z3 Pace'],
+    ['- 1m Z2 H',9,'HR','- 1m Z2 HR'],
+    ['- 1m 90-95% LTHR',11,'% Pace','- 1m 90-95% Pace'],
+    ['- 1m 4:10/km Pace',9,'/mi Pace','- 1m 4:10/mi Pace']
+  ]) {
+    const context=api.completionContext(source,pos);
+    const edit=api.completionEdit(source,context,choice);
+    assert.equal(source.slice(0,edit.start)+edit.text+source.slice(edit.end),expected);
+  }
+  assert.deepEqual(plain(api.suggestions(api.completionContext('- 1m Z2 H',9))),['HR']);
+});
+test('threshold percentages resolve as speed, with reversed pace bounds', () => {
+  const result=plain(api.resolve(valid('- 1m 95-105% Pace').items[0].target,{pace:300}));
+  assert.equal(result.low,300/1.05);
+  assert.equal(result.high,300/0.95);
+});
+
 // Every shared fixture is discovered recursively; never silently skip an unknown schema.
 const fixtures = process.argv[2] || path.resolve(__dirname, '../../testdata/workouts');
-if (process.argv[2]) assert.ok(fs.existsSync(fixtures),`Fixture directory does not exist: ${fixtures}`);
+assert.ok(fs.existsSync(fixtures),`Fixture directory does not exist: ${fixtures}`);
 function walk(dir) {
   return fs.readdirSync(dir, {withFileTypes: true}).flatMap(entry => {
     const file = path.join(dir, entry.name);
@@ -147,6 +175,15 @@ function walk(dir) {
 }
 if (fs.existsSync(fixtures)) {
   const files=walk(fixtures);
+  const paired=files.map(file=>file.replace(/\.txt$/,file.includes(`${path.sep}errors${path.sep}`)?'.errors':'.json'));
+  for(const file of paired) assert.ok(fs.existsSync(file),`Missing fixture expectation: ${file}`);
+  function expectations(dir) {
+    return fs.readdirSync(dir,{withFileTypes:true}).flatMap(entry=> {
+      const file=path.join(dir,entry.name);
+      return entry.isDirectory()?expectations(file):/\.(json|errors)$/.test(file)?[file]:[];
+    });
+  }
+  assert.deepEqual(expectations(fixtures).sort(),paired.sort(),'Every expectation must have a text fixture');
   assert.ok(files.length,`No workout fixtures found in ${fixtures}`);
   for (const file of files) test(path.relative(fixtures, file), () => {
     const actual = plain(api.parse(fs.readFileSync(file, 'utf8'), path.basename(file, '.txt')));
@@ -181,5 +218,5 @@ if (fs.existsSync(fixtures)) {
       compare(expanded,expectedExpanded,'expanded');
     }
   });
-} else console.log('Shared fixtures not present; embedded issue #150 grammar examples used.');
+}
 console.log(`${checks} checks passed.`);

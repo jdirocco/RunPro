@@ -127,9 +127,20 @@ watch UI, FIT workout import, phone sharing and the standalone HTML editor are s
 Structured laps write `intensity` (1:1 from `StepIntensity`) and `wkt_step_index`. The index follows
 the FIT `workout_step` layout: a repeat lists its steps once followed by its own "repeat until" step, so
 the steps after a repeat move one index further (`RunProFit.workoutStepIndexes`). `ExportVerifier`
-checks both fields. The `workout`/`workout_step` messages are not written into the activity file yet;
-how Garmin Connect and Strava use them is not verified, so writing them is a separate issue with its
-own validator check by the owner (#160).
+checks both fields.
+
+Since #160 the activity file of a structured run also holds the `workout` message (name, sport running,
+`num_valid_steps`) and one `workout_step` per FIT step, after the `device_info` messages: step name,
+intensity, duration (time in ms, distance in cm, `open` for `lap` steps) and, for a repeat, a
+`repeat_until_steps_cmplt` step whose `duration_value` is its first step and `target_value` the count.
+Targets are written as custom ranges (`target_value` 0) resolved from the run's settings snapshot, i.e.
+the bounds the engine used: heart rate as bpm + 100, pace as speed in mm/s, cadence in steps per minute
+(the units `FitWorkoutImporter` reads). An open bound (Z5, `<150bpm`) is left out; an unresolved target
+is written as `open`, as the step ran. A cadence range is the secondary target when the step has an HR
+or pace target, otherwise the primary one. Free and legacy runs carry no workout messages, so their files
+stay byte-identical. `FitWorkoutExport` builds the messages for both `FitEncoder` and `ExportVerifier`,
+which requires the decoded messages to match exactly, in order (R3). How Garmin Connect and Strava show
+them is an owner check (`docs/FIELD_TESTING.md`).
 
 ### Conformance fixtures
 
@@ -154,6 +165,11 @@ committed fixtures load), `WorkoutTotalsTest` (`:core:model`), `WatchWorkoutsTes
 files, deleting the running workout leaves the run unchanged) and `WorkoutLibraryScreenTest` (list, empty
 and skipped states, preview targets and warnings, Start/Free run selection, delete confirmation, run page
 states, step strip, Next step control, previews in both themes).
+
+#160: `StructuredWorkoutExportTest` (`:core:fit`: workout and step messages, repeat layout, resolved
+and open target bounds, unresolved targets, verifier rejection of every changed field and of missing,
+duplicate or reordered messages, disk export removing a file without the workout, free and legacy file
+hashes unchanged).
 
 #152: `StructuredWorkoutEngineTest` (`:core:recording`: step ends, lap-button advance on every step type,
 double-press guard, progress and countdown, pause, sparse distance, target resolution and status, alert
