@@ -43,3 +43,13 @@ Defaticamento
   valore, l'anteprima mostra un avviso e il passo si corre senza obiettivo.
 - **Non supportati** (errore con numero di riga): rampe, obiettivi di potenza, `freeride`, prompt a tempo
   `<!>`, ripetute annidate. Con un errore qualsiasi l'allenamento non viene caricato.
+
+## File FIT workout
+
+Il parser FIT nel core accetta file di tipo **workout** per corsa o sport generico: passi a tempo
+(secondi interi), distanza o tasto giro, ripetute con un solo livello, obiettivi di passo/FC per zona o
+intervallo e cadenza. La FC personalizzata può essere in battiti oppure percentuale della FC massima.
+Potenza, condizioni di fine basate su FC/calorie/potenza, ripetute annidate e obiettivi secondari danno
+un errore con il `message_index` del passo; l'intero allenamento viene rifiutato. Un FIT di una corsa
+registrata non è un FIT workout. La condivisione dal telefono e la libreria sull'orologio sono attività
+separate. Dettagli tecnici: `docs/FIT_WORKOUTS.md`.

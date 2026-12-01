@@ -416,6 +416,11 @@ list of `(line, message)` errors, never a partial workout. Targets stay symbolic
 the #24 template. `testdata/workouts/` is the conformance suite shared with the HTML editor.
 Decisions: ADR 0025.
 
+`FitWorkoutImporter` in `:core:fit` imports running/generic FIT workout files using the existing
+Garmin SDK into the same model. Header/CRC, metadata, step ranges and targets are validated before
+returning a workout; errors carry the FIT step `message_index`. Supported mappings and API:
+`docs/FIT_WORKOUTS.md`. This import API has no recording or journal side effects.
+
 ## Diagnostics and sensor log (`:core:ble` / `:core:sync` / `:wear` diagnostics / `:mobile`, #20)
 
 ```
