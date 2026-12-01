@@ -5,10 +5,13 @@ phone and open it with Chrome from Files. The HTML contains all CSS and JavaScri
 build, server, libraries, fonts or network connection is needed. It lives outside the Android apps
 and the Kotlin `tools/` modules.
 
-Write in **Workout text**; the numbered view below highlights headers, repeats, cues, end conditions,
-targets/cadence and error lines. Tap an error to select its source line. Completion buttons work with
-touch or a keyboard (Ctrl+Space shows all; Tab inserts the first suggestion; Escape dismisses
-suggestions so Tab can move focus). Full-session snippets
+Write in **Workout text**: the editing area itself is line-numbered and highlights headers, repeats,
+cues, end conditions, targets/cadence, and marks error lines in place (a highlighted layer sits exactly
+behind a transparent textarea, so the native caret, selection and mobile keyboard keep working). Tap an
+error in the list to select its source line. Completions pop up next to the caret, filtered by the token
+being typed (for example `Z2 ` offers `HR`/`Pace`, `90-95%` offers `% HR`/`% LTHR`/`% Pace`); choosing one
+replaces the whole token. They work with touch or a keyboard (Ctrl+Space shows all; Tab inserts the
+first suggestion; Escape dismisses suggestions so Tab can move focus). Full-session snippets
 replace the text; repeat and warm-up/cool-down blocks insert at the selection. Normal text editing
 and selection remain available on mobile. `m` means minutes; metres use `mtr`.
 
@@ -32,10 +35,11 @@ node web/workout-editor/test.cjs
 node web/workout-editor/test.cjs /path/to/testdata/workouts
 ```
 
-It executes the exact parser embedded in the HTML, checks the issue's grammar examples, expansion,
-profile resolution, estimates and rejections, and recursively runs every `.txt` fixture paired with
-expected model `.json` or line-numbered `.errors` under `testdata/workouts/` when that directory
-exists. Model comparison includes every field and the expanded steps; numeric values allow 1e-9
+It executes the exact parser embedded in the HTML, checks the grammar examples, expansion,
+profile resolution, estimates, rejections, highlighting and caret completions, and recursively runs
+every `.txt` fixture paired with expected model `.json` or line-numbered `.errors` under
+`testdata/workouts/` (the directory must exist; exact error messages must match).
+Model comparison includes every field and the expanded steps; numeric values allow 1e-9
 for IEEE floating-point rounding. Missing pairs or unexpected fields fail the suite. This optional
 Node suite is intentionally outside `./rp check`.
 
