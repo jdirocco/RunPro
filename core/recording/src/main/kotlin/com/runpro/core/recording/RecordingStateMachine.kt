@@ -70,7 +70,9 @@ class RecordingStateMachine(
                 workoutSettings = settings,
                 workout = workout.progress(metrics.totals(now), current),
                 activeSources = gate.activeSources,
-                alerts = alerts.alerts
+                alerts = alerts.alerts,
+                split = metrics.split(now),
+                smoothing = metrics.sensors.smoothing(now, current)
             )
         }
 
@@ -163,7 +165,7 @@ class RecordingStateMachine(
             gate = SampleGate(effectiveSourcePolicy())
             current = CurrentValues()
             run = Run(runIds(), listOf(RunEvent.Started(time)))
-            metrics = RunMetrics(config, time)
+            metrics = RunMetrics(config, time, settings.runSettings.units.distance)
             workout = WorkoutController(settings)
             autoPause.reset()
             alerts.reset(settings.runSettings.alerts)

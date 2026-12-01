@@ -313,6 +313,22 @@ Every real failure seen in the field gets a row here, a recorded trace in `testd
   unknown sensor/profile values. Physical Gear Tracker reproduction/readability is the owner
   *Data screens check (#23)* in `FIELD_TESTING.md`; no field result is claimed.
 
+## Additional data field evidence (#143, ADR 0026)
+
+- R2: `AdditionalDataFieldsTest` compares every numeric field, lap statistics and split after real
+  journal recovery, then continues the split. Snapshots project pending holds without changing them;
+  statistics rebuild from admitted inputs and stored source decisions with no new journal schema.
+- R4: the same suite checks silence clears rolling values without pausing, paused readings do not enter
+  statistics, missing sensors remain unknown and zero HR is excluded. Existing source-switch, dropout
+  replay and recovery suites continue to exercise R2/R4/R5 with these enriched totals.
+  `SensorDropoutReplayTest` now also compares every numeric field and the split after journal rebuild
+  for the committed strap-dropout trace and chaos disconnect/silent-stall/GPS-loss timeline.
+- R6: all accumulation remains on the recording worker; bounded rolling windows publish immutable
+  snapshots. `RecordingThreadingTest` and `JournaledEngineTest` cover the worker contract. Android
+  formatting/preferences are covered by `DataFieldTest` and `AdditionalDataFieldTest`.
+- R1/R3/R5/R7/R8 policies are unchanged; the full gate retains their existing tests. No physical watch
+  or calorie estimates are claimed.
+
 ## Zones and alerts evidence (#25, ADR 0020)
 
 - `ZonesAndAlertsTest` (`:core:model`) checks Max HR, LTHR and threshold-pace zone boundaries,

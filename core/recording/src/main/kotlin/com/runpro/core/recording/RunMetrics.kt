@@ -1,9 +1,8 @@
 package com.runpro.core.recording
 
-import com.runpro.core.model.CadenceSample
 import com.runpro.core.model.DistanceSample
+import com.runpro.core.model.DistanceUnit
 import com.runpro.core.model.ElevationSample
-import com.runpro.core.model.HeartRateSample
 import com.runpro.core.model.Metric
 import com.runpro.core.model.Sample
 import com.runpro.core.model.SourceId
@@ -17,16 +16,21 @@ import kotlin.time.Duration.Companion.nanoseconds
  * samples go to the lap in which the second sample arrives; held values (heart rate, cadence) are split
  * exactly at the lap mark.
  */
-internal class RunMetrics(config: EngineConfig, private val startedAt: Timestamp) {
+internal class RunMetrics(
+    config: EngineConfig,
+    private val startedAt: Timestamp,
+    private val splitUnit: DistanceUnit
+) {
     private val timeline = RunTimeline(startedAt.elapsedRealtimeNanos)
     private val run = TotalsAccumulator()
     private var lap = TotalsAccumulator()
     private var lapStart = startedAt
     private val closedLaps = mutableListOf<Totals>()
     private var stopped = false
-
-    private val heartRateHold = HeldValue(config.maxSampleHold.inWholeNanoseconds)
-    private val cadenceHold = HeldValue(config.maxSampleHold.inWholeNanoseconds)
+    private var split = TotalsAccumulator()
+    private var splitStart = startedAt
+    private var nextSplit = splitUnit.meters
+    val sensors = SensorMetrics(config, timeline) { listOf(run, lap, split) }
     private val distance = DistanceTracker(config.minMovingSpeed.metersPerSecond)
     private val elevation = ElevationTracker(config.elevationThreshold.meters)
 
@@ -40,17 +44,19 @@ internal class RunMetrics(config: EngineConfig, private val startedAt: Timestamp
             if (sample is DistanceSample) distance.observe(sample.source, time, sample.total.meters)
             return
         }
+        sensors.onSample(sample)
         when (sample) {
-            is HeartRateSample ->
-                onHeldSample(heartRateHold, time, sample.heartRate.bpm.toDouble()) { it.heartRate }
-
-            is CadenceSample ->
-                onHeldSample(cadenceHold, time, sample.cadence.stepsPerMinute) { it.cadence }
-
             is DistanceSample -> distance.update(time, sample.total.meters, timeline)?.let { step ->
                 both {
                     meters += step.meters
                     movingNanos += step.movingNanos
+                }
+                if (run.meters >= nextSplit) {
+                    sensors.advanceTo(sample.time)
+                    split = TotalsAccumulator()
+                    splitStart = sample.time
+                    nextSplit =
+                        (kotlin.math.floor(run.meters / splitUnit.meters) + 1) * splitUnit.meters
                 }
             }
 
@@ -65,37 +71,24 @@ internal class RunMetrics(config: EngineConfig, private val startedAt: Timestamp
     }
 
     fun sourceSwitched(metric: Metric, time: Timestamp, to: SourceId?) {
-        val timer = timeline.timerAt(time.elapsedRealtimeNanos)
+        sensors.sourceSwitched(metric, time)
         when (metric) {
             Metric.DISTANCE -> distance.switchTo(to)
-
             Metric.ELEVATION -> elevation.reset()
-
-            Metric.HEART_RATE -> {
-                heartRateHold.advanceTo(timer) { value, nanos ->
-                    both { heartRate.add(value, nanos) }
-                }
-                heartRateHold.clear()
-            }
-
-            Metric.CADENCE -> {
-                cadenceHold.advanceTo(timer) { value, nanos -> both { cadence.add(value, nanos) } }
-                cadenceHold.clear()
-            }
-
             else -> Unit
         }
     }
 
-    fun pause(time: Timestamp) = timeline.pause(time.elapsedRealtimeNanos)
+    fun pause(time: Timestamp) {
+        timeline.pause(time.elapsedRealtimeNanos)
+        sensors.pause()
+    }
 
     fun resume(time: Timestamp) = timeline.resume(time.elapsedRealtimeNanos)
 
     /** Closes the current lap at [time] and opens the next one. */
     fun markLap(time: Timestamp) {
-        val timer = timeline.timerAt(time.elapsedRealtimeNanos)
-        heartRateHold.advanceTo(timer) { value, nanos -> both { heartRate.add(value, nanos) } }
-        cadenceHold.advanceTo(timer) { value, nanos -> both { cadence.add(value, nanos) } }
+        sensors.advanceTo(time)
         closedLaps += lapTotals(time)
         lap = TotalsAccumulator()
         lapStart = time
@@ -104,13 +97,15 @@ internal class RunMetrics(config: EngineConfig, private val startedAt: Timestamp
     /** Ends the timeline at [time] and closes the last lap. */
     fun stop(time: Timestamp) {
         timeline.stop(time.elapsedRealtimeNanos)
+        sensors.advanceTo(time)
         markLap(time)
         stopped = true
     }
 
     fun totals(now: Timestamp): Totals = run.totals(
         elapsed = now.elapsedSince(startedAt),
-        timer = timeline.timerAt(now.elapsedRealtimeNanos).nanoseconds
+        timer = timeline.timerAt(now.elapsedRealtimeNanos).nanoseconds,
+        pending = sensors.pending(now)
     )
 
     /** The totals of every lap; the last one is the open lap, up to [now], unless the run is stopped. */
@@ -121,32 +116,27 @@ internal class RunMetrics(config: EngineConfig, private val startedAt: Timestamp
             lapTotals(now)
     }
 
+    fun split(now: Timestamp): Totals = split.totals(
+        elapsed = now.elapsedSince(splitStart),
+        timer = (
+            timeline.timerAt(now.elapsedRealtimeNanos) -
+                timeline.timerAt(splitStart.elapsedRealtimeNanos)
+            ).nanoseconds,
+        pending = sensors.pending(now)
+    )
+
     private fun lapTotals(now: Timestamp): Totals = lap.totals(
         elapsed = now.elapsedSince(lapStart),
         timer = (
             timeline.timerAt(now.elapsedRealtimeNanos) -
                 timeline.timerAt(lapStart.elapsedRealtimeNanos)
-            ).nanoseconds
+            ).nanoseconds,
+        pending = sensors.pending(now)
     )
-
-    private fun onHeldSample(
-        held: HeldValue,
-        time: Long,
-        value: Double,
-        stats: (TotalsAccumulator) -> WeightedStats
-    ) {
-        held.advanceTo(timeline.timerAt(time)) { v, nanos -> both { stats(this).add(v, nanos) } }
-        // A sample during a pause, or a zero (no skin contact, standing still), ends the hold.
-        if (timeline.isActiveAt(time) && value > 0.0) {
-            held.hold(value, timeline.timerAt(time))
-            both { stats(this).observe(value) }
-        } else {
-            held.clear()
-        }
-    }
 
     private inline fun both(block: TotalsAccumulator.() -> Unit) {
         run.block()
         lap.block()
+        split.block()
     }
 }

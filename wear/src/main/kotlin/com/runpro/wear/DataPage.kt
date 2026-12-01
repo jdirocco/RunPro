@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.runpro.core.model.DisplayUnits
+import com.runpro.core.recording.FieldKind
 import com.runpro.core.recording.RunState
 import com.runpro.wear.theme.RunProSpacing
 import com.runpro.wear.theme.RunProTheme
@@ -291,19 +292,22 @@ private fun fittedLabelSize(totalFields: Int, columnsInRow: Int, labelLength: In
 @Composable
 private fun fieldLabel(field: DataField, state: RunState): String {
     val imperial = state.workoutSettings.runSettings.units == DisplayUnits.IMPERIAL
-    val unit = when (field) {
-        DataField.DISTANCE -> if (imperial) R.string.unit_mi else R.string.unit_km
+    val unit = when (field.kind) {
+        FieldKind.DISTANCE -> if (imperial) R.string.unit_mi else R.string.unit_km
 
-        DataField.CURRENT_PACE, DataField.AVERAGE_PACE, DataField.LAP_PACE ->
+        FieldKind.PACE ->
             if (imperial) R.string.unit_pace_mi else R.string.unit_pace
 
-        DataField.HEART_RATE -> R.string.unit_bpm
+        FieldKind.SPEED -> if (imperial) R.string.unit_speed_mph else R.string.unit_speed_kmh
 
-        DataField.CADENCE -> R.string.field_spm
+        FieldKind.HEART_RATE -> R.string.unit_bpm
 
-        DataField.POWER -> R.string.field_watts
+        FieldKind.CADENCE -> R.string.field_spm
 
-        DataField.ELEVATION -> if (imperial) R.string.field_feet else R.string.field_meters
+        FieldKind.POWER -> R.string.field_watts
+
+        FieldKind.ELEVATION, FieldKind.ASCENT, FieldKind.DESCENT ->
+            if (imperial) R.string.field_feet else R.string.field_meters
 
         else -> null
     }

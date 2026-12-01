@@ -26,6 +26,12 @@ internal class HeldValue(private val maxHoldNanos: Long) {
         accountedUntil = maxOf(accountedUntil, timer)
     }
 
+    /** A read-only tail for a published snapshot; reading state never advances accounting. */
+    fun pendingAt(timer: Long): Pair<Double, Long>? = value?.let { current ->
+        val nanos = (timer - accountedUntil).coerceIn(0L, maxHoldNanos - held)
+        (current to nanos).takeIf { nanos > 0 }
+    }
+
     fun hold(value: Double, timer: Long) {
         this.value = value
         // A late sample (older than a lap mark already accounted for) must not count that time twice.

@@ -370,6 +370,13 @@ joins the snapshot using the same admitted-sample/source-silence path as other m
 export formats are unchanged. `HR_ZONE` and `PACE_ZONE` read the run's configured zones from the
 immutable snapshot; a missing profile value never produces an assumed zone.
 
+The pure Kotlin `DataField` catalogue (#143, ADR 0026) declares field kind, statistic and scope. Run,
+current lap, previous lap and independent kilometre/mile split statistics are published by the engine;
+the watch formats SI values in run units and persists the original field names. Time-weighted
+power/elevation/HR/cadence statistics, pace/speed extrema, cadence-derived estimated steps and bounded
+3/5/10-second pace/power windows use admitted active readings. Split boundaries use the same
+sample/overshoot rule as distance laps, without producing lap events or advancing workout steps.
+
 ## Watch UI theme and glanceability (`:wear`, #130)
 
 Every interactive Wear screen uses `RunProTheme` and `RunProScaffold` (`com.runpro.wear.theme`) in

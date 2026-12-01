@@ -385,6 +385,16 @@ Il tempo e il tempo giro escludono le pause; passo medio e passo giro usano temp
 La quota è l'altitudine in m o ft, la cadenza è in passi/min, la potenza in W, l'ora locale in formato
 24 ore e la batteria è quella dell'orologio. Le unità seguono le impostazioni della corsa.
 
+Sono disponibili anche tempo totale (pause incluse), tempo in movimento, velocità, salita/discesa,
+passi stimati e minimi/medie/massimi di passo, velocità, FC, cadenza, potenza e quota. Le varianti
+**Giro**, **Giro prec.** e **Split** descrivono intervalli separati: il giro precedente resta `--` finché
+non termina il primo giro; lo split è il chilometro (o miglio) corrente dalla partenza, indipendente
+dal pulsante Giro e dai passi dell’allenamento. Il primo campione di distanza che raggiunge il confine
+chiude lo split, includendo l’eventuale eccedenza, e apre il successivo da zero. I campioni durante le
+pause non contano. Le varianti **3s/5s/10s** di passo e potenza mediano il tempo con misure note e
+mostrano `--` quando il sensore tace. I passi sono una stima dalla cadenza registrata, non un contatore
+hardware; senza cadenza restano `--`. Non viene stimato il consumo calorico.
+
 La zona FC usa il metodo scelto in **Zone e avvisi** (FC massima o FC soglia); la **Zona passo** usa il
 passo soglia del profilo (zone 1–5). Senza il valore di profilo o la misura attuale compare `--`. Anche
 gli altri valori mancanti, per esempio la potenza senza sensore compatibile,
