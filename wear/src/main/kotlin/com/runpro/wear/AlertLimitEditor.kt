@@ -2,11 +2,10 @@ package com.runpro.wear
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import com.runpro.core.model.AlertSettings
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.Pace
@@ -24,37 +23,35 @@ internal fun AlertLimitEditor(
     val scale = paceScale(settings.units)
     val limits = alertLimits(alerts, field, scale)
     var value by remember(field) {
-        mutableStateOf(initialAlertValue(alerts, field, scale).coerceIn(limits))
+        mutableDoubleStateOf(initialAlertValue(alerts, field, scale).coerceIn(limits))
     }
-    ScalingLazyColumn {
-        item {
-            val text = formattedAlertValue(field, value, settings.units, scale)
-            Paragraph(stringResource(field.label, text))
-        }
-        item {
-            WideButton(stringResource(R.string.settings_increase)) {
-                value = (value + ALERT_STEP).coerceIn(limits)
-            }
-        }
-        item {
-            WideButton(stringResource(R.string.settings_decrease)) {
-                value = (value - ALERT_STEP).coerceIn(limits)
-            }
-        }
-        item {
-            WideButton(stringResource(R.string.settings_save)) {
+    PagedMenu(
+        title = stringResource(
+            field.label,
+            formattedAlertValue(field, value, settings.units, scale)
+        ),
+        choices = listOf(
+            MenuChoice(stringResource(R.string.settings_increase)) {
+                value =
+                    (value + ALERT_STEP).coerceIn(limits)
+            },
+            MenuChoice(stringResource(R.string.settings_decrease)) {
+                value =
+                    (value - ALERT_STEP).coerceIn(limits)
+            },
+            MenuChoice(stringResource(R.string.settings_save)) {
                 update(settings.copy(alerts = saveAlert(alerts, field, value, scale)))
                 close()
-            }
-        }
-        item {
-            QuietButton(stringResource(R.string.settings_clear)) {
+            },
+            MenuChoice(stringResource(R.string.settings_clear)) {
                 update(settings.copy(alerts = saveAlert(alerts, field, null, scale)))
                 close()
             }
-        }
-        item { QuietButton(stringResource(R.string.history_cancel), close) }
-    }
+        ),
+        close = close,
+        closeLabel = stringResource(R.string.history_cancel),
+        perPage = 4
+    )
 }
 
 @Composable

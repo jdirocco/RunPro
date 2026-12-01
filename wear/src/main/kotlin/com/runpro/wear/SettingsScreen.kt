@@ -7,8 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.RunSettings
@@ -40,52 +38,78 @@ internal fun SettingsScreen(
             } else if (showingZonesAlerts) {
                 ZonesAndAlertsScreen(settings, update) { showingZonesAlerts = false }
             } else {
-                ScalingLazyColumn {
-                    item { Paragraph(stringResource(R.string.settings_title)) }
-                    item { Paragraph(stringResource(R.string.settings_next_run)) }
-                    item { ThemeButton(settings, update) }
-                    item { UnitsButton(settings, update) }
-                    ProfileField.entries.forEach { entry ->
-                        item {
-                            val value = profileValue(settings, entry)
-                            WideButton(stringResource(entry.label, value)) { editing = entry }
-                        }
-                    }
-                    item {
-                        WideButton(stringResource(R.string.zones_alerts_title)) {
-                            showingZonesAlerts = true
-                        }
-                    }
-                    item {
-                        WideButton(
-                            stringResource(R.string.settings_auto_pause, onOff(settings.autoPause))
-                        ) {
-                            update(settings.copy(autoPause = !settings.autoPause))
-                        }
-                    }
-                    item { Paragraph(stringResource(R.string.settings_auto_pause_note)) }
-                    item { CountdownSetting(settings, update) }
-                    diagnosticsItems(settings, update, openDiagnostics)
-                    item { QuietButton(stringResource(R.string.history_back), close) }
-                }
+                PagedMenu(
+                    title = stringResource(R.string.settings_title),
+                    choices = settingsChoices(settings, update, { editing = it }, {
+                        showingZonesAlerts = true
+                    }, openDiagnostics),
+                    close = close,
+                    notes = listOf(
+                        stringResource(R.string.settings_next_run),
+                        stringResource(R.string.settings_auto_pause_note),
+                        stringResource(R.string.settings_trace_note)
+                    )
+                )
             }
         }
     }
 }
 
-/** The debug trace setting and the diagnostics screen (#20). */
-private fun ScalingLazyListScope.diagnosticsItems(
+@Composable
+private fun settingsChoices(
     settings: RunSettings,
     update: (RunSettings) -> Unit,
-    openDiagnostics: () -> Unit
-) {
-    item {
-        WideButton(stringResource(R.string.settings_debug_trace, onOff(settings.debugTrace))) {
+    edit: (ProfileField) -> Unit,
+    zones: () -> Unit,
+    diagnostics: () -> Unit
+): List<MenuChoice> = buildList {
+    val dark = settings.theme == DisplayTheme.DARK
+    val themeName =
+        stringResource(if (dark) R.string.settings_theme_dark else R.string.settings_theme_light)
+    add(
+        MenuChoice(stringResource(R.string.settings_theme, themeName)) {
+            update(settings.copy(theme = if (dark) DisplayTheme.LIGHT else DisplayTheme.DARK))
+        }
+    )
+    val metric = settings.units == DisplayUnits.METRIC
+    val unitName =
+        stringResource(if (metric) R.string.settings_metric else R.string.settings_imperial)
+    add(
+        MenuChoice(stringResource(R.string.settings_units, unitName)) {
+            update(
+                settings.copy(units = if (metric) DisplayUnits.IMPERIAL else DisplayUnits.METRIC)
+            )
+        }
+    )
+    ProfileField.entries.forEach { field ->
+        add(MenuChoice(stringResource(field.label, profileValue(settings, field))) { edit(field) })
+    }
+    add(MenuChoice(stringResource(R.string.zones_alerts_title), click = zones))
+    add(
+        MenuChoice(stringResource(R.string.settings_auto_pause, onOff(settings.autoPause))) {
+            update(settings.copy(autoPause = !settings.autoPause))
+        }
+    )
+    val countdown = if (settings.countdownSeconds == 0) {
+        stringResource(R.string.workout_off)
+    } else {
+        stringResource(R.string.settings_seconds, settings.countdownSeconds)
+    }
+    add(
+        MenuChoice(stringResource(R.string.settings_countdown, countdown)) {
+            val next = COUNTDOWNS[
+                (COUNTDOWNS.indexOf(settings.countdownSeconds) + 1) %
+                    COUNTDOWNS.size
+            ]
+            update(settings.copy(countdownSeconds = next))
+        }
+    )
+    add(
+        MenuChoice(stringResource(R.string.settings_debug_trace, onOff(settings.debugTrace))) {
             update(settings.copy(debugTrace = !settings.debugTrace))
         }
-    }
-    item { Paragraph(stringResource(R.string.settings_trace_note)) }
-    item { WideButton(stringResource(R.string.diagnostics_title), openDiagnostics) }
+    )
+    add(MenuChoice(stringResource(R.string.diagnostics_title), click = diagnostics))
 }
 
 @Composable
@@ -108,40 +132,6 @@ private fun profileValue(settings: RunSettings, field: ProfileField): String {
 
         ProfileField.WEIGHT -> profile.weightKg?.let { weightLabel(it, settings.units) }
     } ?: stringResource(R.string.settings_not_set)
-}
-
-@Composable
-private fun ThemeButton(settings: RunSettings, update: (RunSettings) -> Unit) {
-    val dark = settings.theme == DisplayTheme.DARK
-    val name = stringResource(
-        if (dark) R.string.settings_theme_dark else R.string.settings_theme_light
-    )
-    WideButton(stringResource(R.string.settings_theme, name)) {
-        update(settings.copy(theme = if (dark) DisplayTheme.LIGHT else DisplayTheme.DARK))
-    }
-}
-
-@Composable
-private fun UnitsButton(settings: RunSettings, update: (RunSettings) -> Unit) {
-    val metric = settings.units == DisplayUnits.METRIC
-    val name = stringResource(if (metric) R.string.settings_metric else R.string.settings_imperial)
-    WideButton(stringResource(R.string.settings_units, name)) {
-        update(settings.copy(units = if (metric) DisplayUnits.IMPERIAL else DisplayUnits.METRIC))
-    }
-}
-
-@Composable
-private fun CountdownSetting(settings: RunSettings, update: (RunSettings) -> Unit) {
-    val countdown = settings.countdownSeconds
-    val value = if (countdown == 0) {
-        stringResource(R.string.workout_off)
-    } else {
-        stringResource(R.string.settings_seconds, countdown)
-    }
-    WideButton(stringResource(R.string.settings_countdown, value)) {
-        val next = COUNTDOWNS[(COUNTDOWNS.indexOf(countdown) + 1) % COUNTDOWNS.size]
-        update(settings.copy(countdownSeconds = next))
-    }
 }
 
 private val COUNTDOWNS = listOf(0, 3, 5, 10)

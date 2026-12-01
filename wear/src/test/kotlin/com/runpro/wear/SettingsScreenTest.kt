@@ -20,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30], qualifiers = "w227dp-h2000dp")
+@Config(sdk = [30], qualifiers = "w227dp-h227dp")
 class SettingsScreenTest {
     @get:Rule val compose = createComposeRule()
 
@@ -28,11 +28,11 @@ class SettingsScreenTest {
     fun `preferences toggle and profile editing saves or cancels explicitly`() {
         var settings by mutableStateOf(RunSettings())
         compose.setContent { SettingsScreen(settings, { settings = it }, {}) }
-        compose.onNodeWithText("Units: Metric").performClick()
+        compose.pageTo("Units: Metric").performClick()
         assertEquals(DisplayUnits.IMPERIAL, settings.units)
-        compose.onNodeWithText("Auto-pause: Off").performClick()
-        compose.onNodeWithText("Debug trace: Off").performClick()
-        compose.onNodeWithText("Start countdown: Off").performClick()
+        compose.pageTo("Auto-pause: Off").performClick()
+        compose.pageTo("Debug trace: Off").performClick()
+        compose.pageTo("Start countdown: Off").performClick()
         assertEquals(
             RunSettings(
                 DisplayUnits.IMPERIAL,
@@ -42,26 +42,26 @@ class SettingsScreenTest {
             ),
             settings
         )
-        compose.onNodeWithText("Max HR: Not set").performClick()
-        compose.onNodeWithText("Increase +").performClick()
-        compose.onNodeWithText("Save").performClick()
+        compose.pageTo("Max HR: Not set").performClick()
+        compose.pageTo("Increase +").performClick()
+        compose.pageTo("Save").performClick()
         assertEquals(191, settings.profile.maxHeartRate)
-        compose.onNodeWithText("Weight: Not set").performClick()
-        compose.onNodeWithText("Increase +").performClick()
-        compose.onNodeWithText("Cancel").performClick()
+        compose.pageTo("Weight: Not set").performClick()
+        compose.pageTo("Increase +").performClick()
+        compose.pageTo("Cancel").performClick()
         assertNull(settings.profile.weightKg)
-        compose.onNodeWithText("Max HR: 191").performClick()
-        compose.onNodeWithText("Clear value").performClick()
-        compose.onNodeWithText("Max HR: Not set").assertIsDisplayed()
+        compose.pageTo("Max HR: 191").performClick()
+        compose.pageTo("Clear value").performClick()
+        compose.pageTo("Max HR: Not set").assertIsDisplayed()
     }
 
     @Test
     fun `theme setting toggles between dark and light`() {
         var settings by mutableStateOf(RunSettings())
         compose.setContent { SettingsScreen(settings, { settings = it }, {}) }
-        compose.onNodeWithText("Theme: Dark").assertIsDisplayed().performClick()
+        compose.pageTo("Theme: Dark").assertIsDisplayed().performClick()
         assertEquals(DisplayTheme.LIGHT, settings.theme)
-        compose.onNodeWithText("Theme: Light").assertIsDisplayed().performClick()
+        compose.pageTo("Theme: Light").assertIsDisplayed().performClick()
         assertEquals(DisplayTheme.DARK, settings.theme)
     }
 
@@ -70,15 +70,15 @@ class SettingsScreenTest {
         var starts = 0
         compose.mainClock.autoAdvance = false
         compose.setContent { MaterialTheme { StartCountdown(3) { starts++ } } }
-        compose.onNodeWithText("Start").performClick()
+        compose.pageTo("Start").performClick()
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(1100)
         compose.waitForIdle()
         assertEquals(0, starts)
-        compose.onNodeWithText("Starting in 2 · Cancel").performClick()
+        compose.pageTo("Starting in 2 · Cancel").performClick()
         compose.mainClock.advanceTimeBy(5000)
         assertEquals(0, starts)
-        compose.onNodeWithText("Start").performClick()
+        compose.pageTo("Start").performClick()
         repeat(4) { compose.mainClock.advanceTimeBy(1100) }
         assertEquals(1, starts)
         compose.mainClock.advanceTimeBy(5000)

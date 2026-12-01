@@ -4,7 +4,7 @@
         <item name="android:windowBackground">@android:color/black</item>
     </style>
 
-    <!-- The main screen pages with horizontal swipes: the system swipe-to-dismiss would exit the app (#142).
+    <!-- Main and sensor screens page with horizontal swipes: the system swipe-to-dismiss would exit the app (#142).
          Owner decision after the field test of #130; the back button closes every screen instead. -->
     <style name="Theme.RunPro.Pager" parent="Theme.RunPro">
         <item name="android:windowSwipeToDismiss" tools:ignore="WearBackNavigation">false</item>

@@ -2,6 +2,8 @@ package com.runpro.wear.ble
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,7 +19,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.runpro.core.ble.BleSensorKind
@@ -26,10 +27,11 @@ import com.runpro.core.ble.PairedSensors
 import com.runpro.core.model.Metric
 import com.runpro.core.model.SourcePreference
 import com.runpro.core.model.SourcePriorities
-import com.runpro.wear.Paragraph
-import com.runpro.wear.QuietButton
+import com.runpro.wear.FixedPages
+import com.runpro.wear.MenuActions
+import com.runpro.wear.MenuChoice
+import com.runpro.wear.PagedMenu
 import com.runpro.wear.R
-import com.runpro.wear.WideButton
 
 internal const val SENSOR_RENAME_INPUT_TAG = "sensor-rename-input"
 
@@ -44,32 +46,20 @@ internal fun RenameSensorScreen(
     onCancel: () -> Unit
 ) {
     var draft by remember(sensor.address, sensor.name) { mutableStateOf(sensor.name.orEmpty()) }
-    ScalingLazyColumn(modifier = Modifier.fillMaxWidth()) {
-        item {
-            Text(
-                stringResource(R.string.sensors_rename_title, sensor.name ?: sensor.address),
-                style = MaterialTheme.typography.titleMedium
-            )
+    val choices = listOf(
+        MenuChoice(stringResource(R.string.sensors_rename_save)) { onSave(draft) },
+        MenuChoice(stringResource(R.string.sensors_rename_clear)) { onSave(null) }
+    ) + presetsFor(sensor.kind).map { preset -> MenuChoice(preset) { onSave(preset) } }
+    FixedPages(
+        stringResource(R.string.sensors_rename_title, sensor.name ?: sensor.address),
+        choices.chunked(2).size,
+        onCancel,
+        stringResource(R.string.sensors_rename_cancel)
+    ) { page ->
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            if (page == 0) RenameField(draft) { draft = it.take(PairedSensors.MAX_NAME_LENGTH) }
+            MenuActions(choices.chunked(2)[page], Modifier.weight(1f))
         }
-        item {
-            RenameField(
-                value = draft,
-                onValueChange = { draft = it.take(PairedSensors.MAX_NAME_LENGTH) }
-            )
-        }
-        item {
-            WideButton(stringResource(R.string.sensors_rename_save)) { onSave(draft) }
-        }
-        item { Paragraph(stringResource(R.string.sensors_rename_presets)) }
-        presetsFor(sensor.kind).forEach { preset ->
-            item {
-                QuietButton(preset) { onSave(preset) }
-            }
-        }
-        item {
-            QuietButton(stringResource(R.string.sensors_rename_clear)) { onSave(null) }
-        }
-        item { QuietButton(stringResource(R.string.sensors_rename_cancel), onCancel) }
     }
 }
 
@@ -119,31 +109,29 @@ internal fun SourcePrioritiesScreen(
     onUpdate: (SourcePriorities) -> Unit,
     onBack: () -> Unit
 ) {
-    ScalingLazyColumn(modifier = Modifier.fillMaxWidth()) {
-        item {
-            Text(
-                stringResource(R.string.sensors_priorities_title),
-                style = MaterialTheme.typography.titleMedium
-            )
-        }
-        item { Paragraph(stringResource(R.string.sensors_priorities_note)) }
-        SourcePriorities.CONFIGURABLE_METRICS.forEach { metric ->
-            item {
-                val current = priorities.preferenceFor(metric) ?: SourcePreference.EXTERNAL_FIRST
-                val next = if (current == SourcePreference.EXTERNAL_FIRST) {
-                    SourcePreference.WATCH_FIRST
-                } else {
-                    SourcePreference.EXTERNAL_FIRST
-                }
-                val order = stringResource(orderLabel(metric, current, hasStryd))
-                WideButton(stringResource(metricLabel(metric), order)) {
-                    onUpdate(priorities.withPreference(metric, next))
-                }
+    PagedMenu(
+        title = stringResource(R.string.sensors_priorities_title),
+        choices = SourcePriorities.CONFIGURABLE_METRICS.map { metric ->
+            val current = priorities.preferenceFor(metric) ?: SourcePreference.EXTERNAL_FIRST
+            val next = if (current ==
+                SourcePreference.EXTERNAL_FIRST
+            ) {
+                SourcePreference.WATCH_FIRST
+            } else {
+                SourcePreference.EXTERNAL_FIRST
             }
-        }
-        item { Paragraph(stringResource(R.string.sensors_next_run)) }
-        item { QuietButton(stringResource(R.string.sensors_back), onBack) }
-    }
+            val order = stringResource(orderLabel(metric, current, hasStryd))
+            MenuChoice(stringResource(metricLabel(metric), order)) {
+                onUpdate(priorities.withPreference(metric, next))
+            }
+        },
+        close = onBack,
+        closeLabel = stringResource(R.string.sensors_back),
+        notes = listOf(
+            stringResource(R.string.sensors_priorities_note),
+            stringResource(R.string.sensors_next_run)
+        )
+    )
 }
 
 private fun metricLabel(metric: Metric): Int = when (metric) {

@@ -74,7 +74,8 @@
         <activity
             android:name=".ble.SensorActivity"
             android:exported="false"
-            android:taskAffinity="${applicationId}" />
+            android:taskAffinity="${applicationId}"
+            android:theme="@style/Theme.RunPro.Pager" />
 
         <service
             android:name=".RecordingService"

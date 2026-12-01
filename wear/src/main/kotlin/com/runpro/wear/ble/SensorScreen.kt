@@ -1,19 +1,12 @@
 package com.runpro.wear.ble
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
-import androidx.wear.compose.material3.FilledTonalButton
-import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.Text
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.PairedSensor
 import com.runpro.core.ble.ScannedSensor
@@ -23,10 +16,9 @@ import com.runpro.core.ble.SignalStrength
 import com.runpro.core.ble.signalStrength
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.SourcePriorities
-import com.runpro.wear.Paragraph
-import com.runpro.wear.QuietButton
+import com.runpro.wear.MenuChoice
+import com.runpro.wear.PagedMenu
 import com.runpro.wear.R
-import com.runpro.wear.WideButton
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
 
@@ -66,15 +58,20 @@ class SensorActions(
 @Composable
 fun SensorScreen(state: SensorScreenState, actions: SensorActions) {
     var renaming by remember { mutableStateOf<PairedSensor?>(null) }
+    var inspecting by remember { mutableStateOf<String?>(null) }
     var showingPriorities by remember { mutableStateOf(false) }
     val activeRename = renaming
-    BackHandler {
+    val sensor = state.paired.firstOrNull { it.address == inspecting }
+    val back = {
         when {
             activeRename != null -> renaming = null
+            state.searching != null -> actions.stopSearch()
             showingPriorities -> showingPriorities = false
+            sensor != null -> inspecting = null
             else -> actions.close()
         }
     }
+    BackHandler(onBack = back)
     RunProTheme(state.theme) {
         RunProScaffold {
             when {
@@ -87,138 +84,164 @@ fun SensorScreen(state: SensorScreenState, actions: SensorActions) {
                     onCancel = { renaming = null }
                 )
 
+                state.searching != null -> SearchScreen(state, actions)
+
                 showingPriorities -> SourcePrioritiesScreen(
-                    priorities = state.priorities,
-                    hasStryd = state.paired.any { it.kind == BleSensorKind.STRYD },
-                    onUpdate = actions.updatePriorities,
-                    onBack = { showingPriorities = false }
+                    state.priorities,
+                    state.paired.any { it.kind == BleSensorKind.STRYD },
+                    actions.updatePriorities,
+                    { showingPriorities = false }
                 )
 
-                else -> MainSensorsList(
-                    state = state,
-                    actions = actions,
-                    onRename = { renaming = it },
-                    onPriorities = { showingPriorities = true }
-                )
+                sensor != null -> SensorDetail(sensor, state, actions, { renaming = sensor }, back)
+
+                else -> MainSensorMenu(state, actions, { inspecting = it.address }, {
+                    showingPriorities = true
+                })
             }
         }
     }
 }
 
 @Composable
-private fun MainSensorsList(
+private fun MainSensorMenu(
     state: SensorScreenState,
     actions: SensorActions,
-    onRename: (PairedSensor) -> Unit,
-    onPriorities: () -> Unit
+    inspect: (PairedSensor) -> Unit,
+    priorities: () -> Unit
 ) {
-    ScalingLazyColumn(modifier = Modifier.fillMaxWidth()) {
-        item {
-            Text(
-                stringResource(R.string.sensors_title),
-                style = MaterialTheme.typography.titleMedium
-            )
-        }
-        if (!state.bluetoothAllowed) {
-            item { Paragraph(stringResource(R.string.permission_bluetooth)) }
-            item {
-                WideButton(stringResource(R.string.setup_allow), actions.allowBluetooth)
-            }
-        }
-        BleSensorKind.entries.forEach { kind ->
-            sensorItems(kind, state, actions, onRename)
-        }
-        if (state.searching != null) {
-            searchItems(state, actions)
-        }
-        state.message?.let { message -> item { Paragraph(stringResource(message)) } }
-        item {
-            WideButton(stringResource(R.string.sensors_priorities_title), onPriorities)
-        }
-        item { Paragraph(stringResource(R.string.sensors_next_run)) }
-        item { QuietButton(stringResource(R.string.sensors_close), actions.close) }
-    }
+    PagedMenu(
+        title = stringResource(R.string.sensors_title),
+        choices = sensorChoices(state, actions, inspect, priorities),
+        close = actions.close,
+        closeLabel = stringResource(R.string.sensors_close),
+        notes = listOfNotNull(
+            if (!state.bluetoothAllowed) stringResource(R.string.permission_bluetooth) else null,
+            state.message?.let { stringResource(it) },
+            stringResource(R.string.sensors_next_run)
+        )
+    )
 }
 
-private fun ScalingLazyListScope.sensorItems(
-    kind: BleSensorKind,
+@Composable
+private fun sensorChoices(
     state: SensorScreenState,
     actions: SensorActions,
-    onRename: (PairedSensor) -> Unit
-) {
-    val sensor = state.paired.firstOrNull { it.kind == kind }
-    // The slot's paired sensor shows (and forgets) itself; the other kinds of its slot wait.
-    if (sensor == null && state.paired.any { it.kind.slot == kind.slot }) return
-    if (sensor == null) {
-        item {
-            WideButton(
-                stringResource(pairLabel(kind)),
-                enabled = state.bluetoothAllowed && state.searching == null
-            ) { actions.pair(kind) }
-        }
-        return
+    inspect: (PairedSensor) -> Unit,
+    priorities: () -> Unit
+): List<MenuChoice> = buildList {
+    if (!state.bluetoothAllowed) {
+        add(MenuChoice(stringResource(R.string.setup_allow), click = actions.allowBluetooth))
     }
-    item { Paragraph(stringResource(kindLabel(kind), sensor.name ?: sensor.address)) }
+    BleSensorKind.entries.forEach { kind ->
+        val sensor = state.paired.firstOrNull { it.kind == kind }
+        if (sensor != null) {
+            add(
+                MenuChoice(stringResource(kindLabel(kind), sensor.name ?: sensor.address)) {
+                    inspect(sensor)
+                }
+            )
+        } else if (state.paired.none { it.kind.slot == kind.slot }) {
+            add(
+                MenuChoice(
+                    stringResource(pairLabel(kind)),
+                    state.bluetoothAllowed && state.searching == null
+                ) { actions.pair(kind) }
+            )
+        }
+    }
+    add(MenuChoice(stringResource(R.string.sensors_priorities_title), click = priorities))
+}
+
+@Composable
+private fun SensorDetail(
+    sensor: PairedSensor,
+    state: SensorScreenState,
+    actions: SensorActions,
+    rename: () -> Unit,
+    back: () -> Unit
+) {
     val status = state.statuses[sensor.address]
-    if (status != null && (status.batteryPercent != null || status.rssi != null)) {
-        item { SensorMetricsRow(status) }
-    }
-    status?.warning?.let { warning ->
-        item { Paragraph(stringResource(warningLabel(warning))) }
-    }
-    val checkingThis = state.checkingAddress == sensor.address
-    item {
-        val checkEnabled = state.bluetoothAllowed &&
-            !state.runActive &&
-            state.searching == null &&
+    val metrics = status?.let { sensorMetrics(it) }
+    val checkEnabled =
+        state.bluetoothAllowed && !state.runActive && state.searching == null &&
             state.checkingAddress == null
-        FilledTonalButton(
-            onClick = { actions.check(sensor) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = checkEnabled
-        ) {
-            Text(
+    PagedMenu(
+        title = stringResource(kindLabel(sensor.kind), sensor.name ?: sensor.address),
+        choices = listOf(
+            MenuChoice(
                 stringResource(
-                    if (checkingThis) R.string.sensors_checking else R.string.sensors_check
-                )
-            )
-        }
-    }
-    item { QuietButton(stringResource(R.string.sensors_rename)) { onRename(sensor) } }
-    item { QuietButton(stringResource(R.string.sensors_forget)) { actions.forget(kind) } }
-}
-
-private fun ScalingLazyListScope.searchItems(state: SensorScreenState, actions: SensorActions) {
-    item { Paragraph(stringResource(R.string.sensors_searching)) }
-    state.found.forEach { scanned ->
-        item {
-            val baseName = scanned.sensor.name ?: scanned.sensor.address
-            val label = scanned.rssi?.let { rssi ->
-                val strength = stringResource(strengthLabel(signalStrength(rssi)))
-                stringResource(R.string.sensors_found_signal, baseName, rssi, strength)
-            } ?: baseName
-            WideButton(label) { actions.choose(scanned.sensor) }
-        }
-        if (!scanned.connectable) {
-            item { Paragraph(stringResource(R.string.sensors_warn_not_connectable)) }
-        }
-    }
-    item {
-        QuietButton(stringResource(R.string.sensors_stop_search), actions.stopSearch)
-    }
+                    if (state.checkingAddress ==
+                        sensor.address
+                    ) {
+                        R.string.sensors_checking
+                    } else {
+                        R.string.sensors_check
+                    }
+                ),
+                checkEnabled
+            ) {
+                actions.check(sensor)
+            },
+            MenuChoice(stringResource(R.string.sensors_rename), click = rename),
+            MenuChoice(stringResource(R.string.sensors_forget)) { actions.forget(sensor.kind) }
+        ),
+        close = back,
+        notes = listOfNotNull(
+            metrics?.takeIf {
+                it.isNotEmpty()
+            },
+            status?.warning?.let { stringResource(warningLabel(it)) }
+        )
+    )
 }
 
 @Composable
-private fun SensorMetricsRow(status: SensorCheckResult) {
-    val parts = buildList {
-        status.batteryPercent?.let { add(stringResource(R.string.sensors_battery, it)) }
-        status.rssi?.let { rssi ->
-            val strength = stringResource(strengthLabel(signalStrength(rssi)))
-            add(stringResource(R.string.sensors_signal, rssi, strength))
-        }
-    }
-    if (parts.isNotEmpty()) Paragraph(parts.joinToString("\n"))
+private fun SearchScreen(state: SensorScreenState, actions: SensorActions) {
+    PagedMenu(
+        title = stringResource(R.string.sensors_searching),
+        choices = state.found.map { scanned ->
+            val name = scanned.sensor.name ?: scanned.sensor.address
+            val label = scanned.rssi?.let { rssi ->
+                stringResource(
+                    R.string.sensors_found_signal,
+                    name,
+                    rssi,
+                    stringResource(strengthLabel(signalStrength(rssi)))
+                )
+            } ?: name
+            MenuChoice(
+                label +
+                    if (scanned.connectable) {
+                        ""
+                    } else {
+                        "\n" +
+                            stringResource(R.string.sensors_warn_not_connectable)
+                    }
+            ) {
+                actions.choose(scanned.sensor)
+            }
+        },
+        close = actions.stopSearch,
+        perPage = 1,
+        closeLabel = stringResource(R.string.sensors_stop_search),
+        notes = listOfNotNull(state.message?.let { stringResource(it) })
+    )
 }
+
+@Composable
+private fun sensorMetrics(status: SensorCheckResult): String = buildList {
+    status.batteryPercent?.let { add(stringResource(R.string.sensors_battery, it)) }
+    status.rssi?.let { rssi ->
+        add(
+            stringResource(
+                R.string.sensors_signal,
+                rssi,
+                stringResource(strengthLabel(signalStrength(rssi)))
+            )
+        )
+    }
+}.joinToString("\n")
 
 private fun pairLabel(kind: BleSensorKind) = when (kind) {
     BleSensorKind.HEART_RATE -> R.string.sensors_pair_strap

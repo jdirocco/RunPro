@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,10 +34,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
@@ -49,7 +53,7 @@ import kotlin.math.sin
 /** One wedge of a [RadialButtons] circle. */
 internal class RadialAction(
     val label: String,
-    @DrawableRes val iconRes: Int,
+    @DrawableRes val iconRes: Int?,
     val containerColor: Color,
     val contentColor: Color,
     val tag: String,
@@ -69,6 +73,7 @@ internal fun RadialButtons(
     actions: List<RadialAction>,
     modifier: Modifier = Modifier,
     holeFraction: Float = 0f,
+    compactLabels: Boolean = false,
     hole: @Composable BoxScope.() -> Unit = {}
 ) {
     val count = actions.size
@@ -120,7 +125,7 @@ internal fun RadialButtons(
                     )
                 }
                 val gap = SEPARATOR_WIDTH.dp.toPx()
-                repeat(count) { index ->
+                repeat(if (count > 1) count else 0) { index ->
                     val angle = Math.toRadians(wedgeStart(index, count).toDouble())
                     drawLine(
                         color = separator,
@@ -134,45 +139,7 @@ internal fun RadialButtons(
                 }
             }
             actions.forEachIndexed { index, action ->
-                val middle = Math.toRadians((wedgeStart(index, count) + 180f / count).toDouble())
-                val reach = if (holeFraction > 0f) (1f + holeFraction) / 2f else LABEL_REACH
-                Column(
-                    Modifier
-                        .align(
-                            BiasAlignment(
-                                (cos(middle) * reach).toFloat(),
-                                (sin(middle) * reach).toFloat()
-                            )
-                        )
-                        .sizeIn(minWidth = MIN_TOUCH.dp, minHeight = MIN_TOUCH.dp)
-                        .testTag(action.tag)
-                        .semantics(mergeDescendants = true) {
-                            role = Role.Button
-                            onClick(label = action.label) {
-                                if (action.enabled) action.onClick()
-                                action.enabled
-                            }
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    val tint = action.contentColor.copy(
-                        alpha = if (action.enabled) 1f else DISABLED_ALPHA
-                    )
-                    Image(
-                        painter = painterResource(action.iconRes),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(tint),
-                        modifier = Modifier.size(ICON_SIZE.dp)
-                    )
-                    Text(
-                        action.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = tint,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1
-                    )
-                }
+                RadialLabel(action, index, count, side, holeFraction, compactLabels)
             }
             if (holeFraction > 0f) {
                 Box(
@@ -185,6 +152,86 @@ internal fun RadialButtons(
             }
         }
     }
+}
+
+@Composable
+private fun BoxScope.RadialLabel(
+    action: RadialAction,
+    index: Int,
+    count: Int,
+    side: Dp,
+    holeFraction: Float,
+    compactLabels: Boolean
+) {
+    val middle = Math.toRadians((wedgeStart(index, count) + 180f / count).toDouble())
+    val reach = if (holeFraction > 0f) (1f + holeFraction) / 2f else LABEL_REACH
+    val labelPosition = if (count == 1) {
+        Modifier.align(Alignment.Center)
+    } else if (compactLabels) {
+        Modifier.align(Alignment.Center).offset(
+            x = side * (cos(middle).toFloat() * MENU_LABEL_REACH / 2f),
+            y = side * (sin(middle).toFloat() * MENU_LABEL_REACH / 2f)
+        )
+    } else {
+        Modifier.align(
+            BiasAlignment(
+                (cos(middle) * reach).toFloat(),
+                (sin(middle) * reach).toFloat()
+            )
+        )
+    }
+    Column(
+        labelPosition.sizeIn(minWidth = MIN_TOUCH.dp, minHeight = MIN_TOUCH.dp)
+            .testTag(action.tag)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (!action.enabled) disabled()
+                onClick(label = action.label) {
+                    if (action.enabled) action.onClick()
+                    action.enabled
+                }
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        val tint = action.contentColor.copy(
+            alpha = if (action.enabled) 1f else DISABLED_ALPHA
+        )
+        action.iconRes?.let { icon ->
+            Image(
+                painter = painterResource(icon),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(tint),
+                modifier = Modifier.size(ICON_SIZE.dp)
+            )
+        }
+        RadialLabelText(action.label, count, compactLabels, tint)
+    }
+}
+
+@Composable
+private fun RadialLabelText(label: String, count: Int, compactLabels: Boolean, tint: Color) {
+    Text(
+        label,
+        modifier = if (compactLabels) {
+            val width = if (count > 2) MENU_SMALL_LABEL_WIDTH else MENU_LABEL_WIDTH
+            Modifier.widthIn(max = width.dp)
+        } else {
+            Modifier
+        },
+        style = if (compactLabels) {
+            MaterialTheme.typography.labelSmall
+        } else {
+            MaterialTheme.typography.labelLarge
+        },
+        color = tint,
+        textAlign = TextAlign.Center,
+        maxLines = when {
+            !compactLabels -> 1
+            count == 1 -> MENU_SINGLE_MAX_LINES
+            else -> MENU_MAX_LINES
+        }
+    )
 }
 
 /** Start angle in degrees (0 = right, clockwise) of a wedge: the first wedge is centred at the top. */
@@ -216,3 +263,10 @@ private const val ICON_SIZE = 24
 
 /** The label of a wedge is itself a full touch target for accessibility actions and tests. */
 private const val MIN_TOUCH = 48
+
+private const val MENU_LABEL_WIDTH = 104
+private const val MENU_SMALL_LABEL_WIDTH = 48
+private const val MENU_LABEL_REACH = 0.6f
+
+private const val MENU_SINGLE_MAX_LINES = 8
+private const val MENU_MAX_LINES = 3

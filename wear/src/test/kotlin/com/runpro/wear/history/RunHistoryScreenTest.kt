@@ -1,11 +1,9 @@
 package com.runpro.wear.history
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import com.runpro.core.journal.JournalRecord
 import com.runpro.core.journal.JournalWriter
 import com.runpro.core.model.Cadence
@@ -30,6 +28,7 @@ import com.runpro.core.sync.RunSummary
 import com.runpro.core.sync.RunSyncState
 import com.runpro.core.sync.SyncChannel
 import com.runpro.core.sync.SyncProtocol
+import com.runpro.wear.pageTo
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -57,7 +56,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30], qualifiers = "en")
+@Config(sdk = [30], qualifiers = "en-w227dp-h227dp")
 class RunHistoryScreenTest {
     @get:Rule
     val compose = createComposeRule()
@@ -102,7 +101,7 @@ class RunHistoryScreenTest {
         }
 
         compose.onNodeWithText("Synced").assertIsDisplayed()
-        compose.onNodeWithText("Waiting for phone").assertIsDisplayed()
+        compose.pageTo("Waiting for phone").assertIsDisplayed()
         scrollAndClick("Run 3")
 
         scrollTo("2.00 km · 10:00")
@@ -272,20 +271,11 @@ class RunHistoryScreenTest {
     }
 
     private fun scrollTo(label: String) {
-        compose.onNode(androidx.compose.ui.test.hasScrollAction())
-            .performScrollToNode(hasText(label))
-        compose.onNodeWithText(label).assertIsDisplayed()
+        compose.pageTo(label, substring = true).assertIsDisplayed()
     }
 
     private fun scrollAndClick(label: String) {
-        compose.onNode(hasText(label)).let { node ->
-            runCatching {
-                compose.onNode(
-                    androidx.compose.ui.test.hasScrollAction()
-                ).performScrollToNode(hasText(label))
-            }
-            node.performClick()
-        }
+        compose.pageTo(label).performClick()
     }
 
     private fun sampleEntry(id: String, startedAtMillis: Long, state: RunSyncState) =

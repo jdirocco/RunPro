@@ -304,6 +304,17 @@ La prova sul campo è F9 in `docs/FIELD_TESTING.md`; i risultati fisici devono a
 
 ### Impostazioni e profilo
 
+**Impostazioni**, **Cronologia**, **Sensori** e l’editor **Schermate dati** usano pagine fisse:
+scorri orizzontalmente, gira la ghiera o tocca le frecce. Il numero indica la pagina; **Indietro** o
+**Annulla** resta in basso. I comandi sono spicchi del cerchio. In **Sensori** tocca un dispositivo
+abbinato per controllarlo, rinominarlo o dimenticarlo; altre pagine mostrano batteria, segnale e avvisi.
+In **Cronologia** ogni corsa ha una pagina; aprila per riepilogo, giri e azioni. Prima di eliminare una
+corsa leggi l’avviso sulla sincronizzazione, poi passa alla pagina di conferma; **Annulla** conserva i file.
+
+Nell’editor **Schermate dati**, dopo il campo scegli **Ambito**, metrica e statistica. I campi della corsa
+mantengono lo sfondo del tema; quelli del **Giro** hanno sfondo blu, del **Giro prec.** verde e dell’**Intermedio**
+ambra, anche quando il valore è sconosciuto. Le etichette riportano comunque l’ambito.
+
 Prima di correre, apri **Impostazioni**: scegli il **Tema** (**Scuro** su sfondo nero,
 predefinito per OLED, oppure **Chiaro** su sfondo bianco per correre in pieno sole), unità metriche
 (km, min/km, kg) o imperiali (mi, min/mi, lb), frequenza cardiaca massima, FC soglia (LTHR), FC a

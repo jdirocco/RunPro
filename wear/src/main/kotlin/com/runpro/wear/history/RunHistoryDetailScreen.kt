@@ -1,21 +1,14 @@
 package com.runpro.wear.history
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
-import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.Text
 import com.runpro.core.model.RunId
 import com.runpro.core.sync.RunHistoryEntry
 import com.runpro.core.sync.RunLapSummary
 import com.runpro.core.sync.RunSummary
+import com.runpro.wear.MenuChoice
+import com.runpro.wear.PagedMenu
 import com.runpro.wear.R
-import com.runpro.wear.WideButton
 import kotlin.math.roundToInt
 
 @Composable
@@ -28,118 +21,71 @@ internal fun HistoryDetailScreen(
     onRequestDelete: (RunId) -> Unit,
     onBack: () -> Unit
 ) {
-    ScalingLazyColumn(modifier = Modifier.fillMaxWidth()) {
-        item {
-            Text(
-                formatDate(entry.startedAtMillis),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center
-            )
-        }
-        item { CenteredText(syncStateText(entry.syncState)) }
-        entry.problem?.let { problem ->
-            item { CenteredText(problem) }
-        }
-        feedback?.let { message ->
-            item { CenteredText(feedbackText(message)) }
-        }
-        entry.summary?.let { summary -> summaryItems(summary) }
-        lapItems(entry.laps)
-        detailActionItems(entry, busy, onRetryExport, onRequestDelete, onBack)
-    }
-}
-
-private fun ScalingLazyListScope.lapItems(laps: List<RunLapSummary>) {
-    if (laps.isEmpty()) return
-    item {
-        Text(
-            stringResource(R.string.history_laps),
-            style = MaterialTheme.typography.titleSmall
-        )
-    }
-    items(laps, key = { it.index }) { lap ->
-        CenteredText(lapText(lap))
-    }
-}
-
-private fun ScalingLazyListScope.detailActionItems(
-    entry: RunHistoryEntry,
-    busy: Boolean,
-    onRetryExport: (RunId) -> Unit,
-    onRequestDelete: (RunId) -> Unit,
-    onBack: () -> Unit
-) {
-    if (entry.canRetryExport) {
-        item {
-            WideButton(
-                label = stringResource(
-                    if (busy) R.string.history_exporting else R.string.history_retry_export
-                ),
-                enabled = !busy
-            ) { onRetryExport(entry.runId) }
+    val notes = buildList {
+        add(syncStateText(entry.syncState))
+        entry.problem?.let { add(it) }
+        feedback?.let { add(feedbackText(it)) }
+        entry.summary?.let { addAll(summaryNotes(it)) }
+        entry.laps.forEach { lap ->
+            add(stringResource(R.string.history_laps) + "\n" + lapText(lap))
         }
     }
-    item {
-        WideButton(
-            label = stringResource(R.string.history_delete),
-            enabled = !busy
-        ) { onRequestDelete(entry.runId) }
-    }
-    item { WideButton(stringResource(R.string.history_back), onClick = onBack) }
-}
-
-private fun ScalingLazyListScope.summaryItems(summary: RunSummary) {
-    item {
-        CenteredText(
-            stringResource(
-                R.string.history_summary_distance_time,
-                formatDistance(summary.distance),
-                formatDuration(summary.timer)
-            )
-        )
-    }
-    summary.averagePace?.let { pace ->
-        item { CenteredText(stringResource(R.string.history_summary_pace, formatPace(pace))) }
-    }
-    summary.averageHeartRate?.let { avg ->
-        val max = summary.maxHeartRate
-        item {
-            CenteredText(
-                if (max != null) {
-                    stringResource(R.string.history_summary_hr_avg_max, avg.bpm, max.bpm)
-                } else {
-                    stringResource(R.string.history_summary_hr_avg, avg.bpm)
+    val choices = buildList {
+        if (entry.canRetryExport) {
+            add(
+                MenuChoice(
+                    stringResource(
+                        if (busy) R.string.history_exporting else R.string.history_retry_export
+                    ),
+                    !busy
+                ) {
+                    onRetryExport(entry.runId)
                 }
             )
         }
+        add(
+            MenuChoice(stringResource(R.string.history_delete), !busy) {
+                onRequestDelete(entry.runId)
+            }
+        )
     }
-    summary.averageCadence?.let { cadence ->
-        item {
-            CenteredText(
-                stringResource(
-                    R.string.history_summary_cadence,
-                    cadence.stepsPerMinute.roundToInt()
-                )
-            )
-        }
+    PagedMenu(formatDate(entry.startedAtMillis), choices, onBack, notes, notesFirst = true)
+}
+
+@Composable
+private fun summaryNotes(summary: RunSummary): List<String> = buildList {
+    add(
+        stringResource(
+            R.string.history_summary_distance_time,
+            formatDistance(summary.distance),
+            formatDuration(summary.timer)
+        )
+    )
+    summary.averagePace?.let { add(stringResource(R.string.history_summary_pace, formatPace(it))) }
+    summary.averageHeartRate?.let {
+        val maximum = summary.maxHeartRate
+        add(
+            if (maximum == null) {
+                stringResource(R.string.history_summary_hr_avg, it.bpm)
+            } else {
+                stringResource(R.string.history_summary_hr_avg_max, it.bpm, maximum.bpm)
+            }
+        )
+    }
+    summary.averageCadence?.let {
+        add(stringResource(R.string.history_summary_cadence, it.stepsPerMinute.roundToInt()))
     }
     if (summary.ascent.meters > 0.0 || summary.descent.meters > 0.0) {
-        item {
-            CenteredText(
-                stringResource(
-                    R.string.history_summary_elevation,
-                    summary.ascent.meters.roundToInt(),
-                    summary.descent.meters.roundToInt()
-                )
+        add(
+            stringResource(
+                R.string.history_summary_elevation,
+                summary.ascent.meters.roundToInt(),
+                summary.descent.meters.roundToInt()
             )
-        }
+        )
     }
     if (summary.elapsed > summary.timer) {
-        item {
-            CenteredText(
-                stringResource(R.string.history_summary_elapsed, formatDuration(summary.elapsed))
-            )
-        }
+        add(stringResource(R.string.history_summary_elapsed, formatDuration(summary.elapsed)))
     }
 }
 
@@ -149,32 +95,27 @@ internal fun DeleteConfirmScreen(
     onConfirm: (RunId) -> Unit,
     onCancel: () -> Unit
 ) {
-    ScalingLazyColumn(modifier = Modifier.fillMaxWidth()) {
-        item {
-            Text(
-                stringResource(R.string.history_delete_confirm_title),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center
-            )
-        }
-        item {
-            CenteredText(
-                stringResource(
-                    if (entry.isUnsynced) {
-                        R.string.history_delete_confirm_unsynced
-                    } else {
-                        R.string.history_delete_confirm_synced
-                    }
-                )
-            )
-        }
-        item {
-            WideButton(stringResource(R.string.history_delete_confirm_action)) {
+    PagedMenu(
+        title = stringResource(R.string.history_delete_confirm_title),
+        choices = listOf(
+            MenuChoice(stringResource(R.string.history_cancel), click = onCancel),
+            MenuChoice(stringResource(R.string.history_delete_confirm_action)) {
                 onConfirm(entry.runId)
             }
-        }
-        item { WideButton(stringResource(R.string.history_cancel), onClick = onCancel) }
-    }
+        ),
+        close = onCancel,
+        closeLabel = stringResource(R.string.history_cancel),
+        notes = listOf(
+            stringResource(
+                if (entry.isUnsynced) {
+                    R.string.history_delete_confirm_unsynced
+                } else {
+                    R.string.history_delete_confirm_synced
+                }
+            )
+        ),
+        notesFirst = true
+    )
 }
 
 @Composable
