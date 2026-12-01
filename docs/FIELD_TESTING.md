@@ -48,9 +48,16 @@ When the sensor adapter delivers distance, open **Workouts** and leave **Auto la
 and a five-second lap summary with distance/time; a manual lap must not reset the next kilometre target.
 Repeat with auto-lap off.
 
-Structured workouts (#153). The watch has no editor and phone sharing is a separate issue, so put
-workouts on the watch with adb, named `<id>.json` (the fixtures' ids are their file names, except
-`cues-cadence-intensity.json`, whose id is `ripetute-in-salita`):
+Structured workouts (#153, #154). Neither app has an editor. With both apps installed (same debug or
+release signing key, see F8), share a workout text (from the HTML editor, notes, or intervals.icu) or a
+`.fit` workout file to **Send workout to RunPro** on the phone (or open a `.fit` / `.txt` file with
+RunPro): check that valid workouts show their expanded step list with no text editor and one **Send to
+watch** button, while invalid text shows line-numbered errors and disables sending. Tap **Send to watch**
+(also try with the watch temporarily out of Bluetooth range, then back in range): the workout must appear
+in **Workouts** on the watch at the next sync. From the phone's **Workouts on watch** list, tap **Delete
+from watch** and confirm it disappears from the watch library. You can also push fixture JSON files
+directly with adb (useful for testing broken JSON skipped files; the fixtures' ids are their file names,
+except `cues-cadence-intensity.json`, whose id is `ripetute-in-salita`):
 
 ```bash
 adb push testdata/workouts/threshold-3x2km.json /data/local/tmp/threshold-3x2km.json

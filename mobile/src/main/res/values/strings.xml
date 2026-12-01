@@ -50,4 +50,30 @@
         <item quantity="one">Uploaded %1$d run, %2$d already on Strava, %3$d still processing, %4$d failed.</item>
         <item quantity="other">Uploaded %1$d runs, %2$d already on Strava, %3$d still processing, %4$d failed.</item>
     </plurals>
+    <string name="strava_workouts_button">Workouts on watch</string>
+    <string name="workouts_share_label">Send workout to RunPro</string>
+    <string name="workouts_title">Workouts for watch</string>
+    <string name="workouts_hint">Share workout text or a .fit workout file to RunPro to preview its steps and send it to your watch.</string>
+    <string name="workouts_send_to_watch">Send to watch</string>
+    <string name="workouts_sent_title">Workouts sent to watch</string>
+    <string name="workouts_sent_empty">No workouts sent to the watch yet.</string>
+    <string name="workouts_sent_item">%1$s — %2$s</string>
+    <string name="workouts_delete_from_watch">Delete from watch</string>
+    <string name="workouts_delete_from_watch_for">Delete %1$s from watch</string>
+    <string name="workouts_parse_failed_title">Could not parse %1$s</string>
+    <string name="workouts_status_sending">Sending to watch…</string>
+    <string name="workouts_status_sent_one">Sent %1$s to watch. It will appear on the next sync.</string>
+    <plurals name="workouts_status_sent_many">
+        <item quantity="one">Sent %1$d workout to watch. It will appear on the next sync.</item>
+        <item quantity="other">Sent %1$d workouts to watch. They will appear on the next sync.</item>
+    </plurals>
+    <string name="workouts_status_send_failed">Could not send %1$s: %2$s</string>
+    <plurals name="workouts_status_send_partial">
+        <item quantity="one">Sent %1$d workout, %2$d failed.</item>
+        <item quantity="other">Sent %1$d workouts, %2$d failed.</item>
+    </plurals>
+    <string name="workouts_status_deleting">Deleting %1$s from watch…</string>
+    <string name="workouts_status_deleted">Deleted %1$s from watch.</string>
+    <string name="workouts_status_delete_failed">Could not delete %1$s: %2$s</string>
+    <string name="workouts_status_error">Workout action failed (%1$s).</string>
 </resources>

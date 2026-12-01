@@ -52,6 +52,7 @@ import com.runpro.wear.history.WatchHistory
 import com.runpro.wear.imu.ImuPreferences
 import com.runpro.wear.sync.PhoneSync
 import com.runpro.wear.tile.RunTile
+import com.runpro.wear.workouts.WatchWorkoutSync
 import com.runpro.wear.workouts.WatchWorkouts
 import com.runpro.wear.workouts.WorkoutLibraryState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -230,6 +231,7 @@ class MainActivity : ComponentActivity() {
     private fun RunProContent() {
         val currentRun by runState.collectAsState()
         val syncRevision by PhoneSync.revision.collectAsState()
+        val workoutSyncRevision by WatchWorkoutSync.revision.collectAsState()
         val canShowHistory =
             currentRun.phase == RunPhase.IDLE || currentRun.phase == RunPhase.STOPPED
         LaunchedEffect(canShowHistory) {
@@ -241,6 +243,9 @@ class MainActivity : ComponentActivity() {
         }
         LaunchedEffect(showingHistory, canShowHistory, syncRevision) {
             if (showingHistory && canShowHistory) history.refresh()
+        }
+        LaunchedEffect(workoutSyncRevision) {
+            if (workoutSyncRevision > 0L) workouts.refresh()
         }
         val theme = workoutSettings.runSettings.theme
         if (showingDataScreens && canShowHistory) {

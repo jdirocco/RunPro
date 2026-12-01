@@ -122,6 +122,22 @@ watch UI, FIT workout import, phone sharing and the standalone HTML editor are s
   The always-on screen (ADR 0022) shows step and target without a countdown; a step change is a lap and
   redraws at once.
 
+### Phone sharing (#154)
+
+- **Share & Open-with target** (`:mobile` `WorkoutShareActivity`): accepts `ACTION_SEND`,
+  `ACTION_SEND_MULTIPLE` and `ACTION_VIEW` for `text/plain` and FIT workout files (`*.fit`,
+  `application/vnd.ant.fit`, `application/fit`, `application/octet-stream`), also reachable from the phone
+  launcher (**Workouts on watch**) to manage sent workouts. `WorkoutImporter` (`:core:sync`) routes text to
+  `WorkoutTextParser` (#149) and FIT files (by `.FIT` header signature, `.fit` name or MIME type) to
+  `FitWorkoutImporter` (#151), with a 1 MiB stream limit. The screen shows the expanded step list
+  (`WorkoutSummaryFormatter`) or line-numbered/step errors with one **Send to watch** button and no editor,
+  plus the list of sent workouts (`files/sent-workouts`) with **Delete from watch**.
+- **Transfer**: `DataClient` items at `/runpro/workouts/<key>` carrying canonical model JSON wrapped with
+  `schemaVersion = 1` and `sentAtEpochMillis` (details in ADR 0010 addendum). On the watch,
+  `WorkoutSyncListenerService` applies changes and deletions through `WorkoutSyncInbox` into
+  `WorkoutLibrary` with the same atomic rules and bumps `WatchWorkoutSync.revision`; unknown versions are
+  rejected without crashing and active runs are never touched.
+
 ### FIT laps
 
 Structured laps write `intensity` (1:1 from `StepIntensity`) and `wkt_step_index`. The index follows
@@ -158,6 +174,19 @@ them is an owner check (`docs/FIELD_TESTING.md`).
   fixtures and the HTML editor together.
 
 ## Evidence
+
+#154: `WorkoutSyncProtocolTest` (`:core:sync`: canonical JSON round-trip, `schemaVersion = 1`,
+`sentAtEpochMillis` byte uniqueness for re-sends, committed fixtures round-trip, unknown schema versions
+rejected without throwing, malformed/oversize payloads rejected, plain and reversible hex path mapping),
+`WorkoutSyncInboxTest` (atomic watch-side save/replace, version rejection leaving existing workouts
+untouched, path-id mismatch rejection, deletion propagation, failed atomic rename rollback),
+`WorkoutImportTest` (text and FIT classification/parsing, line-numbered errors, expanded step summary
+formatting, `PhoneWorkoutSender` send/delete/failure retention), `WorkoutSyncListenerServiceTest` (`:wear`:
+manifest `DATA_CHANGED` filter, save/reject/delete into `WatchStorage.workouts`, isolation from an active
+`RecordingStateMachine` run) and `WorkoutShareActivityTest` (`:mobile`: manifest resolution for
+`ACTION_SEND`, `ACTION_SEND_MULTIPLE` and `ACTION_VIEW` across text and FIT inputs, expanded step preview
+with no `EditText`, line-numbered error display, FIT open-with, batch send, transport error handling,
+Delete from watch, and launcher navigation).
 
 #153: `WorkoutLibraryTest` (`:core:sync`: round trip, replace, failed write before the rename keeps the old
 file, leftover temp file, corrupt/invalid/misnamed files skipped and kept, hashed ids, one-shot migration,

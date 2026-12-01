@@ -444,6 +444,19 @@ into the run settings, so the journal snapshot (not the library) drives the run.
 screen shows step and target. The diagnostics export lists skipped files and includes them under
 `workouts/skipped/`. There is no editor on the watch.
 
+**Phone sharing and workout sync (#154).** `WorkoutSyncProtocol` (`:core:sync`) wraps canonical model JSON
+with `schemaVersion = 1` and `sentAtEpochMillis` at Wearable `DataClient` paths `/runpro/workouts/<key>`
+(plain slugs verbatim, other ids as reversible `u-<hex>`). `WorkoutImporter` and `WorkoutSummaryFormatter`
+parse shared text (#149) and FIT workout files (#151) and format expanded steps or line-numbered errors.
+In `:mobile`, `WorkoutShareActivity` is a share (`ACTION_SEND`, `ACTION_SEND_MULTIPLE`) and "Open with"
+(`ACTION_VIEW`) target with no editor, one **Send to watch** button, and a sent-workouts list
+(`files/sent-workouts`) with **Delete from watch** backed by `PhoneWorkoutSender` and
+`DataLayerWorkoutTransport` on `runpro-workout-sync`. In `:wear`, `WorkoutSyncListenerService` listens on
+`DATA_CHANGED` for `/runpro/workouts`, writes/deletes through `WorkoutSyncInbox` into `WorkoutLibrary` with
+the same atomic rules (rejecting unknown schema versions without crashing), and bumps
+`WatchWorkoutSync.revision` so `MainActivity` refreshes; runs in progress are never touched. Decisions:
+ADR 0010 addendum and ADR 0025.
+
 ## Diagnostics and sensor log (`:core:ble` / `:core:sync` / `:wear` diagnostics / `:mobile`, #20)
 
 ```

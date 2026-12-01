@@ -54,3 +54,37 @@ channels fail to open or break mid-file, either app can be killed at any point.
 - The phone package name looks odd on Play (`com.runpro.wear`); changing it later means migrating the
   watch package as well.
 - Strava (#31) and Health Connect (#32) read the phone's `files/runs`.
+
+## Addendum (2026-12-01, #154): Workout sync over `DataClient`
+
+Issue #154 shares structured workouts from the phone (`:mobile`) to the watch (`:wear`) without an editor in
+either app. Unlike run FIT exports (large files, watch → phone, R3 ack-before-delete over `ChannelClient`),
+workouts are small canonical JSON documents (typically < 5 KB, bounded by the 100 KB `DataClient` limit)
+pushed phone → watch, where offline delivery and deletion propagation matter most.
+
+- **Transport**: Wearable `DataClient` items at `/runpro/workouts/<key>` (already provided by
+  `play-services-wearable` 19.0.0; no new dependency). `DataClient` stores items locally when the watch is
+  out of range, syncs them urgently (`setUrgent()`) when the watch returns, and propagates deletions via
+  `deleteDataItems(uri, FILTER_LITERAL)`.
+- **Path mapping (`WorkoutSyncProtocol`)**: plain slug ids (`[A-Za-z0-9_-]`, up to 64 chars, not starting
+  with `u-`) use `/runpro/workouts/<id>` directly. Any other id uses reversible UTF-8 hex
+  (`/runpro/workouts/u-<hex>`), avoiding URI percent-encoding ambiguity so `TYPE_DELETED` events (which
+  carry no payload) always recover the exact workout id.
+- **Payload & versioning**: UTF-8 JSON envelope containing `schemaVersion` (currently `1`), an optional
+  `sentAtEpochMillis` timestamp, and `workout` (the canonical `ModelJson` serialization of
+  `StructuredWorkout`). Including `sentAtEpochMillis` ensures re-sending the same workout after it was
+  deleted on the watch still changes the DataItem bytes so Play services delivers `onDataChanged`. The watch
+  rejects unknown `schemaVersion` values (`UnsupportedVersion`) and malformed or path-mismatched payloads
+  without crashing or modifying existing files.
+- **Watch storage (`WorkoutSyncInbox` / `WorkoutSyncListenerService`)**: Play services invokes
+  `onDataChanged` on its background handler thread (R6) for `wear://*/runpro/workouts*`. The service writes
+  and deletes through `WorkoutLibrary` (#153) with the same atomic temp-file + `force` + rename rules and
+  bumps `WatchWorkoutSync.revision` so the watch UI refreshes. Because an active run snapshots its workout
+  in `run_started` (ADR 0025, R2) and never reads `files/workouts/`, incoming sync events never affect a
+  run in progress.
+- **Phone (`WorkoutShareActivity` / `PhoneWorkoutSender`)**: share target (`ACTION_SEND`,
+  `ACTION_SEND_MULTIPLE`) and "Open with" (`ACTION_VIEW`) for `text/plain` and FIT workout files
+  (`*.fit`, `application/vnd.ant.fit`, `application/fit`, `application/octet-stream`). Parses with the pure
+  core (`WorkoutTextParser` #149, `FitWorkoutImporter` #151), shows expanded steps or line-numbered errors
+  with no text editing, pushes over `DataClient`, and keeps a local record of sent workouts in
+  `files/sent-workouts` to support **Delete from watch**.
