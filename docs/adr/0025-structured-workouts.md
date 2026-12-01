@@ -26,7 +26,8 @@ watch UI, FIT workout import, phone sharing and the standalone HTML editor are s
   extensions (`lap` steps, absolute bpm targets, cadence, `name:` line, Italian intensity keywords).
   A running workout written in intervals.icu with the supported forms parses unchanged. The grammar is
   `docs/WORKOUT_SYNTAX.md`.
-- **FIT workout files** (separate issue) cover Garmin Connect, TrainingPeaks and similar tools.
+- **FIT workout files** (separate issue) cover tools that export them (intervals.icu has a FIT
+  conversion endpoint; export from TrainingPeaks and Garmin Connect is not verified yet).
 - Rejected: a custom DSL (nobody else writes it, no existing workouts to reuse) and editors in the watch
   or phone apps (cost, small screen, duplicated validation). The HTML editor writes the same text.
 - Unsupported intervals.icu features (ramps, power targets, `freeride`, timed prompts `<!>`, nested
