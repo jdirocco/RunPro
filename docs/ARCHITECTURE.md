@@ -364,7 +364,8 @@ independently of recording. Units change presentation; measurements/export remai
 `DataScreens` holds 1–10 ordered pages of 1–5 catalogue fields. The pre-run watch editor saves stable
 field names in separate display preferences, with a bounded parser and default fallback. `DataPage`
 reads the existing `RunState` snapshot, formats active-run units/profile and wraps pages with rotary,
-horizontal swipes or arrows. The page after the last data page holds the run controls (#142); stop
+horizontal swipes or arrows. Swiping up from the bottom on any page (or tapping the bottom handle) opens
+the run controls overlay (#142, dismissed by swiping down or Back); stop
 still requires confirmation. No layout setting or navigation action is sent to the engine. Current power
 joins the snapshot using the same admitted-sample/source-silence path as other metrics; journal and
 export formats are unchanged. `HR_ZONE` and `PACE_ZONE` read the run's configured zones from the
@@ -396,7 +397,8 @@ display. `RadialButtons` draws 2–4 equal wedges on one canvas (first wedge cen
 clockwise) with an optional centre hole; `wedgeAt` maps a tap to its wedge and is unit tested. Home is
 four wedges (Workouts, Sensors, History, Settings) around **Free run** (#153); the run controls are three
 wedges (Pause/Resume, Stop, Lap, labelled **Next step** while a structured workout has steps left) with
-Diagnostics in the centre, reached as the page after the data pages; the
+Diagnostics in the centre, opened from any run page as a swipe-up overlay (dismissed by swipe down or
+Back); the
 stop confirmation is two halves. `MainActivity` turns off system swipe-to-dismiss
 (`Theme.RunPro.Pager`), so horizontal page swipes never close the app; the back button closes the open
 screen. Settings, profile/alert editors, zone previews, history/detail/laps/delete, sensors/scan/rename/

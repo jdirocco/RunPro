@@ -1,49 +1,113 @@
 package com.runpro.wear
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.Text
-import com.runpro.core.model.DisplayUnits
-import com.runpro.core.model.Metric
-import com.runpro.core.model.RunEvent
-import com.runpro.core.model.StopReason
-import com.runpro.core.recording.ResourceState
-import com.runpro.core.recording.RunPhase
-import com.runpro.core.recording.RunState
-import com.runpro.core.recording.exercise.ExercisePhase
-import com.runpro.core.recording.exercise.ExerciseStatus
-import com.runpro.core.recording.exercise.Readiness
-import com.runpro.core.recording.service.BatteryUse
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.wear.theme.RunProSpacing
 import com.runpro.wear.theme.RunProTheme
+import kotlin.math.abs
+
+/**
+ * Full-screen overlay for [RunControls], opened from any run page by swiping up from the bottom
+ * and dismissed by swiping down, tapping the top handle, or pressing Back.
+ */
+@Composable
+internal fun RunControlsOverlay(
+    paused: Boolean,
+    actions: SetupActions,
+    askToStop: () -> Unit,
+    nextStep: Boolean = false,
+    close: () -> Unit
+) {
+    val focus = remember { FocusRequester() }
+    val closeLabel = stringResource(R.string.run_controls_close)
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("run-controls-overlay")
+            .onRotaryScrollEvent { true }
+            .focusRequester(focus)
+            .focusable()
+            .pointerInput(Unit) {
+                var dragX = 0f
+                var dragY = 0f
+                detectDragGestures(
+                    onDragStart = {
+                        dragX = 0f
+                        dragY = 0f
+                    },
+                    onDrag = { event, amount ->
+                        event.consume()
+                        dragX += amount.x
+                        dragY += amount.y
+                    },
+                    onDragEnd = {
+                        if (abs(dragY) > abs(dragX) && dragY >= SWIPE_DISTANCE.dp.toPx()) {
+                            close()
+                        }
+                    }
+                )
+            },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(CLOSE_HANDLE_AREA.dp)
+                .clickable(role = Role.Button, onClick = close)
+                .semantics { contentDescription = closeLabel }
+                .testTag("close-controls"),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier
+                    .width(CLOSE_HANDLE_WIDTH.dp)
+                    .height(CLOSE_HANDLE_HEIGHT.dp)
+                    .background(
+                        RunProTheme.palette.labelMuted,
+                        RoundedCornerShape(CLOSE_HANDLE_RADIUS.dp)
+                    )
+            )
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            RunControls(paused, actions, askToStop, nextStep)
+        }
+    }
+}
 
 /**
  * One circle in three equal wedges: Pause or Resume on top, Stop bottom right, Lap bottom left. While steps of
@@ -127,3 +191,7 @@ private fun DiagnosticsDot(open: () -> Unit) {
 
 private const val CONTROLS_HOLE = 0.3f
 private const val DIAGNOSTICS_ICON_SIZE = 22
+private const val CLOSE_HANDLE_AREA = 14
+private const val CLOSE_HANDLE_WIDTH = 20
+private const val CLOSE_HANDLE_HEIGHT = 2
+private const val CLOSE_HANDLE_RADIUS = 1

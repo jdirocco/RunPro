@@ -10,10 +10,10 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
@@ -97,7 +97,7 @@ class DataPageTest {
     }
 
     @Test
-    fun `embedded pages receive rotary focus and the page after the data holds the run controls`() {
+    fun `embedded pages receive rotary focus and swiping up opens run controls from any page`() {
         val commands = mutableListOf<ServiceCommand>()
         val setup = SetupState(ServicePermissions.readiness(emptySet()), emptyList(), false)
         compose.setContent {
@@ -111,12 +111,45 @@ class DataPageTest {
         compose.onNodeWithTag("data-page").performRotaryScrollInput {
             rotateToScrollVertically(20f)
         }
-        compose.onNodeWithText("2 / 4").assertIsDisplayed()
-        compose.onNodeWithTag("next-page").performClick()
-        compose.onNodeWithTag("next-page").performClick()
-        compose.onNodeWithText("4 / 4").assertIsDisplayed()
+        compose.onNodeWithText("2 / 3").assertIsDisplayed()
+        compose.onNodeWithTag("data-page").performTouchInput { swipeUp() }
         compose.onNodeWithText("Pause").assertIsDisplayed().performClick()
         assertEquals(listOf(ServiceCommand.PAUSE), commands)
+        compose.onNodeWithTag("run-controls-overlay").performTouchInput { swipeDown() }
+        compose.onNodeWithText("Pause").assertDoesNotExist()
+        compose.onNodeWithText("2 / 3").assertIsDisplayed()
+        compose.onNodeWithTag("data-page").performRotaryScrollInput {
+            advanceEventTime(300)
+            rotateToScrollVertically(20f)
+        }
+        compose.onNodeWithText("3 / 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun `swiping up opens controls from first and last pages and preserves page on dismiss`() {
+        val setup = SetupState(ServicePermissions.readiness(emptySet()), emptyList(), false)
+        compose.setContent {
+            RunProScreen(
+                setup,
+                MutableStateFlow(RunState(phase = RunPhase.RUNNING)),
+                MutableStateFlow(ExerciseStatus()),
+                SetupActions({}, {}, {}, {}, {})
+            )
+        }
+        compose.onNodeWithText("1 / 3").assertIsDisplayed()
+        compose.onNodeWithTag("data-page").performTouchInput { swipeUp() }
+        compose.onNodeWithTag("run-controls-overlay").assertIsDisplayed()
+        compose.onNodeWithTag("close-controls").performClick()
+        compose.onNodeWithTag("run-controls-overlay").assertDoesNotExist()
+        compose.onNodeWithText("1 / 3").assertIsDisplayed()
+
+        compose.onNodeWithTag("previous-page").performClick()
+        compose.onNodeWithText("3 / 3").assertIsDisplayed()
+        compose.onNodeWithTag("open-controls").performClick()
+        compose.onNodeWithTag("run-controls-overlay").assertIsDisplayed()
+        compose.onNodeWithTag("run-controls-overlay").performTouchInput { swipeDown() }
+        compose.onNodeWithTag("run-controls-overlay").assertDoesNotExist()
+        compose.onNodeWithText("3 / 3").assertIsDisplayed()
     }
 
     @Test

@@ -218,6 +218,8 @@
     <string name="field_meters">m</string>
     <string name="data_previous_page">Previous page</string>
     <string name="data_next_page">Next page</string>
+    <string name="run_controls_open">Run controls</string>
+    <string name="run_controls_close">Close controls</string>
 
     <string name="settings_lthr">LTHR: %1$s</string>
     <string name="settings_threshold_pace">Threshold pace: %1$s</string>

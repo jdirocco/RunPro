@@ -3,8 +3,11 @@ package com.runpro.wear
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.runpro.core.model.Distance
 import com.runpro.core.model.HeartRate
 import com.runpro.core.model.Lap
@@ -81,8 +84,8 @@ class RunProScreenTest {
     private fun sensor(description: String) =
         compose.onNodeWithContentDescription(description).assertIsDisplayed()
 
-    /** The radial controls are the page after the last data page: one step back from the first. */
-    private fun controls() = compose.onNodeWithContentDescription("Previous page").performClick()
+    /** The radial controls open from any page by swiping up from the bottom. */
+    private fun controls() = compose.onNodeWithTag("data-page").performTouchInput { swipeUp() }
 
     @Test
     fun `data screen configuration is available before a run and absent while recording`() {

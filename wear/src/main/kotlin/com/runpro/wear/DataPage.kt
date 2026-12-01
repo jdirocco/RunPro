@@ -3,7 +3,7 @@ package com.runpro.wear
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,20 +52,22 @@ import kotlin.math.abs
 import kotlin.math.min
 
 /**
- * One complete page fits together. Pages change by swipe, rotary or the arrows, never by scrolling; an optional
- * [controls] page follows the data pages (the radial Pause / Lap / Stop screen) and is reached the same way.
- * A structured workout adds its step page first (#153) and a one-line step strip above the data pages.
+ * One complete page fits together. Pages change by horizontal swipe, rotary or the arrows, never by
+ * scrolling; when [onOpenControls] is provided, a vertical swipe up (or tapping the bottom handle)
+ * opens the run controls overlay from any page. A structured workout adds its step page first (#153)
+ * and a one-line step strip above the data pages.
  */
 @Composable
 internal fun DataPage(
     state: RunState,
     screens: DataScreens,
     modifier: Modifier = Modifier,
-    controls: (@Composable () -> Unit)? = null
+    active: Boolean = true,
+    onOpenControls: (() -> Unit)? = null
 ) {
     var page by rememberSaveable(state.run?.id?.value) { mutableIntStateOf(0) }
     val workoutPages = if (state.workout != null) 1 else 0
-    val total = workoutPages + screens.pages.size + if (controls != null) 1 else 0
+    val total = workoutPages + screens.pages.size
     val selected = page.coerceIn(0, total - 1)
     val focus = remember { FocusRequester() }
     val rotary = remember { RotaryPages() }
@@ -74,7 +76,9 @@ internal fun DataPage(
             page = Math.floorMod(page.coerceIn(0, total - 1) + direction, total)
         }
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(active) {
+        if (active) focus.requestFocus()
+    }
     Column(
         modifier = modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
@@ -85,42 +89,60 @@ internal fun DataPage(
             }
             .focusRequester(focus)
             .focusable()
-            .pointerInput(selected, total) {
-                var drag = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { drag = 0f },
-                    onHorizontalDrag = { event, amount ->
-                        event.consume()
-                        drag += amount
-                    },
-                    onDragEnd = {
-                        if (abs(drag) >= SWIPE_DISTANCE.dp.toPx()) {
-                            change(if (drag < 0) 1 else -1)
-                        }
-                    }
-                )
-            },
+            .pageSwipeGestures(selected, total, change, onOpenControls),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val data = selected - workoutPages
-            when {
-                data < 0 -> StructuredWorkoutPage(state)
-
-                data < screens.pages.size -> Column(Modifier.fillMaxSize()) {
+            if (data < 0) {
+                StructuredWorkoutPage(state)
+            } else {
+                Column(Modifier.fillMaxSize()) {
                     if (workoutPages > 0) WorkoutCountdown(state)
                     DataGrid(screens.pages[data], state, Modifier.weight(1f).fillMaxWidth())
                 }
-
-                else -> controls?.invoke()
             }
         }
-        PageNavigation(selected, total, change)
+        PageNavigation(selected, total, change, onOpenControls)
     }
 }
 
+private fun Modifier.pageSwipeGestures(
+    selected: Int,
+    total: Int,
+    change: (Int) -> Unit,
+    onOpenControls: (() -> Unit)?
+): Modifier = pointerInput(selected, total, onOpenControls) {
+    var dragX = 0f
+    var dragY = 0f
+    detectDragGestures(
+        onDragStart = {
+            dragX = 0f
+            dragY = 0f
+        },
+        onDrag = { event, amount ->
+            event.consume()
+            dragX += amount.x
+            dragY += amount.y
+        },
+        onDragEnd = {
+            val threshold = SWIPE_DISTANCE.dp.toPx()
+            if (abs(dragX) >= abs(dragY)) {
+                if (abs(dragX) >= threshold) change(if (dragX < 0) 1 else -1)
+            } else if (dragY <= -threshold) {
+                onOpenControls?.invoke()
+            }
+        }
+    )
+}
+
 @Composable
-private fun PageNavigation(page: Int, total: Int, change: (Int) -> Unit) {
+private fun PageNavigation(
+    page: Int,
+    total: Int,
+    change: (Int) -> Unit,
+    onOpenControls: (() -> Unit)? = null
+) {
     val previousLabel = stringResource(R.string.data_previous_page)
     val nextLabel = stringResource(R.string.data_next_page)
     val muted = RunProTheme.palette.labelMuted
@@ -130,11 +152,39 @@ private fun PageNavigation(page: Int, total: Int, change: (Int) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(RunProSpacing.xs)
     ) {
         PageArrow("‹", previousLabel, "previous-page", muted) { change(-1) }
-        Text(
-            stringResource(R.string.data_page, page + 1, total),
-            style = MaterialTheme.typography.labelSmall,
-            color = muted
-        )
+        if (onOpenControls != null) {
+            val openControlsLabel = stringResource(R.string.run_controls_open)
+            Column(
+                modifier = Modifier
+                    .height(NAV_HEIGHT.dp)
+                    .clickable(role = Role.Button, onClick = onOpenControls)
+                    .semantics { contentDescription = openControlsLabel }
+                    .testTag("open-controls"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(
+                    HANDLE_GAP.dp,
+                    Alignment.CenterVertically
+                )
+            ) {
+                Box(
+                    Modifier
+                        .width(HANDLE_WIDTH.dp)
+                        .height(HANDLE_HEIGHT.dp)
+                        .background(muted, RoundedCornerShape(HANDLE_RADIUS.dp))
+                )
+                Text(
+                    stringResource(R.string.data_page, page + 1, total),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = muted
+                )
+            }
+        } else {
+            Text(
+                stringResource(R.string.data_page, page + 1, total),
+                style = MaterialTheme.typography.labelSmall,
+                color = muted
+            )
+        }
         PageArrow("›", nextLabel, "next-page", muted) { change(1) }
     }
 }
@@ -351,7 +401,7 @@ internal class RotaryPages {
     }
 }
 
-private const val SWIPE_DISTANCE = 24
+internal const val SWIPE_DISTANCE = 24
 private const val ROTARY_INTERVAL_MS = 250
 private const val GRID_HORIZONTAL_PADDING = 10
 private const val CELL_HORIZONTAL_PADDING = 2
@@ -360,3 +410,7 @@ private const val ZONE_BAR_GAP = 2
 private const val LABEL_TOP_GAP = 1
 private const val NAV_HEIGHT = 28
 private const val NAV_ARROW_WIDTH = 36
+private const val HANDLE_WIDTH = 20
+private const val HANDLE_HEIGHT = 2
+private const val HANDLE_RADIUS = 1
+private const val HANDLE_GAP = 2

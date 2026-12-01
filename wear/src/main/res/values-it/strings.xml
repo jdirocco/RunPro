@@ -221,6 +221,8 @@
     <string name="field_meters">m</string>
     <string name="data_previous_page">Pagina precedente</string>
     <string name="data_next_page">Pagina successiva</string>
+    <string name="run_controls_open">Comandi corsa</string>
+    <string name="run_controls_close">Chiudi comandi</string>
 
     <string name="settings_lthr">FC soglia: %1$s</string>
     <string name="settings_threshold_pace">Passo soglia: %1$s</string>
