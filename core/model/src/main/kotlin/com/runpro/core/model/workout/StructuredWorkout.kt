@@ -175,3 +175,19 @@ fun IntervalWorkout.toStructuredWorkout(
 
 private fun IntervalTarget.toStepEnd(): StepEnd =
     seconds?.let { StepEnd.Time(it) } ?: StepEnd.Distance(checkNotNull(meters))
+
+/**
+ * Planned size of a workout, over the expanded steps: [seconds] of time steps, [meters] of distance steps,
+ * [lapSteps] that end with the lap button (their length is up to the runner).
+ */
+data class WorkoutTotals(val steps: Int, val seconds: Int, val meters: Double, val lapSteps: Int)
+
+fun StructuredWorkout.totals(): WorkoutTotals {
+    val ends = expand().map { it.step.end }
+    return WorkoutTotals(
+        steps = ends.size,
+        seconds = ends.filterIsInstance<StepEnd.Time>().sumOf { it.seconds },
+        meters = ends.filterIsInstance<StepEnd.Distance>().sumOf { it.meters },
+        lapSteps = ends.count { it == StepEnd.Lap }
+    )
+}

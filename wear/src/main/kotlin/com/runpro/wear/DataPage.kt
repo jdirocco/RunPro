@@ -52,6 +52,7 @@ import kotlin.math.min
 /**
  * One complete page fits together. Pages change by swipe, rotary or the arrows, never by scrolling; an optional
  * [controls] page follows the data pages (the radial Pause / Lap / Stop screen) and is reached the same way.
+ * A structured workout adds its step page first (#153) and a one-line step strip above the data pages.
  */
 @Composable
 internal fun DataPage(
@@ -61,7 +62,8 @@ internal fun DataPage(
     controls: (@Composable () -> Unit)? = null
 ) {
     var page by rememberSaveable(state.run?.id?.value) { mutableIntStateOf(0) }
-    val total = screens.pages.size + if (controls != null) 1 else 0
+    val workoutPages = if (state.workout != null) 1 else 0
+    val total = workoutPages + screens.pages.size + if (controls != null) 1 else 0
     val selected = page.coerceIn(0, total - 1)
     val focus = remember { FocusRequester() }
     val rotary = remember { RotaryPages() }
@@ -99,10 +101,16 @@ internal fun DataPage(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (selected < screens.pages.size) {
-                DataGrid(screens.pages[selected], state, Modifier.fillMaxSize())
-            } else {
-                controls?.invoke()
+            val data = selected - workoutPages
+            when {
+                data < 0 -> StructuredWorkoutPage(state)
+
+                data < screens.pages.size -> Column(Modifier.fillMaxSize()) {
+                    if (workoutPages > 0) WorkoutCountdown(state)
+                    DataGrid(screens.pages[data], state, Modifier.weight(1f).fillMaxWidth())
+                }
+
+                else -> controls?.invoke()
             }
         }
         PageNavigation(selected, total, change)

@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -34,10 +35,8 @@ import com.runpro.core.model.RunId
 import com.runpro.core.recording.LapTotals
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
-import com.runpro.core.recording.WorkoutStage
 import com.runpro.wear.theme.RunProSpacing
 import com.runpro.wear.theme.RunProTheme
-import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -98,6 +97,7 @@ internal class WorkoutFeedback(context: Context) {
     }
 }
 
+/** One line above the data pages of a structured workout (#153): step, repetition and what is left. */
 @Composable
 internal fun WorkoutCountdown(state: RunState) {
     val progress = state.workout ?: return
@@ -105,20 +105,8 @@ internal fun WorkoutCountdown(state: RunState) {
     val text = if (progress.completed) {
         stringResource(R.string.workout_complete)
     } else {
-        val label = progress.step.step.name ?: stringResource(
-            when (progress.stage) {
-                WorkoutStage.WARM_UP -> R.string.workout_warm_up
-                WorkoutStage.WORK -> R.string.workout_work
-                WorkoutStage.RECOVERY -> R.string.workout_recovery
-                WorkoutStage.COOL_DOWN -> R.string.workout_cool_down
-            }
-        )
-        val remaining = progress.remainingTime?.let {
-            // Round up so a stage never shows 0:00 before the transition.
-            clock(ceil(it.inWholeMilliseconds / 1000.0).toInt().seconds)
-        } ?: progress.remainingMeters?.let {
-            stringResource(R.string.workout_meters, ceil(it).toInt())
-        }
+        val label = stepLabel(progress.step.step)
+        val remaining = remainingText(progress, state.workoutSettings.runSettings.units)
         when {
             remaining == null -> stringResource(R.string.workout_lap_step, label)
 
@@ -139,14 +127,17 @@ internal fun WorkoutCountdown(state: RunState) {
             .fillMaxWidth()
             .background(palette.infoContainer, MaterialTheme.shapes.medium)
             .border(RunProSpacing.hairline, palette.info, MaterialTheme.shapes.medium)
-            .padding(horizontal = RunProSpacing.md, vertical = RunProSpacing.sm),
+            .padding(horizontal = RunProSpacing.md, vertical = RunProSpacing.xs),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.testTag("workout-strip"),
+            style = MaterialTheme.typography.labelMedium,
             color = palette.onInfoContainer,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

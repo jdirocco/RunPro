@@ -81,6 +81,9 @@ internal fun WarmUpScreen(
             )
         }
         HeartRateSource(state)
+        state.workoutSettings.structuredWorkout?.let {
+            Notice(stringResource(R.string.workout_mode, it.name))
+        }
         if (strapPaired && state.activeSources[Metric.HEART_RATE]?.isBle != true) {
             Notice(stringResource(R.string.warmup_strap_connecting))
         }
@@ -153,8 +156,9 @@ private fun SensorChip(@DrawableRes icon: Int, name: String, readiness: Readines
 }
 
 /**
- * The run: data pages and, as the last page, the radial Pause / Lap / Stop screen. The pages change by swipe,
- * rotary or arrows; the controls are never under a scrolling list.
+ * The run: the step page of a structured workout, data pages and, as the last page, the radial
+ * Pause / Lap / Stop screen. The pages change by swipe, rotary or arrows; the controls are never under a
+ * scrolling list.
  */
 @Composable
 internal fun RunScreen(
@@ -180,7 +184,6 @@ internal fun RunScreen(
                 compact = true
             )
         }
-        if (state.workout != null) WorkoutCountdown(state)
         state.laps.lastOrNull()?.let { lap ->
             Text(
                 text = stringResource(R.string.run_lap, lap.lap.index + 1, clock(lap.totals.timer)),
@@ -192,7 +195,14 @@ internal fun RunScreen(
             state,
             screens,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            controls = { RunControls(paused, actions, askToStop) }
+            controls = {
+                RunControls(
+                    paused,
+                    actions,
+                    askToStop,
+                    nextStep = state.workout?.completed == false
+                )
+            }
         )
     }
 }

@@ -195,7 +195,7 @@ class AlwaysOnTest {
     fun `without a run RunPro leaves the always-on screen to the watch face`() {
         bindTo(service())
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            compose.onNodeWithText("Get ready").assertIsDisplayed()
+            compose.onNodeWithText("Free run").assertIsDisplayed()
 
             scenario.onActivity {
                 it.ambientCallback.onEnterAmbient(

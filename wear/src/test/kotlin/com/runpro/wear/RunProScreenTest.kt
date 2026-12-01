@@ -87,7 +87,7 @@ class RunProScreenTest {
     @Test
     fun `data screen configuration is available before a run and absent while recording`() {
         show()
-        click("Workout")
+        click("Workouts")
         click("Data screens")
         assertEquals(1, dataScreensOpened)
         runState.value = running()
@@ -95,7 +95,7 @@ class RunProScreenTest {
     }
 
     @Test
-    fun `home is one circle with workout, sensors, history and settings around get ready`() {
+    fun `home is one circle with workouts, sensors, history and settings around free run`() {
         var sensors = 0
         var settings = 0
         val setup = SetupState(
@@ -119,10 +119,10 @@ class RunProScreenTest {
         click("Settings")
         assertEquals(listOf(1, 1, 1), listOf(sensors, historyOpened, settings))
         compose.onNodeWithContentDescription("Setup checks").assertDoesNotExist()
-        click("Workout")
+        click("Workouts")
         shows("Auto lap: 1000 m")
         click("Back")
-        shows("Get ready")
+        shows("Free run")
     }
 
     @Test
@@ -143,13 +143,13 @@ class RunProScreenTest {
             )
         }
         shows("Allow")
-        compose.onNodeWithText("Get ready").assertDoesNotExist()
+        compose.onNodeWithText("Free run").assertDoesNotExist()
     }
 
     @Test
-    fun `get ready starts the warm-up, not the run`() {
+    fun `free run starts the warm-up, not the run`() {
         show()
-        click("Get ready")
+        click("Free run")
         assertEquals(listOf(ServiceCommand.PREPARE), commands)
     }
 
@@ -281,7 +281,7 @@ class RunProScreenTest {
         shows("2 laps")
         shows("Saved")
         click("Done")
-        shows("Get ready")
+        shows("Free run")
         click("History")
         assertEquals(1, historyOpened)
     }

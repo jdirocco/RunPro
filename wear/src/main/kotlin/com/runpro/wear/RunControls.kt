@@ -45,9 +45,17 @@ import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.wear.theme.RunProSpacing
 import com.runpro.wear.theme.RunProTheme
 
-/** One circle in three equal wedges: Pause or Resume on top, Stop bottom right, Lap bottom left. */
+/**
+ * One circle in three equal wedges: Pause or Resume on top, Stop bottom right, Lap bottom left. While steps of
+ * a structured workout remain ([nextStep]) the lap wedge says **Next step**: a lap ends the step (ADR 0025).
+ */
 @Composable
-internal fun RunControls(paused: Boolean, actions: SetupActions, askToStop: () -> Unit) {
+internal fun RunControls(
+    paused: Boolean,
+    actions: SetupActions,
+    askToStop: () -> Unit,
+    nextStep: Boolean = false
+) {
     val palette = RunProTheme.palette
     val colors = MaterialTheme.colorScheme
     val main = if (paused) {
@@ -76,7 +84,7 @@ internal fun RunControls(paused: Boolean, actions: SetupActions, askToStop: () -
         onClick = askToStop
     )
     val lap = RadialAction(
-        label = stringResource(R.string.run_lap_button),
+        label = stringResource(if (nextStep) R.string.run_next_step else R.string.run_lap_button),
         iconRes = R.drawable.ic_lap,
         containerColor = colors.surfaceContainerHigh,
         contentColor = colors.onSurface,

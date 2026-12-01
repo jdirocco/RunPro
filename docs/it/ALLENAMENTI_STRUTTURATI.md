@@ -41,7 +41,7 @@ Defaticamento
   `riposo`/`pausa`/`rest`.
 - Zone e percentuali usano il profilo (FC max, LTHR, passo di soglia) all'inizio della corsa: se manca il
   valore, l'anteprima mostra un avviso e il passo si corre senza obiettivo.
-- **Durante la corsa**: il tasto giro chiude il passo e passa al successivo (premuto entro 2 s da un
+- **Durante la corsa**: il tasto giro (sull'orologio si chiama **Avanti**) chiude il passo e passa al successivo (premuto entro 2 s da un
   cambio passo automatico chiude solo quel passo). Mentre un passo ha un obiettivo di FC o di passo,
   gli avvisi FC/passo usano i limiti del passo al posto di quelli generali (l'altra metrica non avvisa);
   senza obiettivo, o a fine allenamento, tornano i limiti generali. Vibrazione 3-2-1 negli ultimi tre
@@ -58,5 +58,14 @@ Il parser FIT nel core accetta file di tipo **workout** per corsa o sport generi
 intervallo e cadenza. La FC personalizzata può essere in battiti oppure percentuale della FC massima.
 Potenza, condizioni di fine basate su FC/calorie/potenza, ripetute annidate e obiettivi secondari danno
 un errore con il `message_index` del passo; l'intero allenamento viene rifiutato. Un FIT di una corsa
-registrata non è un FIT workout. La condivisione dal telefono e la libreria sull'orologio sono attività
-separate. Dettagli tecnici: `docs/FIT_WORKOUTS.md`.
+registrata non è un FIT workout. La condivisione dal telefono è un'attività separata. Dettagli tecnici:
+`docs/FIT_WORKOUTS.md`.
+
+## Sull'orologio
+
+Gli allenamenti stanno nella libreria dell'orologio (`files/workouts/`, un file JSON per allenamento).
+**Allenamenti** dalla Home li elenca con tempo e distanza previsti; l'anteprima mostra tutte le fasi, il
+loro obiettivo calcolato dal profilo (o l'avviso **Senza obiettivo**), **Avvia** ed **Elimina**. Non c'è un
+editor sull'orologio. Un file illeggibile non compare nell'elenco: l'elenco lo segnala e l'esportazione
+della diagnostica ne include nome, motivo e contenuto. Uso durante la corsa: sezione *Giri automatici e
+allenamenti strutturati* di `docs/it/CONFIGURAZIONE_OROLOGIO.md`.

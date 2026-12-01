@@ -387,11 +387,12 @@ ADR 0023.
 No run-phase screen scrolls: Home, warm-up, run, stop confirmation and summary each fit the round
 display. `RadialButtons` draws 2–4 equal wedges on one canvas (first wedge centred on top, then
 clockwise) with an optional centre hole; `wedgeAt` maps a tap to its wedge and is unit tested. Home is
-four wedges (Workout, Sensors, History, Settings) around **Get ready**; the run controls are three wedges
-(Pause/Resume, Stop, Lap) with Diagnostics in the centre, reached as the page after the data pages; the
+four wedges (Workouts, Sensors, History, Settings) around **Free run** (#153); the run controls are three
+wedges (Pause/Resume, Stop, Lap, labelled **Next step** while a structured workout has steps left) with
+Diagnostics in the centre, reached as the page after the data pages; the
 stop confirmation is two halves. `MainActivity` turns off system swipe-to-dismiss
 (`Theme.RunPro.Pager`), so horizontal page swipes never close the app; the back button closes the open
-screen. Only the workout setup, setup checks and the screens covered by #144 are still lists.
+screen. Only the workout list and preview, setup checks and the screens covered by #144 are still lists.
 
 ## Zones and alerts (`:core:model` / `:core:recording` / `:wear`, #25)
 
@@ -430,6 +431,18 @@ Decisions: ADR 0025.
 Garmin SDK into the same model. Header/CRC, metadata, step ranges and targets are validated before
 returning a workout; errors carry the FIT step `message_index`. Supported mappings and API:
 `docs/FIT_WORKOUTS.md`. This import API has no recording or journal side effects.
+
+**Watch library and screens (#153).** `WorkoutLibrary` (`:core:sync`) keeps one model-JSON file per
+workout in `files/workouts/` (`<id>.json`, a hash for unsafe ids): temp file, `force`, atomic rename; leftover
+temp files are removed, undecodable files are skipped, kept and listed (`Contents.skipped`), and
+`migrateOnce` moves the pre-library interval template into the library once (marker file). `WatchWorkouts`
+runs it on the `runpro-workouts` thread for Home → **Workouts** (list with `totals()`, preview with
+`expand()` and targets resolved against the current profile, delete with confirmation). **Free run** and
+a preview's **Start** save the choice in `WorkoutPreferences` and send `PREPARE`; the service copies it
+into the run settings, so the journal snapshot (not the library) drives the run. During the run
+`StructuredWorkoutPage` is the first data page, data pages carry a one-line step strip, and the ambient
+screen shows step and target. The diagnostics export lists skipped files and includes them under
+`workouts/skipped/`. There is no editor on the watch.
 
 ## Diagnostics and sensor log (`:core:ble` / `:core:sync` / `:wear` diagnostics / `:mobile`, #20)
 

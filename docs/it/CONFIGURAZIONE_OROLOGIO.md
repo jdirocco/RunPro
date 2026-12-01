@@ -178,17 +178,18 @@ può leggere dall'app: RunPro te la ricorda finché non tocchi **Fatto, controll
    può metterla da solo in **Applicazioni in sospensione** (successo nella prova di #10). Toglila
    (**⋮ → Rimuovi**) e aggiungila ad **Applicazioni mai in sospensione**.
 
-**La Home.** Un cerchio diviso in quattro spicchi, senza scorrimento: **Allenamento** (in alto),
-**Sensori** (a destra), **Cronologia** (in basso) e **Impostazioni** (a sinistra), con **Preparati** al
+**La Home.** Un cerchio diviso in quattro spicchi, senza scorrimento: **Allenamenti** (in alto),
+**Sensori** (a destra), **Cronologia** (in basso) e **Impostazioni** (a sinistra), con **Corsa libera** al
 centro. Finché manca qualche controllo iniziale (batteria, posizione in background) compare un pallino
 giallo in alto che lo apre. Lo scorrimento orizzontale non fa più uscire dall'app: per tornare indietro
 usa il tasto inferiore dell'orologio.
 
-**Come si registra una corsa.** Tocca **Preparati**: RunPro cerca il GPS e il battito e mostra due icone
+**Come si registra una corsa.** Tocca **Corsa libera** (oppure **Avvia** nell'anteprima di un allenamento,
+vedi sotto): RunPro si prepara, cerca il GPS e il battito e mostra due icone
 colorate (verde pronto, giallo in ricerca, rosso non disponibile) con sotto la parola, per esempio
 **pronto** sotto il GPS appena il GPS dell'orologio o la posizione fusa hanno il segnale. Aspetta
 il GPS pronto e tocca **Avvia** (puoi avviare anche prima: la distanza parte quando arriva il GPS) oppure
-**Indietro** per rinunciare. Se dopo **Preparati** non tocchi **Avvia** entro 10 minuti, RunPro
+**Indietro** per rinunciare. Se durante la preparazione non tocchi **Avvia** entro 10 minuti, RunPro
 rinuncia da solo: spegne GPS e notifica per non scaricare la batteria (una corsa avviata non viene mai
 interrotta). Durante la corsa vedi tempo, distanza, passo e battito; la pagina dopo
 l'ultima pagina dati (o una freccia indietro dalla prima) è il cerchio dei comandi in tre spicchi:
@@ -242,7 +243,7 @@ controllata degli avvisi e dello stop automatico è F11 in `docs/FIELD_TESTING.m
    il sensore esterno o l'orologio/GPS (l'altra fonte resta di riserva automatica). **Dimentica** li toglie. Lo Stryd
    dà passo, cadenza, distanza e potenza; le altre metriche Stryd (form power, tempo di contatto,
    oscillazione verticale, rigidità) non sono ancora lette (#125). La prova è F14 in `docs/FIELD_TESTING.md`.
-   RunPro si collega alla fascia da **Preparati** fino allo stop: una nuova associazione vale dal
+   RunPro si collega alla fascia dalla preparazione fino allo stop: una nuova associazione vale dal
    riscaldamento successivo. Lo stato del collegamento si vede in **Diagnostica**; il registro è nel log
    dei sensori (esportabile, vedi *Diagnostica ed esportazione dei log*) e in logcat con il tag `RunProBle`
    (`adb logcat -s RunProBle`).
@@ -263,33 +264,47 @@ mette in pausa la corsa e viene salvato nel giornale e nel FIT. Se non resta nes
 «Nessuna fonte cardio»; al cambio il valore attende la prossima misura.
 
 L’icona segue i dati ricevuti dalla fascia associata (issue #17). La stessa riga compare già nel
-riscaldamento (**Preparati**): «Battito: pronto» riguarda il sensore al polso, mentre l’icona e la scritta
+riscaldamento (dopo **Corsa libera** o **Avvia**): «Battito: pronto» riguarda il sensore al polso, mentre l’icona e la scritta
 sotto dicono quale fonte è in uso. Se hai associato una fascia e non trasmette ancora, il riscaldamento
 mostra «Fascia: in collegamento» finché non arriva il primo dato (issue #123). Se la fascia si disconnette RunPro
 riprova da solo (entro 10 secondi quando torna a portata). La verifica fisica di questi passaggi resta
 la prova F1/F2 dell’issue #22.
 
-### Giri automatici e ripetute
+### Giri automatici e allenamenti strutturati
 
-Prima di **Preparati**, apri **Allenamento** dalla Home: il primo pulsante alterna corsa libera e
-ripetute; nella stessa schermata ci sono anche l'IMU e **Schermate dati**. Nella corsa libera,
-**Giro automatico** passa fra 500 m, 1000 m (predefinito), 2000 m e disattivato. Il giro manuale non
-sposta il prossimo chilometro automatico. Un riepilogo mostra distanza e tempo del giro per cinque
-secondi; puoi chiuderlo toccandolo.
+**Corsa libera.** Apri **Allenamenti** dalla Home: in fondo all'elenco, sotto **Opzioni di ogni corsa**,
+ci sono **Giro automatico**, l'IMU e **Schermate dati**. **Giro automatico** (solo nella corsa libera)
+passa fra 500 m, 1000 m (predefinito), 2000 m e disattivato. Il giro manuale non sposta il prossimo
+chilometro automatico. Un riepilogo mostra distanza e tempo del giro per cinque secondi; puoi chiuderlo
+toccandolo.
 
-Nelle ripetute, tocca i pulsanti per cambiare numero di ripetizioni (1–20) e obiettivo di ogni fase:
-30/60/120/180/300/600 secondi oppure 100/200/400/800/1000 metri. Riscaldamento e defaticamento possono
-anche essere disattivati. Ogni ripetizione comprende lavoro e recupero, anche l’ultima. Le impostazioni
-restano salvate (dalla versione con l'issue #152 vengono salvate come allenamento strutturato). La
-pausa ferma il conteggio della fase. Il tasto **Giro** chiude la fase in corso e passa alla successiva;
-se lo premi entro 2 secondi da un cambio fase automatico chiude solo quella fase, senza saltare la
-successiva. L’orologio vibra negli ultimi tre secondi delle fasi a tempo, a 45, 30 e 15 m dalla fine
-delle fasi a distanza e al cambio fase, anche con l’app chiusa; mostra tempo o metri rimanenti. Al termine dell’allenamento la registrazione continua: premi **Stop** per salvarla.
+**Allenamenti.** L'orologio non ha un editor: gli allenamenti si scrivono come testo o file FIT (vedi
+`docs/it/ALLENAMENTI_STRUTTURATI.md`) e arrivano dal telefono. **Allenamenti** li elenca con tempo e
+distanza previsti; toccane uno per l'anteprima: tutte le fasi in ordine, con il colore dell'intensità,
+come finiscono (tempo, distanza o **Fino ad Avanti**) e l'obiettivo calcolato dal tuo profilo. Se manca
+un dato del profilo (FC massima, FC soglia o passo soglia) l'anteprima avvisa **Senza obiettivo**: quelle
+fasi si corrono senza obiettivo finché non lo imposti in **Impostazioni**. **Avvia** prepara la corsa con
+quell'allenamento; **Elimina** lo toglie dall'orologio dopo una conferma (**Mantieni** è la scelta
+predefinita). Eliminare un allenamento non cambia mai una corsa in corso: la corsa usa la copia salvata
+alla partenza. Le vecchie ripetute impostate prima di questa versione diventano una volta sola un
+allenamento dell'elenco («Intervals 6x»); se lo elimini non torna più.
+
+**Durante l'allenamento** la prima pagina mostra la fase (**Fase 2/8 · rip. 1/3**), il suo nome nel colore
+dell'intensità, il tempo o la distanza che restano (nelle fasi aperte **Tocca Avanti per proseguire**),
+l'obiettivo con **In obiettivo**, **Troppo lento**/**Troppo veloce** (passo) o **Troppo basso**/**Troppo
+alto** (battito) e la fase successiva. Le pagine dati hanno in alto una riga con fase e tempo rimanente.
+Nel cerchio dei comandi lo spicchio **Giro** si chiama **Avanti**: chiude la fase in corso e passa alla
+successiva; se lo premi entro 2 secondi da un cambio fase automatico chiude solo quella fase, senza
+saltare la successiva. La pausa ferma il conteggio della fase. L’orologio vibra negli ultimi tre secondi
+delle fasi a tempo, a 45, 30 e 15 m dalla fine delle fasi a distanza e al cambio fase, anche con l’app
+chiusa. Al termine dell’allenamento la pagina dice **Allenamento completato**, lo spicchio torna **Giro** e
+la registrazione continua: premi **Stop** per salvarla. Lo schermo sempre acceso mostra fase e obiettivo,
+senza conto alla rovescia.
 La prova sul campo è F9 in `docs/FIELD_TESTING.md`; i risultati fisici devono ancora essere verificati.
 
 ### Impostazioni e profilo
 
-Prima di **Preparati**, apri **Impostazioni**: scegli il **Tema** (**Scuro** su sfondo nero,
+Prima di correre, apri **Impostazioni**: scegli il **Tema** (**Scuro** su sfondo nero,
 predefinito per OLED, oppure **Chiaro** su sfondo bianco per correre in pieno sole), unità metriche
 (km, min/km, kg) o imperiali (mi, min/mi, lb), frequenza cardiaca massima, FC soglia (LTHR), FC a
 riposo, passo soglia, peso, **Zone e avvisi**, pausa automatica, conto alla rovescia e
@@ -333,7 +348,7 @@ La prova fisica è la sezione *Settings check (#27)* in `docs/FIELD_TESTING.md`.
 (letto ogni 5 secondi; più vicino a 0 è più forte, sotto circa −90 dBm il collegamento è debole), quante
 volte è caduto e quante si è ricollegato; per ogni fonte quanto tempo fa è arrivato l'ultimo dato
 (**Silenzioso** dopo 5 secondi senza dati) e l'ultimo evento (per esempio `gps_lost`). Si apre da
-**Impostazioni**, durante **Preparati** dal pulsante **Diagnostica** e durante la corsa dal centro del
+**Impostazioni**, durante la preparazione dal pulsante **Diagnostica** e durante la corsa dal centro del
 cerchio dei comandi:
 guardarla non cambia la registrazione.
 
@@ -355,7 +370,7 @@ Per controllare le tracce sul Mac, dalla cartella di RunPro, dopo aver estratto 
 
 ### Schermate dati
 
-Prima di **Preparati**, apri **Allenamento → Schermate dati**. Scegli una pagina, poi un campo numerato per cambiarlo.
+Prima di correre, apri **Allenamenti → Schermate dati** (in fondo all'elenco). Scegli una pagina, poi un campo numerato per cambiarlo.
 **Aggiungi campo** e **Rimuovi ultimo campo** scelgono il numero di campi (da 1 a 5); puoi aggiungere
 fino a 10 pagine, rimuoverle e spostarle prima o dopo. Le modifiche si salvano subito e restano dopo
 la riapertura dell'app. Puoi ricreare la disposizione di Gear Tracker scegliendo lo stesso ordine.
@@ -378,7 +393,7 @@ restano `--`. La prova fisica, inclusa la leggibilità della disposizione di Gea
 
 ### Registrazione IMU (accelerometro e giroscopio)
 
-Prima di **Avvia**, il pulsante **IMU** alterna **accelerometro** (predefinito), **accel. + giroscopio** e
+Prima di correre, in fondo ad **Allenamenti**, il pulsante **IMU** alterna **accelerometro** (predefinito), **accel. + giroscopio** e
 **Disattivato**. La corsa usa l'impostazione con cui è partita. RunPro registra a 50 Hz solo mentre la corsa
 è in corso (non in pausa) in file separati (`files/imu`), che il telefono non riceve e che restano
 sull'orologio (i più vecchi vengono cancellati oltre 300 MB). Se lo spazio libero scende sotto 100 MB o la
@@ -407,7 +422,8 @@ sul quadrante (Ongoing Activity) riporta sempre alla corsa.
 
 **Riquadro (tile) "Avvia una corsa".** Aggiungilo dal quadrante: scorri a destra fino in fondo, tocca
 **+** e scegli **Avvia una corsa** di RunPro. Senza corsa mostra **Preparati**: un tocco apre RunPro e
-avvia la preparazione (GPS e battito), come il pulsante, solo se i permessi ci sono. Durante una corsa
+avvia la preparazione (GPS e battito) di una **corsa libera**, come il pulsante centrale della Home, solo se
+i permessi ci sono. Un allenamento si avvia solo dalla sua anteprima. Durante una corsa
 mostra lo stato e **Torna alla corsa**, e il tocco apre soltanto la corsa: non ne avvia mai un'altra.
 
 **Consumo di batteria.** Il riepilogo della corsa mostra la batteria all'inizio e alla fine e, dopo

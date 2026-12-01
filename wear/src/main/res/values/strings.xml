@@ -13,7 +13,7 @@
     <string name="run_stop">Stop</string>
 
     <string name="run_get_ready">Get ready</string>
-    <string name="home_workout">Workout</string>
+    <string name="home_workout">Workouts</string>
     <string name="home_setup">Setup checks</string>
     <string name="run_lap_button">Lap</string>
     <string name="run_lap">Lap %1$d · %2$s</string>
@@ -75,21 +75,53 @@
     <string name="setup_checked">Done, checked</string>
     <string name="workout_mode">Workout: %1$s</string>
     <string name="workout_free">Free run</string>
-    <string name="workout_intervals">Intervals</string>
     <string name="workout_auto_lap">Auto lap: %1$s</string>
     <string name="workout_off">Off</string>
     <string name="workout_meters">%1$d m</string>
-    <string name="workout_repetitions">Repetitions: %1$d</string>
     <string name="workout_warm_up">Warm-up</string>
     <string name="workout_work">Work</string>
     <string name="workout_recovery">Recovery</string>
     <string name="workout_cool_down">Cool-down</string>
-    <string name="workout_target">%1$s: %2$s</string>
     <string name="workout_complete">Workout complete — recording continues</string>
     <string name="workout_progress">%1$s %2$d/%3$d · %4$s remaining</string>
     <string name="workout_step_progress">%1$s · %2$s remaining</string>
-    <string name="workout_lap_step">%1$s · press lap to continue</string>
+    <string name="workout_lap_step">%1$s · tap Next step</string>
     <string name="workout_lap_summary">Lap %1$d\n%2$d m · %3$s</string>
+    <string name="run_next_step">Next step</string>
+    <string name="workout_rest">Rest</string>
+    <string name="workout_end_lap">Until Next step</string>
+    <string name="workout_step_of">Step %1$d/%2$d</string>
+    <string name="workout_repeat_of">rep %1$d/%2$d</string>
+    <string name="workout_next">Next: %1$s</string>
+    <string name="workout_lap_to_continue">Tap Next step to continue</string>
+    <string name="workout_complete_short">Workout complete</string>
+    <string name="workout_no_target">No target: %1$s</string>
+    <string name="workout_targets_missing">%1$s: those steps run without a target.</string>
+    <string name="workout_delete">Delete</string>
+    <string name="workout_delete_question">Delete %1$s from the watch?</string>
+    <string name="workout_keep">Keep</string>
+    <string name="workouts_empty">No workouts on the watch yet: they arrive from the phone.</string>
+    <string name="workouts_options">Options of every run</string>
+    <plurals name="workouts_skipped">
+        <item quantity="one">%1$d workout file could not be read: see Diagnostics.</item>
+        <item quantity="other">%1$d workout files could not be read: see Diagnostics.</item>
+    </plurals>
+    <plurals name="workout_steps">
+        <item quantity="one">%1$d step</item>
+        <item quantity="other">%1$d steps</item>
+    </plurals>
+    <plurals name="workout_lap_steps">
+        <item quantity="one">%1$d open step</item>
+        <item quantity="other">%1$d open steps</item>
+    </plurals>
+    <string name="target_missing_max_hr">Max HR is not set</string>
+    <string name="target_missing_lthr">LTHR is not set</string>
+    <string name="target_missing_threshold_pace">Threshold pace is not set</string>
+    <string name="target_in">In target</string>
+    <string name="target_slow">Too slow</string>
+    <string name="target_fast">Too fast</string>
+    <string name="target_low">Too low</string>
+    <string name="target_high">Too high</string>
     <string name="imu_mode">IMU: %1$s</string>
     <string name="imu_accelerometer">accelerometer</string>
     <string name="imu_accelerometer_gyroscope">accel + gyro</string>
