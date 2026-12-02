@@ -122,7 +122,7 @@ throw: a value that ends early is `ParseResult.Malformed` (for the sensor log); 
 extra trailing bytes are ignored, and a dangling half RR interval is skipped so the heart rate is kept.
 `BleSamples.from` maps measurements to model samples and drops what the model cannot hold at the edge:
 heart rate above 300 bpm and negative power are dropped, lost skin contact becomes 0 bpm, RSC cadence is
-taken as steps per minute (footpods that send strides would be a device quirk, unverified for Stryd, F14),
+converted from strides per minute to the model's steps per minute (×2) for both footpods and Stryd,
 battery level gives no sample.
 
 ## BLE connection state machine

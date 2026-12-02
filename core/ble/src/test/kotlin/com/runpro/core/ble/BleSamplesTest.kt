@@ -64,7 +64,7 @@ class BleSamplesTest {
     fun `RSC gives speed, cadence and cumulative distance`() {
         val rsc = RscMeasurement(
             speed = Speed(3.5),
-            cadencePerMinute = 180,
+            cadencePerMinute = 90,
             strideLength = Distance(1.3),
             totalDistance = Distance(1000.0),
             motion = MotionStatus.RUNNING
@@ -85,7 +85,7 @@ class BleSamplesTest {
         val rsc =
             RscMeasurement(
                 Speed(3.0),
-                170,
+                85,
                 strideLength = null,
                 totalDistance = null,
                 MotionStatus.RUNNING
@@ -98,6 +98,19 @@ class BleSamplesTest {
             ),
             BleSamples.from(rsc, time, strap)
         )
+    }
+
+    @Test
+    fun `RSC raw cadence is converted from strides to steps without uint8 overflow`() {
+        for (raw in listOf(0, 85, 90, 91, 255)) {
+            val rsc = parsed(RscMeasurement.parse(bytes(0x04, 0x00, 0x03, raw)))
+            assertEquals(raw, rsc.cadencePerMinute)
+            val cadence = BleSamples.from(rsc, time, strap)
+                .filterIsInstance<CadenceSample>().single()
+            assertEquals(raw * 2.0, cadence.cadence.stepsPerMinute)
+            assertEquals(time, cadence.time)
+            assertEquals(strap, cadence.source)
+        }
     }
 
     @Test
