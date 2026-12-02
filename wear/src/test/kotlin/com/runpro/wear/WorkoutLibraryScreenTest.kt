@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.recording.RunPhase
@@ -239,7 +241,7 @@ class WorkoutLibraryScreenTest {
     fun `the lap control is Next step while steps remain and sends a lap`() {
         runState.value = previewWorkoutRun(stepIndex = 1)
         show()
-        compose.onNodeWithContentDescription("Previous page").performClick()
+        compose.onNodeWithTag("data-page").performTouchInput { swipeUp() }
 
         absent("Lap")
         click("Next step")
@@ -253,7 +255,7 @@ class WorkoutLibraryScreenTest {
         compose.onNodeWithTag("workout-complete").assertTextContains(
             "Workout complete — recording continues"
         )
-        compose.onNodeWithContentDescription("Previous page").performClick()
+        compose.onNodeWithTag("data-page").performTouchInput { swipeUp() }
 
         absent("Next step")
         click("Lap")
@@ -264,7 +266,7 @@ class WorkoutLibraryScreenTest {
     fun `a paused workout keeps its Next step wedge disabled`() {
         runState.value = previewWorkoutRun(stepIndex = 1).copy(phase = RunPhase.PAUSED)
         show()
-        compose.onNodeWithContentDescription("Previous page").performClick()
+        compose.onNodeWithTag("data-page").performTouchInput { swipeUp() }
 
         click("Next step")
         assertEquals(emptyList<ServiceCommand>(), commands)

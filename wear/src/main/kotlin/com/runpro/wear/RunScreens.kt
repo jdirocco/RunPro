@@ -1,6 +1,9 @@
 package com.runpro.wear
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -156,9 +163,9 @@ private fun SensorChip(@DrawableRes icon: Int, name: String, readiness: Readines
 }
 
 /**
- * The run: the step page of a structured workout, data pages and, as the last page, the radial
- * Pause / Lap / Stop screen. The pages change by swipe, rotary or arrows; the controls are never under a
- * scrolling list.
+ * The run: the step page of a structured workout and data pages. The pages change by horizontal
+ * swipe, rotary or arrows; the radial Pause / Lap / Stop controls open from any page with a swipe
+ * up from the bottom and close with a swipe down or Back.
  */
 @Composable
 internal fun RunScreen(
@@ -168,6 +175,9 @@ internal fun RunScreen(
     askToStop: () -> Unit
 ) {
     val paused = state.phase == RunPhase.PAUSED
+    val runKey = state.run?.id?.value.orEmpty()
+    var controlsOpen by rememberSaveable(runKey) { mutableStateOf(false) }
+    BackHandler(enabled = controlsOpen) { controlsOpen = false }
     Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -191,19 +201,31 @@ internal fun RunScreen(
                 color = RunProTheme.palette.labelMuted
             )
         }
-        DataPage(
-            state,
-            screens,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            controls = {
-                RunControls(
-                    paused,
-                    actions,
-                    askToStop,
-                    nextStep = state.workout?.completed == false
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            DataPage(
+                state = state,
+                screens = screens,
+                modifier = Modifier.fillMaxSize(),
+                active = !controlsOpen,
+                onOpenControls = { controlsOpen = true }
+            )
+            androidx.compose.animation.AnimatedVisibility(
+                visible = controlsOpen,
+                enter = slideInVertically { it },
+                exit = slideOutVertically { it }
+            ) {
+                RunControlsOverlay(
+                    paused = paused,
+                    actions = actions,
+                    askToStop = {
+                        controlsOpen = false
+                        askToStop()
+                    },
+                    nextStep = state.workout?.completed == false,
+                    close = { controlsOpen = false }
                 )
             }
-        )
+        }
     }
 }
 

@@ -191,8 +191,9 @@ colorate (verde pronto, giallo in ricerca, rosso non disponibile) con sotto la p
 il GPS pronto e tocca **Avvia** (puoi avviare anche prima: la distanza parte quando arriva il GPS) oppure
 **Indietro** per rinunciare. Se durante la preparazione non tocchi **Avvia** entro 10 minuti, RunPro
 rinuncia da solo: spegne GPS e notifica per non scaricare la batteria (una corsa avviata non viene mai
-interrotta). Durante la corsa vedi tempo, distanza, passo e battito; la pagina dopo
-l'ultima pagina dati (o una freccia indietro dalla prima) è il cerchio dei comandi in tre spicchi:
+interrotta). Durante la corsa vedi tempo, distanza, passo e battito; uno swipe dal basso su qualsiasi
+pagina (o un tocco sulla maniglia in basso) apre il cerchio dei comandi in tre spicchi (richiudibile
+con uno swipe dall'alto verso il basso o con Indietro):
 **Pausa**/**Riprendi** in alto, **Stop** in basso a destra, **Giro** in basso a sinistra (spento in pausa),
 e al centro **Diagnostica**. Stop chiede conferma in un cerchio diviso a metà: **Continua a correre**
 sopra, **Ferma e salva** sotto; la corsa si ferma solo con **Ferma e salva**. Alla fine il riepilogo mostra i totali e **Salvata**; se mostra
@@ -389,8 +390,10 @@ la riapertura dell'app. Puoi ricreare la disposizione di Gear Tracker scegliendo
 Durante la corsa, la ghiera, uno scorrimento orizzontale o le frecce cambiano pagina, anche in pausa.
 Dopo l'ultima pagina si torna alla prima. I numeri usano cifre a larghezza fissa (così tempo e passo
 non saltano da un secondo all'altro) e, quando le zone sono impostate, una sottile barra colorata
-sotto FC o passo indica subito la zona attiva. L'ultima pagina è il cerchio dei comandi **Pausa**/**Riprendi**,
-**Stop** (con conferma) e **Giro**; in pausa compare un riquadro evidente in alto. Avvisi e riepiloghi di giro compaiono a pieno schermo ad alto contrasto
+sotto FC o passo indica subito la zona attiva. Da qualsiasi pagina, uno swipe dal basso apre il cerchio dei
+comandi **Pausa**/**Riprendi**, **Stop** (con conferma) e **Giro** (si chiude scorrendo verso il basso o
+con Indietro); in pausa compare un riquadro evidente in alto. Avvisi e riepiloghi di giro compaiono a pieno
+schermo ad alto contrasto
 e si chiudono con un tocco.
 Il tempo e il tempo giro escludono le pause; passo medio e passo giro usano tempo e distanza relativi.
 La quota è l'altitudine in m o ft, la cadenza è in passi/min, la potenza in W, l'ora locale in formato
