@@ -14,6 +14,7 @@ import androidx.wear.protolayout.TimelineBuilders
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
+import androidx.wear.tiles.TileUpdateRequester
 import com.google.common.util.concurrent.ListenableFuture
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.service.ServiceStartPolicy
@@ -52,8 +53,15 @@ class RunTileService : TileService() {
 
     companion object {
         /** Asks the system to redraw the tile; safe when no tile is added. */
-        fun requestUpdate(context: Context) {
-            getUpdater(context).requestUpdate(RunTileService::class.java)
+        fun requestUpdate(context: Context) = requestUpdate(context) { getUpdater(it) }
+
+        /**
+         * The updater binds to the system asynchronously and unbinds when done, so it must hold the
+         * application context: a [android.app.Service] context is unbound when the service is destroyed,
+         * and the late unbind then crashed the process right after a run stopped (#171).
+         */
+        internal fun requestUpdate(context: Context, updater: (Context) -> TileUpdateRequester) {
+            updater(context.applicationContext).requestUpdate(RunTileService::class.java)
         }
     }
 }

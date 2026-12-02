@@ -27,6 +27,17 @@ speed and cadence from `watch:health-services`, and chest strap heart rate from
 | `screen-off-batching.jsonl.gz` | 5 min | Walk at 1.4 m/s, watch only (no strap). Screen off 0:03–0:20, 0:23–0:38, 1:11–1:40, 2:04–4:56 as in #108: the watch samples of each window are delivered in one batch when the screen turns on, grouped by data type, with their measurement times. `SyntheticTraces.screenOffDelivery` gives the delivery time of a record | 1 510 |
 | `structured-workout.jsonl.gz` | 44 min | `SyntheticTraces.STRUCTURED_WORKOUT_TEXT`: 10 min easy, 4 × (250 s at 4:00/km + 120 s jog), drills at jog pace until the lap press at 37:40 (`STRUCTURED_LAP_PRESS_SECONDS`), 5 min easy cool-down, 80 s more easy running | 15 840 |
 
+## Field-report reconstructions
+
+`2026-12-02-rsc-cadence-halved.jsonl.gz` is a synthetic reconstruction of #174, **not a watch
+recording**. It uses the reported Zwift RunPod source, 85–91 strides/min stored as steps/min by the
+old adapter, watch cadence of 185 steps/min, and the 98 s disconnect from 06:09:01 to 06:10:39 UTC.
+It spans 218 s; the surrounding samples and timestamps are synthetic. The original trace and FIT
+were not attached to the issue. Keep this fixture separate from the generated training traces above.
+`RscCadenceReplayTest` reconstructs the raw RSC cadence byte from each pod reading and sends it through
+the parser and `BleSamples` before replaying into a real journal and verified FIT export. The watch
+readings pass through unchanged. Correct pod cadence is 170–182 steps/min.
+
 ## Golden totals
 
 `golden/<trace>.json` pins what the recording engine makes of a trace: the runner commands given during

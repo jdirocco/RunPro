@@ -8,11 +8,14 @@ import com.runpro.core.ble.GattDevicePort
 import com.runpro.core.ble.GattRequest
 import com.runpro.core.ble.GattUuids
 import com.runpro.core.ble.PairedSensor
+import com.runpro.core.model.Cadence
+import com.runpro.core.model.CadenceSample
 import com.runpro.core.model.Metric
 import com.runpro.core.model.Power
 import com.runpro.core.model.Sample
 import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SensorListener
+import com.runpro.core.model.SourceId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -51,6 +54,8 @@ class StrydRunTest {
             link.notified(1, GattUuids.CYCLING_POWER_MEASUREMENT, power(240 + s % 20), time)
             // The watch GPS reads 4 % short.
             machine.handle(dist(s, 2.928 * s))
+            val watchCadence = CadenceSample(time, SourceId.HEALTH_SERVICES, Cadence(185.0))
+            machine.handle(EngineInput.SampleReceived(watchCadence))
             link.tick(time)
             machine.handle(tick(s))
         }
@@ -60,17 +65,20 @@ class StrydRunTest {
         assertEquals(strydMeters, state.totals.distance.meters, strydMeters * 0.01)
         assertEquals(stryd.source, state.activeSources[Metric.POWER])
         assertEquals(Power(240 + seconds % 20), state.current.power)
+        assertEquals(stryd.source, state.activeSources[Metric.CADENCE])
+        assertEquals(Cadence(172.0), state.current.cadence)
+        assertEquals(Cadence(172.0), state.totals.averageCadence)
         assertEquals(RunPhase.RUNNING, state.phase)
     }
 
-    /** RSC Measurement, running, total distance present: 3.05 m/s, 172 spm, [tenths] of a metre. */
+    /** RSC Measurement, running, total distance present: 3.05 m/s, 86 strides/min, [tenths] of a metre. */
     private fun rsc(tenths: Long): ByteArray {
         val speed = Math.round(3.05 * 256).toInt()
         return byteArrayOf(
             0x06,
             speed.toByte(),
             (speed shr 8).toByte(),
-            172.toByte(),
+            86.toByte(),
             tenths.toByte(),
             (tenths shr 8).toByte(),
             (tenths shr 16).toByte(),

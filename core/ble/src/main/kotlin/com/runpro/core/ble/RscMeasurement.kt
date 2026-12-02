@@ -9,8 +9,8 @@ enum class MotionStatus { WALKING, RUNNING }
 /**
  * RSC Measurement (0x2A53) of the Running Speed and Cadence service (0x1814), sent by footpods and Stryd.
  *
- * @property cadencePerMinute the raw "instantaneous cadence" (foot falls per minute in the specification).
- *   Some footpods are known to send strides instead of steps; device quirks belong to the sensor adapter.
+ * @property cadencePerMinute the raw instantaneous cadence in strides per minute (single-foot cycles).
+ *   [BleSamples] converts it to the model's steps per minute for both footpods and Stryd.
  * @property totalDistance cumulative since the sensor was reset (not since the run started), when present.
  */
 data class RscMeasurement(
