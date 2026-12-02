@@ -19,7 +19,7 @@ import com.runpro.core.model.Timestamp
  * - heart rate above [HeartRate.MAX_BPM] is dropped; lost skin contact becomes 0 bpm, the model's "no
  *   current heart rate" whatever value the strap sends with it;
  * - negative power is dropped;
- * - RSC gives speed, cadence (taken as steps per minute) and, when present, the sensor's cumulative
+ * - RSC gives speed, cadence (strides/min converted to steps/min) and, when present, the sensor's cumulative
  *   distance (the engine works on its increases and treats a decrease as a reset);
  * - battery level is device status, not a sample.
  */
@@ -30,7 +30,8 @@ object BleSamples {
 
             is RscMeasurement -> buildList {
                 add(SpeedSample(time, source, measurement.speed))
-                add(CadenceSample(time, source, Cadence(measurement.cadencePerMinute.toDouble())))
+                val cadence = Cadence.stridesPerMinute(measurement.cadencePerMinute.toDouble())
+                add(CadenceSample(time, source, cadence))
                 measurement.totalDistance?.let { add(DistanceSample(time, source, it)) }
             }
 

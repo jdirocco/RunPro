@@ -244,6 +244,8 @@ controllata degli avvisi e dello stop automatico è F11 in `docs/FIELD_TESTING.m
    il sensore esterno o l'orologio/GPS (l'altra fonte resta di riserva automatica). **Dimentica** li toglie. Lo Stryd
    dà passo, cadenza, distanza e potenza; le altre metriche Stryd (form power, tempo di contatto,
    oscillazione verticale, rigidità) non sono ancora lette (#125). La prova è F14 in `docs/FIELD_TESTING.md`.
+   La cadenza di footpod e Stryd è in **passi/min**, come quella dell'orologio: per esempio, 90 cicli/min
+   del sensore diventano 180 passi/min. Il passaggio alla fonte di riserva non deve dimezzarla o raddoppiarla.
    RunPro si collega alla fascia dalla preparazione fino allo stop: una nuova associazione vale dal
    riscaldamento successivo. Lo stato del collegamento si vede in **Diagnostica**; il registro è nel log
    dei sensori (esportabile, vedi *Diagnostica ed esportazione dei log*) e in logcat con il tag `RunProBle`

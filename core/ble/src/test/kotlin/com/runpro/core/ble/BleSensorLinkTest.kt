@@ -300,7 +300,7 @@ class BleSensorLinkTest {
             listOf(GattUuids.RSC_MEASUREMENT),
             rig.port.requests.mapNotNull { it.characteristic }
         )
-        rig.notify(bytes(0x04, 0x00, 0x03, 0xAA), characteristic = GattUuids.RSC_MEASUREMENT)
+        rig.notify(bytes(0x04, 0x00, 0x03, 0x55), characteristic = GattUuids.RSC_MEASUREMENT)
         assertEquals(3.0, assertIs<SpeedSample>(rig.samples[0]).speed.metersPerSecond)
         assertEquals(170.0, assertIs<CadenceSample>(rig.samples[1]).cadence.stepsPerMinute)
     }
@@ -314,9 +314,9 @@ class BleSensorLinkTest {
             listOf(GattUuids.RSC_MEASUREMENT, GattUuids.CYCLING_POWER_MEASUREMENT),
             rig.port.requests.mapNotNull { it.characteristic }
         )
-        // Running, total distance present: 3.0 m/s, 172 spm, 1234.5 m since the pod was reset.
+        // Running, total distance present: 3.0 m/s, 86 strides/min (172 spm), 1234.5 m.
         rig.notify(
-            bytes(0x06, 0x00, 0x03, 0xAC, 0x39, 0x30, 0x00, 0x00),
+            bytes(0x06, 0x00, 0x03, 0x56, 0x39, 0x30, 0x00, 0x00),
             characteristic = GattUuids.RSC_MEASUREMENT
         )
         // Instantaneous power only: 251 W.
