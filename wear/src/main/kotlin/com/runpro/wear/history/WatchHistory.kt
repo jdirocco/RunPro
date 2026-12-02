@@ -1,6 +1,7 @@
 package com.runpro.wear.history
 
 import android.content.Context
+import android.util.Log
 import com.runpro.core.model.RunId
 import com.runpro.core.sync.RetryExportResult
 import com.runpro.core.sync.RunHistoryEntry
@@ -10,6 +11,8 @@ import com.runpro.wear.sync.WatchStorage
 import java.util.TimeZone
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -21,38 +24,57 @@ sealed interface HistoryFeedback {
     data class ExportFailed(val runId: RunId, val reason: String) : HistoryFeedback
 }
 
-/** UI state observed by the watch history screens. */
+/**
+ * UI state observed by the watch history screens.
+ *
+ * @property failed the last listing failed; [runs] keeps what was listed before, if anything.
+ */
 data class HistoryUiState(
     val loading: Boolean = true,
     val runs: List<RunHistoryEntry> = emptyList(),
     val busyRunId: RunId? = null,
-    val feedback: HistoryFeedback? = null
+    val feedback: HistoryFeedback? = null,
+    val failed: Boolean = false
 )
 
 /**
  * Coordinates watch history disk work on its own worker thread, never blocking the main or recording
- * thread (R6).
+ * thread (R6). Every task ends by clearing [HistoryUiState.loading] and [HistoryUiState.busyRunId], even
+ * when the disk work fails (#172).
  */
 class WatchHistory(
     private val store: RunHistoryStore,
     private val requestSync: () -> Unit,
     private val executor: Executor,
-    private val onClose: () -> Unit = {}
+    private val onClose: () -> Unit = {},
+    private val listRuns: () -> List<RunHistoryEntry> = store::list
 ) : AutoCloseable {
     private val _state = MutableStateFlow(HistoryUiState())
     val state: StateFlow<HistoryUiState> = _state
 
+    /** A refresh waits on the worker and has not started yet: another request joins it (#172). */
+    private val refreshQueued = AtomicBoolean(false)
+
     fun refresh() {
-        executor.execute {
-            val runs = store.list()
-            _state.update { it.copy(loading = false, runs = runs) }
+        if (!refreshQueued.compareAndSet(false, true)) return
+        try {
+            executor.execute {
+                refreshQueued.set(false)
+                val runs = guarded("list") { listRuns() }
+                _state.update { it.listed(runs) }
+            }
+        } catch (e: RejectedExecutionException) {
+            refreshQueued.set(false)
+            Log.w(TAG, "history refresh after close", e)
         }
     }
 
     fun retryExport(runId: RunId) {
         _state.update { it.copy(busyRunId = runId, feedback = null) }
         executor.execute {
-            val feedback = when (val result = store.retryExport(runId)) {
+            val result = guarded("retry export") { store.retryExport(runId) }
+                ?: RetryExportResult.Failed(runId, "unexpected error")
+            val feedback = when (result) {
                 is RetryExportResult.Exported -> {
                     requestSync()
                     HistoryFeedback.Exported(runId)
@@ -64,22 +86,34 @@ class WatchHistory(
 
                 is RetryExportResult.NotFound -> null
             }
-            val runs = store.list()
-            _state.update {
-                it.copy(loading = false, runs = runs, busyRunId = null, feedback = feedback)
-            }
+            val runs = guarded("list") { listRuns() }
+            _state.update { it.listed(runs).copy(busyRunId = null, feedback = feedback) }
         }
     }
 
     fun delete(runId: RunId) {
         _state.update { it.copy(busyRunId = runId, feedback = null) }
         executor.execute {
-            store.delete(runId)
-            val runs = store.list()
-            _state.update {
-                it.copy(loading = false, runs = runs, busyRunId = null, feedback = null)
-            }
+            guarded("delete") { store.delete(runId) }
+            val runs = guarded("list") { listRuns() }
+            _state.update { it.listed(runs).copy(busyRunId = null, feedback = null) }
         }
+    }
+
+    private fun HistoryUiState.listed(runs: List<RunHistoryEntry>?): HistoryUiState =
+        if (runs == null) {
+            copy(loading = false, failed = true)
+        } else {
+            copy(loading = false, failed = false, runs = runs)
+        }
+
+    // Whatever goes wrong on the worker must not leave the screen on "Loading" for ever (#172).
+    @Suppress("TooGenericExceptionCaught")
+    private fun <T> guarded(what: String, block: () -> T): T? = try {
+        block()
+    } catch (e: Exception) {
+        Log.w(TAG, "history $what failed", e)
+        null
     }
 
     fun clearFeedback() {
@@ -89,6 +123,7 @@ class WatchHistory(
     override fun close() = onClose()
 
     companion object {
+        private const val TAG = "RunProHistory"
         private const val MILLIS_PER_SECOND = 1000
 
         fun forContext(context: Context): WatchHistory {

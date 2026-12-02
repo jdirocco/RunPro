@@ -1,11 +1,14 @@
 package com.runpro.core.sync
 
+import com.runpro.core.model.RunId
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
@@ -131,6 +134,70 @@ class FitOutboxTest {
         )
 
         assertEquals(emptyList(), journals.listDirectoryEntries())
+    }
+
+    @Test
+    fun `the storage lock is free while a run is exported, so history lists meanwhile`(
+        @TempDir dir: Path
+    ) {
+        val journals = dir.resolve("journals").createDirectories()
+        val exports = dir.resolve("exports")
+        writeStoppedRun(journals, 1)
+        val lock = Any()
+        val history = RunHistoryStore(journals, exports, storageLock = lock)
+        var lockHeld: Boolean? = null
+        var listed: List<RunHistoryEntry>? = null
+        val outbox = FitOutbox(
+            journals,
+            exports,
+            // Called by the encoder, in the middle of the export.
+            utcOffsetSeconds = {
+                lockHeld = Thread.holdsLock(lock)
+                listed = CompletableFuture.supplyAsync { history.list() }.get(5, TimeUnit.SECONDS)
+                0
+            },
+            storageLock = lock
+        )
+
+        val report = outbox.sync(FaultyLink(FitInbox(dir.resolve("phone"))) { Fault.NONE })
+
+        assertEquals(false, lockHeld)
+        assertEquals(listOf(RunSyncState.PENDING_EXPORT), listed?.map { it.syncState })
+        assertEquals(listOf("run-01"), report.delivered)
+    }
+
+    @Test
+    fun `a run deleted on the watch during its export is neither kept nor sent`(
+        @TempDir dir: Path
+    ) {
+        val journals = dir.resolve("journals").createDirectories()
+        val exports = dir.resolve("exports")
+        writeStoppedRun(journals, 1)
+        writeStoppedRun(journals, 2)
+        val lock = Any()
+        val history = RunHistoryStore(journals, exports, storageLock = lock)
+        var exporting = 0
+        val outbox = FitOutbox(
+            journals,
+            exports,
+            utcOffsetSeconds = {
+                // The user confirms Delete on run 1 while the outbox exports it.
+                if (++exporting == 1) {
+                    CompletableFuture.supplyAsync { history.delete(RunId("run-01")) }
+                        .get(5, TimeUnit.SECONDS)
+                }
+                0
+            },
+            storageLock = lock
+        )
+        val link = FaultyLink(FitInbox(dir.resolve("phone"))) { Fault.NONE }
+
+        val report = outbox.sync(link)
+
+        assertEquals(listOf("run-02"), report.delivered)
+        assertEquals(0, report.waiting)
+        assertEquals(listOf("run-02.fit"), exports.listDirectoryEntries().map { it.name })
+        assertEquals(listOf("run-02"), history.list().map { it.runId.value })
     }
 
     /** A phone that reads the offer and answers [ack] whatever it received. */

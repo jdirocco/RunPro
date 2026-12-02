@@ -128,6 +128,7 @@
     <string name="history_title">Cronologia</string>
     <string name="history_loading">Caricamento corse…</string>
     <string name="history_empty">Nessuna corsa</string>
+    <string name="history_failed">Impossibile leggere le corse. Chiudi e riapri Cronologia.</string>
     <string name="history_back">Indietro</string>
     <string name="history_cancel">Annulla</string>
     <string name="history_row_metrics">%1$s · %2$s</string>

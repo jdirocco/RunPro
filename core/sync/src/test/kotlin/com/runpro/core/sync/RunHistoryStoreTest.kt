@@ -22,6 +22,7 @@ import java.io.DataOutputStream
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 import java.util.zip.CRC32
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
@@ -258,6 +259,71 @@ class RunHistoryStoreTest {
 
         assertEquals(listOf(RunId("run-01")), entries.map { it.runId })
         assertEquals(RunSyncState.SYNCED, entries.single().syncState)
+    }
+
+    @Test
+    fun `a FIT file changed after it was listed is read again`(@TempDir dir: Path) {
+        val journals = dir.resolve("journals").createDirectories()
+        val exports = dir.resolve("exports").createDirectories()
+        writeStoppedRun(journals, run = 1)
+        writeStoppedRun(journals, run = 2)
+        FitOutbox(journals, exports).sync(FaultyLink(FitInbox(dir.resolve("phone"))) { Fault.NONE })
+        val store = RunHistoryStore(journals, exports)
+        assertEquals(listOf("run-02", "run-01"), store.list().map { it.runId.value })
+
+        val fit = exports.resolve("run-01.fit")
+        val bytes = Files.readAllBytes(fit)
+        bytes[bytes.size / 2] = (bytes[bytes.size / 2].toInt() xor 1).toByte()
+        Files.write(fit, bytes)
+        Files.setLastModifiedTime(
+            fit,
+            FileTime.fromMillis(Files.getLastModifiedTime(fit).toMillis() + 2_000)
+        )
+
+        assertEquals(listOf("run-02"), store.list().map { it.runId.value })
+        Files.delete(exports.resolve("run-02.fit"))
+        assertEquals(emptyList(), store.list())
+    }
+
+    @Test
+    fun `retryExport does not hold the storage lock while it exports`(@TempDir dir: Path) {
+        val journals = dir.resolve("journals").createDirectories()
+        val exports = dir.resolve("exports").createDirectories()
+        val journal = writeStoppedRun(journals, run = 1)
+        val lock = Any()
+        var lockHeld: Boolean? = null
+        val store = RunHistoryStore(
+            journals,
+            exports,
+            utcOffsetSeconds = {
+                lockHeld = Thread.holdsLock(lock)
+                0
+            },
+            storageLock = lock
+        )
+
+        assertIs<RetryExportResult.Exported>(store.retryExport(RunId("run-01")))
+        assertEquals(false, lockHeld)
+        assertTrue(journal.exists())
+    }
+
+    @Test
+    fun `retryExport of a run deleted during the export leaves no FIT file`(@TempDir dir: Path) {
+        val journals = dir.resolve("journals").createDirectories()
+        val exports = dir.resolve("exports").createDirectories()
+        val journal = writeStoppedRun(journals, run = 1)
+        val store = RunHistoryStore(
+            journals,
+            exports,
+            utcOffsetSeconds = {
+                Files.delete(journal)
+                0
+            }
+        )
+
+        assertIs<RetryExportResult.NotFound>(store.retryExport(RunId("run-01")))
+        assertFalse(exports.resolve("run-01.fit").exists())
+        assertEquals(emptyList(), store.list())
     }
 
     @Test

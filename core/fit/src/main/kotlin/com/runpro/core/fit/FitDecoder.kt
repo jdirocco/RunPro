@@ -29,14 +29,29 @@ object FitDecoder {
         if (!hasIntegrity(bytes)) {
             throw FitFormatException("FIT file integrity check failed (header or CRC)")
         }
+        return activity(read(bytes) { true })
+    }
+
+    /**
+     * Only the file id, session, laps and activity of a FIT file, for lists such as the watch history
+     * (#172): records, events, devices and workout steps stay empty, so a long run costs one pass over the
+     * bytes and no per-second objects. The decoder still checks the header and the file CRC.
+     */
+    fun decodeSummary(bytes: ByteArray): FitActivity =
+        activity(read(bytes) { it in SUMMARY_MESSAGES })
+
+    private fun read(bytes: ByteArray, keep: (Int) -> Boolean): List<Mesg> {
         val messages = mutableListOf<Mesg>()
         try {
-            Decode().read(ByteArrayInputStream(bytes)) { messages += it }
+            Decode().read(ByteArrayInputStream(bytes)) { if (keep(it.num)) messages += it }
         } catch (e: FitRuntimeException) {
             throw FitFormatException("FIT file cannot be decoded: ${e.message}", e)
         }
-        return activity(messages)
+        return messages
     }
+
+    private val SUMMARY_MESSAGES =
+        setOf(MesgNum.FILE_ID, MesgNum.SESSION, MesgNum.LAP, MesgNum.ACTIVITY)
 
     private fun hasIntegrity(bytes: ByteArray): Boolean = try {
         Decode().checkFileIntegrity(ByteArrayInputStream(bytes))
@@ -135,11 +150,6 @@ object FitDecoder {
     private fun steps(strides: Short?, fraction: Float?): Double? =
         strides?.let { (it + (fraction ?: 0f)) * RunProFit.STEPS_PER_STRIDE }
 
-    private fun DateTime?.millis(): Long? = this?.date?.time
-
-    private fun Mesg.developerString(name: String): String? =
-        developerFields.firstOrNull { it.name == name }?.stringValue
-
     // A developer field that does not parse is reported by the verifier as a missing event, not thrown.
     @Suppress("SwallowedException")
     private fun <T> parse(json: String, decode: (String) -> T): T? = try {
@@ -150,3 +160,8 @@ object FitDecoder {
         null
     }
 }
+
+private fun DateTime?.millis(): Long? = this?.date?.time
+
+private fun Mesg.developerString(name: String): String? =
+    developerFields.firstOrNull { it.name == name }?.stringValue
