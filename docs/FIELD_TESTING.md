@@ -8,7 +8,10 @@ Agents cannot run on the watch. Field tests are done by the owner; the results c
 Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OROLOGIO.md`.
 
 1. Install the build from the PR (`./rp install` with the watch on Wi-Fi ADB; see [WATCH_SETUP.md](WATCH_SETUP.md)) or from Play internal testing.
-2. Check: RunPro not in "Sleeping apps", background activity allowed, Location on.
+2. Check: RunPro not in "Sleeping apps", background activity allowed, Location on. If running with
+   Always On Display off, set **Settings → Display → Show last app → Within 1 hour** (or enable
+   **Settings → Display → Always On Display**) so One UI Watch does not return to the watch face 20 s
+   after screen-off (#175; recording continues either way and the Ongoing Activity chip reopens RunPro).
 3. Make sure the strap is **not** connected to the phone, Samsung Health or Gear Tracker at the same time,
    and do not pair it in the watch's Bluetooth settings (forget it there if it is listed). Pair it once in
    RunPro (**Sensors → Pair HR strap**, #17): wear the strap, the screen lists what RunPro's own scan finds
@@ -415,7 +418,9 @@ Done when a 1 h run with watch GPS and the HR strap uses less than 8 % of the ba
 
 Report the start/end percentages, the rate, the strap and GPS used, Always On Display on/off, the watch
 face, and readability of the always-on screen in a field report with the exported zip. If the budget is
-missed, repeat once with Always On Display off to separate the display cost from GPS and BLE.
+missed, repeat once with Always On Display off to separate the display cost from GPS and BLE (set
+**Settings → Display → Show last app → Within 1 hour** to keep RunPro on screen when waking the watch
+with Always On Display off, #175).
 JVM/Robolectric tests do not claim any battery or display result.
 
 ## Run screen readability, themes and frame rate (#130)
