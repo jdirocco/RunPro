@@ -1,13 +1,17 @@
 package com.runpro.wear.tile
 
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.LayoutElementBuilders
+import androidx.wear.tiles.TileUpdateRequester
 import com.runpro.core.recording.RunPhase
 import com.runpro.wear.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,6 +58,23 @@ class RunTileTest {
 
         assertEquals(RunTile.RESOURCES_VERSION, tile.resourcesVersion)
         assertNotNull(tile.tileTimeline)
+    }
+
+    @Test
+    fun `tile updates bind from the application context, never from the calling service`() {
+        // #171: a Service context is unbound when the service is destroyed, and the async tile updater
+        // then crashed the process with "Service not registered" right after a run stopped.
+        val service = ContextWrapper(app)
+        var bound: Context? = null
+        var requested: Class<*>? = null
+
+        RunTileService.requestUpdate(service) { context ->
+            bound = context
+            TileUpdateRequester { requested = it }
+        }
+
+        assertSame(app, bound)
+        assertSame(RunTileService::class.java, requested)
     }
 
     private fun elements(
