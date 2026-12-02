@@ -9,6 +9,12 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import androidx.core.view.children
+import com.garmin.fit.BufferEncoder
+import com.garmin.fit.DateTime
+import com.garmin.fit.File as FitFile
+import com.garmin.fit.FileIdMesg
+import com.garmin.fit.Fit
+import com.garmin.fit.SessionMesg
 import com.runpro.core.sync.strava.MultipartFilePart
 import com.runpro.core.sync.strava.StravaApiClient
 import com.runpro.core.sync.strava.StravaConfig
@@ -21,6 +27,10 @@ import com.runpro.mobile.BuildConfig
 import com.runpro.mobile.FitReceiverService
 import com.runpro.mobile.R
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -130,7 +140,10 @@ class StravaActivityTest {
             StravaTokens("access", "refresh", expiresAtEpochSeconds = Long.MAX_VALUE / 2)
         )
         val runs = FitReceiverService.runs(context).apply { mkdirs() }
-        File(runs, "run-1.fit").writeBytes(byteArrayOf(1, 2, 3))
+        val runFile = File(runs, "run-1.fit").apply {
+            writeBytes(byteArrayOf(1, 2, 3))
+            setLastModified(Instant.parse("2026-12-02T08:12:00Z").toEpochMilli())
+        }
         val controller = Robolectric.buildActivity(StravaActivity::class.java).setup()
         val activity = controller.get()
 
@@ -145,8 +158,13 @@ class StravaActivityTest {
         assertEquals("fit", transport.lastFields["data_type"])
 
         val rows = activity.findViewById<LinearLayout>(R.id.strava_runs).children.toList()
+        val expectedLabel = activity.getString(
+            R.string.strava_run_label,
+            formatRunDate(runFile.lastModified()),
+            "run-1.fit"
+        )
         assertEquals(
-            activity.getString(R.string.strava_run_uploaded, "run-1.fit"),
+            activity.getString(R.string.strava_run_uploaded, expectedLabel),
             (rows[0] as TextView).text.toString()
         )
         (rows[1] as Button).performClick()
@@ -154,6 +172,92 @@ class StravaActivityTest {
         assertEquals("https://www.strava.com/activities/4321", opened.data.toString())
         assertTrue(File(runs, "run-1.fit").readBytes().contentEquals(byteArrayOf(1, 2, 3)))
         controller.destroy()
+    }
+
+    @Test
+    fun `runs list sorts newest-first by FIT timestamp and shows human-readable date`() {
+        useConfig(configured)
+        val runs = FitReceiverService.runs(context).apply { mkdirs() }
+
+        val oldestStart = Instant.parse("2026-11-30T07:00:00Z").toEpochMilli()
+        val middleMtime = Instant.parse("2026-12-01T09:30:00Z").toEpochMilli()
+        val newestStart = Instant.parse("2026-12-02T08:12:00Z").toEpochMilli()
+
+        val olderFit = File(runs, "d1111111-1111-4111-8111-111111111111.fit").apply {
+            writeBytes(minimalActivityFit(oldestStart))
+            setLastModified(Instant.parse("2026-12-05T12:00:00Z").toEpochMilli())
+        }
+        val fallbackFile = File(runs, "a0000000-0000-4000-8000-000000000000.fit").apply {
+            writeBytes(byteArrayOf(9, 8, 7))
+            setLastModified(middleMtime)
+        }
+        val newestFit = File(runs, "8fb04339-1a32-41e1-9051-419b3d401f93.fit").apply {
+            writeBytes(minimalActivityFit(newestStart))
+            setLastModified(Instant.parse("2026-11-01T12:00:00Z").toEpochMilli())
+        }
+
+        val controller = Robolectric.buildActivity(StravaActivity::class.java).setup()
+        val activity = controller.get()
+
+        val rows = activity.findViewById<LinearLayout>(R.id.strava_runs)
+            .children
+            .filterIsInstance<TextView>()
+            .map { it.text.toString() }
+            .toList()
+
+        assertEquals(
+            listOf(
+                activity.getString(
+                    R.string.strava_run_pending,
+                    activity.getString(
+                        R.string.strava_run_label,
+                        formatRunDate(newestStart),
+                        newestFit.name
+                    )
+                ),
+                activity.getString(
+                    R.string.strava_run_pending,
+                    activity.getString(
+                        R.string.strava_run_label,
+                        formatRunDate(fallbackFile.lastModified()),
+                        fallbackFile.name
+                    )
+                ),
+                activity.getString(
+                    R.string.strava_run_pending,
+                    activity.getString(
+                        R.string.strava_run_label,
+                        formatRunDate(oldestStart),
+                        olderFit.name
+                    )
+                )
+            ),
+            rows
+        )
+        controller.destroy()
+    }
+
+    @Test
+    fun `formatRunDate renders human-readable date and time`() {
+        val millis = Instant.parse("2026-12-02T08:12:00Z").toEpochMilli()
+        assertEquals("2 Dec 2026 08:12", formatRunDate(millis, ZoneId.of("UTC"), Locale.US))
+    }
+
+    private fun minimalActivityFit(startMillis: Long): ByteArray {
+        val encoder = BufferEncoder(Fit.ProtocolVersion.V2_0)
+        encoder.write(
+            FileIdMesg().apply {
+                setType(FitFile.ACTIVITY)
+                setTimeCreated(DateTime(Date(startMillis + 1_800_000L)))
+            }
+        )
+        encoder.write(
+            SessionMesg().apply {
+                setStartTime(DateTime(Date(startMillis)))
+                setTimestamp(DateTime(Date(startMillis + 1_800_000L)))
+            }
+        )
+        return encoder.close()
     }
 
     private fun useConfig(config: StravaConfig) {

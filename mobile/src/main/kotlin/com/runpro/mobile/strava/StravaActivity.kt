@@ -18,6 +18,10 @@ import com.runpro.core.sync.strava.StravaUploadStatus
 import com.runpro.core.sync.strava.StravaUploader
 import com.runpro.mobile.R
 import com.runpro.mobile.workouts.WorkoutShareActivity
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -168,13 +172,14 @@ class StravaActivity : ComponentActivity() {
             runsList.addView(TextView(this).apply { setText(R.string.strava_runs_empty) })
             return
         }
-        for (run in runs.sortedByDescending { it.fileName }) {
-            runsList.addView(TextView(this).apply { text = formatRun(run) })
+        for (run in runs) {
+            val label = formatRunLabel(run)
+            runsList.addView(TextView(this).apply { text = formatRun(run, label) })
             val url = run.activityUrl ?: continue
             runsList.addView(
                 Button(this).apply {
                     setText(R.string.strava_open_activity)
-                    contentDescription = getString(R.string.strava_open_activity_for, run.fileName)
+                    contentDescription = getString(R.string.strava_open_activity_for, label)
                     setOnClickListener { openUrl(url) }
                 }
             )
@@ -193,15 +198,20 @@ class StravaActivity : ComponentActivity() {
         messageText.text = message
     }
 
-    private fun formatRun(run: StravaRunStatus): String = when (run.status) {
-        StravaUploadStatus.PENDING -> getString(R.string.strava_run_pending, run.fileName)
+    private fun formatRunLabel(run: StravaRunStatus): String {
+        val startedAt = run.startedAtEpochMillis ?: return run.fileName
+        return getString(R.string.strava_run_label, formatRunDate(startedAt), run.fileName)
+    }
 
-        StravaUploadStatus.PROCESSING -> getString(R.string.strava_run_processing, run.fileName)
+    private fun formatRun(run: StravaRunStatus, label: String): String = when (run.status) {
+        StravaUploadStatus.PENDING -> getString(R.string.strava_run_pending, label)
 
-        StravaUploadStatus.UPLOADED -> getString(R.string.strava_run_uploaded, run.fileName)
+        StravaUploadStatus.PROCESSING -> getString(R.string.strava_run_processing, label)
+
+        StravaUploadStatus.UPLOADED -> getString(R.string.strava_run_uploaded, label)
 
         StravaUploadStatus.FAILED ->
-            getString(R.string.strava_run_failed, run.fileName, run.error.orEmpty())
+            getString(R.string.strava_run_failed, label, run.error.orEmpty())
     }
 
     private fun formatOAuth(outcome: StravaAccount.OAuthCompletionOutcome): String =
@@ -259,3 +269,11 @@ class StravaActivity : ComponentActivity() {
         }
     }
 }
+
+internal fun formatRunDate(
+    epochMillis: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = Locale.getDefault()
+): String = Instant.ofEpochMilli(epochMillis)
+    .atZone(zone)
+    .format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", locale))
