@@ -34,10 +34,10 @@ late batches, and recovery sees admitted samples rather than every standby readi
   Emit `SourceSwitched` for initial selection, fallback, loss of all sources and return, while Running or
   Paused. Initial selection/return uses `HIGHER_PRIORITY`; an unavailable active source uses `STALE`.
   This never issues pause or stop commands. One-second service ticks bound silent-loss detection to the
-  first tick after expiry; reconnect remains the independent BLE controller (ADR 0012).
+  first tick after expiry; reconnect remains the independent BLE controller (ADR 0033).
 - A switch clears the displayed metric until the next admitted measurement. Standby samples establish
   availability but are not replayed as new measurements. Distance and elevation restart their baselines
-  (distance: amended by ADR 0022, it now continues from the new source's anchor) on every switch: the first new-source reading establishes its offset and adds no distance/ascent.
+  (distance: amended by ADR 0028, it now continues from the new source's anchor) on every switch: the first new-source reading establishes its offset and adds no distance/ascent.
   HR/cadence account for the old held value up to the switch (within the existing hold limit), then clear.
   This avoids double counting and phantom laps while accepting that an uncovered boundary interval cannot
   be reconstructed safely from unrelated cumulative counters.

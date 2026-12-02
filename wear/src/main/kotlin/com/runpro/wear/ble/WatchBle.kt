@@ -185,7 +185,7 @@ internal class WatchBle(
     companion object {
         private const val TAG = "RunProBle"
 
-        /** The controller needs a tick at least every 100 ms (ADR 0012). */
+        /** The controller needs a tick at least every 100 ms (ADR 0033). */
         const val TICK_MILLIS = 100L
 
         private fun androidPort(

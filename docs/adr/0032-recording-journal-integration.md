@@ -1,4 +1,4 @@
-# ADR 0011: Recording journal integration and observable save failures
+# ADR 0032: Recording journal integration and observable save failures
 
 - Status: proposed (accepted when issue #60 is merged)
 - Date: 2026-11-26

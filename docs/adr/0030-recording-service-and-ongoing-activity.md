@@ -1,4 +1,4 @@
-# ADR 0007: Recording service, permissions and the Wear Ongoing Activity
+# ADR 0030: Recording service, permissions and the Wear Ongoing Activity
 
 - Status: proposed (accepted when issue #10 is merged)
 - Date: 2026-11-26

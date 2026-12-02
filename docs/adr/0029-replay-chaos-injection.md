@@ -1,4 +1,4 @@
-# ADR 0006: Deterministic chaos injection for replay tests
+# ADR 0029: Deterministic chaos injection for replay tests
 
 - Status: proposed (accepted when issue #5 is merged)
 - Date: 2026-11-26

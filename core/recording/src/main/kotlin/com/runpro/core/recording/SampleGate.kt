@@ -66,7 +66,7 @@ internal class SampleGate(internal var policy: SourcePolicy) {
 
     /**
      * Keeps an observed sample that was not admitted, so a later STALE takeover by its source can count it.
-     * Cumulative and differential metrics are bridged by their trackers instead (ADR 0022).
+     * Cumulative and differential metrics are bridged by their trackers instead (ADR 0028).
      */
     fun hold(sample: Sample) {
         if (sample.metric !in BACKFILL_METRICS || sources[sample.metric] == sample.source) return

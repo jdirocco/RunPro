@@ -17,7 +17,7 @@ Commands:
                       --auto: the agent never asks for confirmation and opens the PR itself.
                       ARGS after -- go to the agent CLI unchanged.
   runners             list agent CLIs (claude, codex, agy), including symlinked installs blocked by a sandbox
-  check               run the local quality gate (./gradlew check, or a notice if no Gradle yet)
+  check               run the local quality gate (ADR numbering check + ./gradlew check)
   pr                  push the branch and open a PR that closes the issue
   handoff "<text>"    append a handoff note to docs/HANDOFF.md
   install [SERIAL]    build and install :wear on one watch (default: ANDROID_SERIAL or sole device)
@@ -1071,7 +1071,50 @@ def cmd_agent(args):
     sys.exit(code)
 
 
+ADR_FILE = re.compile(r"^(\d+)-.+\.md$")
+ADR_HEADING = re.compile(r"^#\s+ADR\s+(\d+)\b")
+
+
+def adr_problems(adr_dir=None):
+    """Return problems in docs/adr: duplicate numbers or filename/heading number mismatches."""
+    adr_dir = os.path.join(ROOT, "docs", "adr") if adr_dir is None else adr_dir
+    if not os.path.isdir(adr_dir):
+        return []
+    by_number = {}
+    problems = []
+    for name in sorted(os.listdir(adr_dir)):
+        m = ADR_FILE.match(name)
+        if not m:
+            continue
+        number = int(m.group(1))
+        by_number.setdefault(number, []).append(name)
+        path = os.path.join(adr_dir, name)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    stripped = line.strip()
+                    if stripped:
+                        hm = ADR_HEADING.match(stripped)
+                        if hm and int(hm.group(1)) != number:
+                            problems.append(
+                                f"ADR number mismatch in {name}: filename says {number:04d}, "
+                                f"heading says {int(hm.group(1)):04d}"
+                            )
+                        break
+    for number in sorted(by_number):
+        files = by_number[number]
+        if len(files) > 1:
+            problems.append(f"duplicate ADR number {number:04d}: {', '.join(files)}")
+    return problems
+
+
 def cmd_check(_args):
+    problems = adr_problems()
+    if problems:
+        print("ADR check failed:", file=sys.stderr)
+        for problem in problems:
+            print(f"  {problem}", file=sys.stderr)
+        sys.exit(1)
     if os.path.exists(os.path.join(ROOT, "gradlew")):
         if not (os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")):
             copied = ensure_local_properties(ROOT)  # worktrees created before ./rp copied it

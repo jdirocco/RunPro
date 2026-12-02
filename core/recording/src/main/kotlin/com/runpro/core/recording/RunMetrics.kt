@@ -36,7 +36,7 @@ internal class RunMetrics(
 
     /**
      * An admitted [sample] counts. A distance sample that was not [admitted] (its source does not hold the
-     * metric) is only kept to bridge a later switch to its source (ADR 0022).
+     * metric) is only kept to bridge a later switch to its source (ADR 0028).
      */
     fun onSample(sample: Sample, admitted: Boolean = true) {
         val time = sample.time.elapsedRealtimeNanos

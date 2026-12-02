@@ -1,4 +1,4 @@
-# ADR 0011: Health Services exercise adapter
+# ADR 0031: Health Services exercise adapter
 
 - Status: proposed (accepted when issue #11 is merged)
 - Date: 2026-11-26

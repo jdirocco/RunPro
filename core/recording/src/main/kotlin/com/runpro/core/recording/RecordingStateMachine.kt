@@ -318,7 +318,7 @@ class RecordingStateMachine(
         return accepted
     }
 
-    /** A distance reading of a source that does not hold the metric bridges a later switch (ADR 0022). */
+    /** A distance reading of a source that does not hold the metric bridges a later switch (ADR 0028). */
     private fun keepBackup(sample: Sample) {
         val run = metrics ?: return
         if (sample !is DistanceSample) return

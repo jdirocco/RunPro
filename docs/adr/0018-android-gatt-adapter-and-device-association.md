@@ -5,7 +5,7 @@
 
 ## Context
 
-Issue #17: the real `GattPort` over `BluetoothGatt` for the controller of ADR 0012, with `TRANSPORT_LE`,
+Issue #17: the real `GattPort` over `BluetoothGatt` for the controller of ADR 0033, with `TRANSPORT_LE`,
 `autoConnect=true` after the first connection, a `CompanionDeviceManager` association to keep background
 rights, bond state checks and a refresh of the GATT cache on repeated failures, running inside
 `RecordingService`. Done when the owner's strap streams HR into the app on the watch for 30 minutes.
