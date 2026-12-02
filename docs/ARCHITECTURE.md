@@ -67,7 +67,9 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   service leaves the foreground, so GPS and the notification do not stay on; it never fires outside
   `PREPARING` (R1). Running/paused:
   time, distance, pace, heart rate, lap, pause/resume; **Stop** asks for a confirmation whose first choice
-  keeps running. Stopped: a summary that says whether the journal was saved.
+  keeps running. Stopped: a manual stop asks whether to **Save** or **Discard** (with a second confirmation
+  before deleting the stopped run, deferring `PhoneSync` until Save); automatic stops and failed journals go
+  straight to the summary that says whether the journal was saved.
 - Source arbitration: per metric a priority list (e.g. HR: strap → wrist; location: Health Services →
   fused location, ADR 0019). A source is *stale* after a
   timeout; the engine switches to the next one and writes a source-switch event (R5). `SourcePolicy`

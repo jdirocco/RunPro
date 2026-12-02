@@ -37,6 +37,8 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.runpro.core.model.RunEvent
+import com.runpro.core.model.StopReason
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.exercise.ExerciseStatus
@@ -52,11 +54,13 @@ import com.runpro.wear.theme.RunProTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+private enum class StopDecision { ASK, CONFIRM_DISCARD, SAVED, DISMISSED }
+
 /**
  * The one screen of the app, by phase of the run: Home (or the setup checks it still needs), warm-up with GPS
- * and heart-rate readiness, run, stop confirmation, summary. Every phase is a fixed screen that fits the round
- * display (#142); only the occasional setup and workout lists scroll. Only reads the service state (R6) and
- * sends commands; nothing here can stop a run without the confirmation.
+ * and heart-rate readiness, run, stop confirmation, post-stop save/discard, summary. Every phase is a fixed
+ * screen that fits the round display (#142); only the occasional setup and workout lists scroll. Only reads
+ * the service state (R6) and sends commands; nothing here can stop a run without the confirmation.
  */
 @Composable
 fun RunProScreen(
@@ -76,7 +80,7 @@ fun RunProScreen(
     val status = exerciseStatus.withLocation(locationStatus.readiness)
     // Per run: a new run shows its own summary, and the stop confirmation never carries over.
     val runKey = state.run?.id?.value.orEmpty()
-    var summaryDismissed by rememberSaveable(runKey) { mutableStateOf(false) }
+    var stopDecision by rememberSaveable(runKey) { mutableStateOf(StopDecision.ASK) }
     var confirmingStop by rememberSaveable(runKey) { mutableStateOf(false) }
     RunProTheme(theme = setup.workoutSettings.runSettings.theme) {
         RunProScaffold {
@@ -105,15 +109,69 @@ fun RunProScreen(
                     RunScreen(state, actions, screens, askToStop = { confirmingStop = true })
                 }
 
-                RunPhase.STOPPED -> if (summaryDismissed) {
-                    HomeHost(setup, actions)
-                } else {
-                    SummaryScreen(state, batteryUse, done = { summaryDismissed = true })
-                }
+                RunPhase.STOPPED -> StoppedHost(
+                    setup = setup,
+                    state = state,
+                    batteryUse = batteryUse,
+                    actions = actions,
+                    decision = stopDecision,
+                    onDecision = { stopDecision = it }
+                )
             }
             if (!confirmingStop) RunOverlays(state)
         }
     }
+}
+
+@Composable
+private fun StoppedHost(
+    setup: SetupState,
+    state: RunState,
+    batteryUse: BatteryUse?,
+    actions: SetupActions,
+    decision: StopDecision,
+    onDecision: (StopDecision) -> Unit
+) {
+    when {
+        decision == StopDecision.DISMISSED -> HomeHost(setup, actions)
+
+        state.journalFailed || isAutomaticStop(state) -> SummaryScreen(
+            state,
+            batteryUse,
+            done = { onDecision(StopDecision.DISMISSED) }
+        )
+
+        decision == StopDecision.ASK -> SaveOrDiscardScreen(
+            state = state,
+            save = {
+                actions.saveRun()
+                onDecision(StopDecision.SAVED)
+            },
+            discard = { onDecision(StopDecision.CONFIRM_DISCARD) }
+        )
+
+        decision == StopDecision.CONFIRM_DISCARD -> {
+            BackHandler { onDecision(StopDecision.ASK) }
+            ConfirmDiscardScreen(
+                keep = { onDecision(StopDecision.ASK) },
+                discard = {
+                    state.run?.id?.let(actions.discardRun)
+                    onDecision(StopDecision.DISMISSED)
+                }
+            )
+        }
+
+        decision == StopDecision.SAVED -> SummaryScreen(
+            state,
+            batteryUse,
+            done = { onDecision(StopDecision.DISMISSED) }
+        )
+    }
+}
+
+private fun isAutomaticStop(state: RunState): Boolean {
+    val reason = (state.run?.events?.lastOrNull() as? RunEvent.Stopped)?.reason
+    return reason != null && reason != StopReason.USER
 }
 
 @Composable

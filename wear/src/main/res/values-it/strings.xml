@@ -30,9 +30,15 @@
     <string name="warmup_strap_connecting">Fascia: in collegamento</string>
     <string name="warmup_cancel">Indietro</string>
 
-    <string name="stop_question">Fermare e salvare la corsa?</string>
+    <string name="stop_question">Fermare la corsa?</string>
     <string name="stop_keep_running">Continua a correre</string>
-    <string name="stop_confirm">Ferma e salva</string>
+    <string name="stop_confirm">Ferma corsa</string>
+    <string name="stop_save_question">Salvare questa corsa?</string>
+    <string name="stop_save">Salva</string>
+    <string name="stop_discard">Scarta</string>
+    <string name="discard_confirm_question">Scartare la corsa definitivamente?</string>
+    <string name="discard_keep">Mantieni</string>
+    <string name="discard_confirm_action">Scarta</string>
 
     <string name="summary_title">Corsa finita</string>
     <string name="summary_average_pace">min/km medio</string>
