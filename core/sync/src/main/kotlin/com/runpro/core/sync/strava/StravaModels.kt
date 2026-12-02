@@ -75,13 +75,20 @@ data class StravaLedgerEntry(
         get() = activityId?.let(StravaActivityUrls::activityUrl)
 }
 
+/**
+ * Status of one `.fit` file in the phone's received-runs directory.
+ *
+ * @property startedAtEpochMillis run timestamp in Unix epoch milliseconds (FIT `session.start_time`,
+ * falling back to `file_id.time_created` and then the file's last-modified time), or null when unreadable.
+ */
 data class StravaRunStatus(
     val fileName: String,
     val status: StravaUploadStatus,
     val uploadId: Long? = null,
     val activityId: Long? = null,
     val activityUrl: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    val startedAtEpochMillis: Long? = null
 )
 
 data class StravaPreferences(val autoUpload: Boolean = false)

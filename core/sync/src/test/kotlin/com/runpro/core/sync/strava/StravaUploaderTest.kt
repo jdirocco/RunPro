@@ -1,9 +1,17 @@
 package com.runpro.core.sync.strava
 
+import com.garmin.fit.BufferEncoder
+import com.garmin.fit.DateTime
+import com.garmin.fit.File
+import com.garmin.fit.FileIdMesg
+import com.garmin.fit.Fit
+import com.runpro.core.fit.FitDecoder
 import com.runpro.core.fit.FitExporter
 import com.runpro.core.sync.writeStoppedRun
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
+import java.util.Date
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -463,6 +471,110 @@ class StravaUploaderTest {
         assertEquals(StravaUploadStatus.PROCESSING, rateLimitedUploader.listRuns().single().status)
         assertEquals(999L, rateLimitedUploader.listRuns().single().uploadId)
         assertContentEquals(original, Files.readAllBytes(fit))
+    }
+
+    @Test
+    fun `listRuns sorts newest-first by FIT start time instead of UUID filename`(
+        @TempDir temp: Path
+    ) {
+        val journals = temp.resolve("journals").also(Files::createDirectories)
+        val runs = temp.resolve("runs").also(Files::createDirectories)
+        val stateDir = temp.resolve("strava")
+
+        // Older run gets a lexicographically larger UUID filename; newer run gets a smaller one (#173).
+        val olderJournal = writeStoppedRun(journals, run = 1, seconds = 60)
+        val middleJournal = writeStoppedRun(journals, run = 2, seconds = 60)
+        val newestJournal = writeStoppedRun(journals, run = 3, seconds = 60)
+
+        val olderFit = runs.resolve("d1111111-1111-4111-8111-111111111111.fit")
+        val middleFit = runs.resolve("9aaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.fit")
+        val newestFit = runs.resolve("8fb04339-1a32-41e1-9051-419b3d401f93.fit")
+
+        FitExporter.export(olderJournal, olderFit)
+        FitExporter.export(middleJournal, middleFit)
+        FitExporter.export(newestJournal, newestFit)
+
+        // Invert file modification times to prove FIT session start time wins over mtime.
+        Files.setLastModifiedTime(olderFit, FileTime.fromMillis(1_900_000_000_000L))
+        Files.setLastModifiedTime(middleFit, FileTime.fromMillis(1_800_000_000_000L))
+        Files.setLastModifiedTime(newestFit, FileTime.fromMillis(1_700_000_000_000L))
+
+        val uploader = createUploader(
+            runsDir = runs,
+            stateDir = stateDir,
+            transport = FakeStravaTransport()
+        )
+        val listed = uploader.listRuns()
+
+        assertEquals(
+            listOf(
+                "8fb04339-1a32-41e1-9051-419b3d401f93.fit",
+                "9aaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.fit",
+                "d1111111-1111-4111-8111-111111111111.fit"
+            ),
+            listed.map { it.fileName }
+        )
+        assertEquals(
+            FitDecoder.decode(Files.readAllBytes(newestFit)).session?.startMillis,
+            listed[0].startedAtEpochMillis
+        )
+        assertEquals(
+            FitDecoder.decode(Files.readAllBytes(middleFit)).session?.startMillis,
+            listed[1].startedAtEpochMillis
+        )
+        assertEquals(
+            FitDecoder.decode(Files.readAllBytes(olderFit)).session?.startMillis,
+            listed[2].startedAtEpochMillis
+        )
+    }
+
+    @Test
+    fun `listRuns falls back to FIT creation time and file modification time`(@TempDir temp: Path) {
+        val runs = temp.resolve("runs").also(Files::createDirectories)
+        val stateDir = temp.resolve("strava")
+
+        // Valid FIT with only file_id.time_created (no session message).
+        val createdMillis = 1_764_500_000_000L
+        val fileIdOnly = runs.resolve("10000000-0000-4000-8000-000000000001.fit")
+        val encoder = BufferEncoder(Fit.ProtocolVersion.V2_0)
+        encoder.write(
+            FileIdMesg().apply {
+                setType(File.ACTIVITY)
+                setTimeCreated(DateTime(Date(createdMillis)))
+            }
+        )
+        Files.write(fileIdOnly, encoder.close())
+        Files.setLastModifiedTime(fileIdOnly, FileTime.fromMillis(1_700_000_000_000L))
+
+        // Unreadable/non-FIT file falls back to file modification time.
+        val newerMtimeMillis = 1_764_600_000_000L
+        val fallbackNewer = runs.resolve("00000000-0000-4000-8000-000000000001.fit")
+        Files.write(fallbackNewer, byteArrayOf(1, 2, 3))
+        Files.setLastModifiedTime(fallbackNewer, FileTime.fromMillis(newerMtimeMillis))
+
+        val olderMtimeMillis = 1_764_400_000_000L
+        val fallbackOlder = runs.resolve("ffffffff-ffff-4fff-8fff-ffffffffffff.fit")
+        Files.write(fallbackOlder, byteArrayOf(4, 5, 6))
+        Files.setLastModifiedTime(fallbackOlder, FileTime.fromMillis(olderMtimeMillis))
+
+        val uploader = createUploader(
+            runsDir = runs,
+            stateDir = stateDir,
+            transport = FakeStravaTransport()
+        )
+        val listed = uploader.listRuns()
+
+        assertEquals(
+            listOf(
+                "00000000-0000-4000-8000-000000000001.fit",
+                "10000000-0000-4000-8000-000000000001.fit",
+                "ffffffff-ffff-4fff-8fff-ffffffffffff.fit"
+            ),
+            listed.map { it.fileName }
+        )
+        assertEquals(newerMtimeMillis, listed[0].startedAtEpochMillis)
+        assertEquals(createdMillis, listed[1].startedAtEpochMillis)
+        assertEquals(olderMtimeMillis, listed[2].startedAtEpochMillis)
     }
 
     private val twoPolls = StravaUploader.PollPolicy(
