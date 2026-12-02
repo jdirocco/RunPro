@@ -342,10 +342,8 @@ class MainActivity : ComponentActivity() {
         },
         openSettings = { showingSettings = true },
         openDataScreens = { showingDataScreens = true },
-        openHistory = {
-            showingHistory = true
-            history.refresh()
-        },
+        // The LaunchedEffect on showingHistory refreshes the list (#172).
+        openHistory = { showingHistory = true },
         openSensors = {
             startActivity(Intent(this, SensorActivity::class.java))
         },

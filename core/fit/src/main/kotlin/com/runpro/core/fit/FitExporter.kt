@@ -56,7 +56,13 @@ object FitExporter {
         utcOffsetSeconds: Int = 0
     ): VerifiedExport = export(journal, fit, config) { FitEncoder.encode(it, utcOffsetSeconds) }
 
-    /** [export] with another encoder, so tests can check that a wrong file is caught and removed. */
+    /**
+     * [export] with another encoder, so tests can check that a wrong file is caught and removed.
+     *
+     * Exports and verifications run one at a time in the process: the outbox and a history retry no longer
+     * hold the storage lock while they export (#172), and must not write the same temporary file together.
+     */
+    @Synchronized
     internal fun export(
         journal: Path,
         fit: Path,
@@ -78,6 +84,7 @@ object FitExporter {
      * @throws IllegalArgumentException when the journal is not a complete stopped run.
      * @throws IOException on storage errors, including a missing [fit].
      */
+    @Synchronized
     fun verifyExisting(
         journal: Path,
         fit: Path,

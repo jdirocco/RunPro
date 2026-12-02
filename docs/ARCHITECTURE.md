@@ -313,6 +313,11 @@ deriving each finished run's sync state (`PENDING_EXPORT`, `PENDING_SYNC`, `SYNC
 directly from disk without a separate index. Open journals are excluded and cannot be exported or deleted
 from history. Retry export re-verifies or writes the FIT file without removing the journal (R3) and triggers
 `PhoneSync`; delete requires explicit confirmation (with a warning when unsynced).
+History reads each FIT file only for its file id, session and laps (`FitDecoder.decodeSummary`) and keeps
+that summary until the file changes (size, modification time, file key). `WatchStorage.lock` guards only
+listing, hand-over and deletion: `FitOutbox` and Retry export write and verify FIT files outside it (one
+export at a time in `FitExporter`), then under the lock drop the file if the run was deleted meanwhile
+(#172). A failing listing clears the loading state and says so on the screen.
 
 ## Health Connect export (`:core:sync` healthconnect / `:mobile` healthconnect)
 

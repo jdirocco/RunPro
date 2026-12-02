@@ -261,6 +261,66 @@ class RunHistoryScreenTest {
     }
 
     @Test
+    fun `a failing listing clears loading and says the runs cannot be read`() {
+        val history = WatchHistory(
+            store = RunHistoryStore(
+                tempDir.newFolder("j").toPath(),
+                tempDir.newFolder("e").toPath()
+            ),
+            requestSync = {},
+            executor = Executor { it.run() },
+            listRuns = { throw IllegalStateException("decoder blew up") }
+        )
+
+        history.refresh()
+
+        assertFalse(history.state.value.loading)
+        assertTrue(history.state.value.failed)
+        compose.setContent {
+            RunHistoryHost(
+                historyState = history.state,
+                onRetryExport = {},
+                onDelete = {},
+                onClearFeedback = {},
+                onClose = {}
+            )
+        }
+        compose.onNodeWithText(
+            "Cannot read runs. Close and open History again."
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `refreshes queued before the worker starts list the runs once`() {
+        val queued = ArrayDeque<Runnable>()
+        val listings = AtomicInteger()
+        val history = WatchHistory(
+            store = RunHistoryStore(
+                tempDir.newFolder("j").toPath(),
+                tempDir.newFolder("e").toPath()
+            ),
+            requestSync = {},
+            executor = Executor { queued += it },
+            listRuns = {
+                listings.incrementAndGet()
+                emptyList()
+            }
+        )
+
+        history.refresh()
+        history.refresh()
+        assertEquals(1, queued.size)
+        queued.removeFirst().run()
+        // A refresh asked after the listing started runs again, so it sees newer files.
+        history.refresh()
+        queued.removeFirst().run()
+
+        assertEquals(2, listings.get())
+        assertFalse(history.state.value.loading)
+        assertFalse(history.state.value.failed)
+    }
+
+    @Test
     fun `distance and pace format cleanly across boundaries`() {
         assertEquals("0 m", formatDistance(Distance.ZERO, Locale.US))
         assertEquals("850 m", formatDistance(Distance(850.0), Locale.US))

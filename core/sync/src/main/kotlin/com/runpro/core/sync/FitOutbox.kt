@@ -55,16 +55,19 @@ class FitOutbox(
      * Offers every stopped journal, oldest name first, one channel per run. Journals still recording,
      * awaiting recovery or not exportable are kept and skipped. The pass ends early when the phone is not
      * reachable or a transfer breaks.
+     *
+     * [storageLock] is held only to list the journals and to hand each verified export over (#172): the
+     * export and its verification run without it, so the watch history can list runs meanwhile.
      */
     @Synchronized
     fun sync(link: PhoneLink): Report {
         val problems = mutableListOf<String>()
-        val ready = synchronized(storageLock) {
+        val candidates = synchronized(storageLock) {
             journals.listDirectoryEntries("*$JOURNAL_SUFFIX")
                 .filter { it.isRegularFile() }
                 .sortedBy { it.name }
-                .mapNotNull { journal -> prepare(journal, problems) }
         }
+        val ready = candidates.mapNotNull { journal -> prepare(journal, problems)?.let(::handOver) }
         val delivered = mutableListOf<String>()
         var reachable = true
         for (export in ready) {
@@ -97,7 +100,11 @@ class FitOutbox(
                     .also { verified[journal] = it }
             }
         } catch (e: IOException) {
-            problems += "${journal.name}: cannot read or export: ${e.message}"
+            // A journal deleted on the watch (history, #172) while this pass read it: nothing to send.
+            if (journal.isRegularFile()) {
+                problems +=
+                    "${journal.name}: cannot read or export: ${e.message}"
+            }
             null
         } catch (e: IllegalArgumentException) {
             problems += "${journal.name}: not exportable, kept: ${e.message}"
@@ -109,6 +116,20 @@ class FitOutbox(
             problems += "${journal.name}: export does not decode, kept: ${e.message}"
             null
         }
+
+    /**
+     * Keeps [export] only if its journal is still there: a run deleted on the watch while it was exported
+     * outside the lock must not leave its FIT file behind nor reach the phone.
+     */
+    private fun handOver(export: VerifiedExport): VerifiedExport? = synchronized(storageLock) {
+        if (export.journal.isRegularFile()) {
+            export
+        } else {
+            verified.remove(export.journal)
+            if (Files.deleteIfExists(export.fit)) syncDirectory(exports)
+            null
+        }
+    }
 
     private fun stoppedRunId(journal: Path): String? {
         val contents = JournalReader.read(journal)

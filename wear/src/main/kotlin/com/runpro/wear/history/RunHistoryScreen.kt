@@ -123,7 +123,11 @@ private fun HistoryListScreen(
             close = onClose,
             notes = listOf(
                 stringResource(
-                    if (state.loading) R.string.history_loading else R.string.history_empty
+                    when {
+                        state.failed -> R.string.history_failed
+                        state.loading -> R.string.history_loading
+                        else -> R.string.history_empty
+                    }
                 )
             )
         )

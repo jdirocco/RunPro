@@ -132,6 +132,7 @@
     <string name="history_title">History</string>
     <string name="history_loading">Loading runs…</string>
     <string name="history_empty">No runs yet</string>
+    <string name="history_failed">Cannot read runs. Close and open History again.</string>
     <string name="history_back">Back</string>
     <string name="history_cancel">Cancel</string>
     <string name="history_row_metrics">%1$s · %2$s</string>
