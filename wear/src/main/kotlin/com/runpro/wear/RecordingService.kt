@@ -15,9 +15,11 @@ import com.runpro.core.ble.BleLinkStatus
 import com.runpro.core.ble.BleLogLine
 import com.runpro.core.ble.SensorDiagnostics
 import com.runpro.core.ble.SourceDiagnostic
+import com.runpro.core.model.RunEvent
 import com.runpro.core.model.Sample
 import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SensorListener
+import com.runpro.core.model.StopReason
 import com.runpro.core.model.Timestamp
 import com.runpro.core.recording.EngineInput
 import com.runpro.core.recording.RecordingEngine
@@ -360,7 +362,8 @@ class RecordingService : Service() {
 
                 state.phase == RunPhase.STOPPED -> {
                     leave()
-                    if (state.journalSaved) PhoneSync.request(this)
+                    val stopReason = (state.run?.events?.lastOrNull() as? RunEvent.Stopped)?.reason
+                    if (state.journalSaved && stopReason != StopReason.USER) PhoneSync.request(this)
                     if (state.journalFailed) {
                         Log.e(
                             TAG,

@@ -32,9 +32,15 @@
     <string name="warmup_cancel">Back</string>
     <string name="warmup_strap_connecting">HR strap: connecting</string>
 
-    <string name="stop_question">Stop and save the run?</string>
+    <string name="stop_question">Stop the run?</string>
     <string name="stop_keep_running">Keep running</string>
-    <string name="stop_confirm">Stop and save</string>
+    <string name="stop_confirm">Stop run</string>
+    <string name="stop_save_question">Save this run?</string>
+    <string name="stop_save">Save</string>
+    <string name="stop_discard">Discard</string>
+    <string name="discard_confirm_question">Discard run permanently?</string>
+    <string name="discard_keep">Keep</string>
+    <string name="discard_confirm_action">Discard</string>
 
     <string name="summary_title">Run done</string>
     <string name="summary_average_pace">average min/km</string>

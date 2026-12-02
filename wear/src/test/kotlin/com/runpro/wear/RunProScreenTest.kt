@@ -52,6 +52,8 @@ class RunProScreenTest {
     private var historyOpened = 0
     private var dataScreensOpened = 0
     private var diagnosticsOpened = 0
+    private var savedCount = 0
+    private val discardedRuns = mutableListOf<RunId>()
     private val runState = MutableStateFlow(RunState())
     private val exercise = MutableStateFlow(ExerciseStatus())
     private var strapPaired = false
@@ -72,7 +74,9 @@ class RunProScreenTest {
             commands::add,
             openHistory = { historyOpened++ },
             openDataScreens = { dataScreensOpened++ },
-            openDiagnostics = { diagnosticsOpened++ }
+            openDiagnostics = { diagnosticsOpened++ },
+            saveRun = { savedCount++ },
+            discardRun = discardedRuns::add
         )
         compose.setContent { RunProScreen(setup, runState, exercise, actions, location) }
     }
@@ -260,14 +264,14 @@ class RunProScreenTest {
 
         controls()
         click("Stop")
-        shows("Stop and save the run?")
+        shows("Stop the run?")
         assertEquals(emptyList<ServiceCommand>(), commands)
 
         click("Keep running")
         shows("25:00")
         controls()
         click("Stop")
-        click("Stop and save")
+        click("Stop run")
         assertEquals(listOf(ServiceCommand.STOP), commands)
     }
 
@@ -275,6 +279,10 @@ class RunProScreenTest {
     fun `the summary shows the totals and whether the run was saved`() {
         runState.value = running().copy(phase = RunPhase.STOPPED, journalSaved = true)
         show()
+
+        shows("Save this run?")
+        click("Save")
+        assertEquals(1, savedCount)
 
         shows("Run done")
         shows("25:00")
@@ -287,6 +295,68 @@ class RunProScreenTest {
         shows("Free run")
         click("History")
         assertEquals(1, historyOpened)
+    }
+
+    @Test
+    fun `discard asks for a second confirmation and keep returns to save or discard`() {
+        val time = Timestamp(0, 0)
+        runState.value = running().copy(
+            phase = RunPhase.STOPPED,
+            run = Run(
+                RunId("run-to-keep"),
+                listOf(RunEvent.Started(time), RunEvent.Stopped(time, StopReason.USER))
+            ),
+            journalSaved = true
+        )
+        show()
+
+        shows("Save this run?")
+        click("Discard")
+        shows("Discard run permanently?")
+        assertEquals(emptyList<RunId>(), discardedRuns)
+
+        click("Keep")
+        shows("Save this run?")
+        assertEquals(emptyList<RunId>(), discardedRuns)
+    }
+
+    @Test
+    fun `confirming discard deletes the run and returns home without showing summary`() {
+        val time = Timestamp(0, 0)
+        val id = RunId("run-to-discard")
+        runState.value = running().copy(
+            phase = RunPhase.STOPPED,
+            run = Run(id, listOf(RunEvent.Started(time), RunEvent.Stopped(time, StopReason.USER))),
+            journalSaved = true
+        )
+        show()
+
+        click("Discard")
+        shows("Discard run permanently?")
+        click("Discard")
+
+        assertEquals(listOf(id), discardedRuns)
+        assertEquals(0, savedCount)
+        shows("Free run")
+        compose.onNodeWithText("Run done").assertDoesNotExist()
+    }
+
+    @Test
+    fun `automatic stop skips save or discard and shows summary directly`() {
+        val time = Timestamp(0, 0)
+        runState.value = running().copy(
+            phase = RunPhase.STOPPED,
+            run = Run(
+                RunId("auto-stop"),
+                listOf(RunEvent.Started(time), RunEvent.Stopped(time, StopReason.LOW_BATTERY))
+            ),
+            journalSaved = true
+        )
+        show()
+
+        shows("Run done")
+        shows("Run stopped automatically: battery at 3% or less.")
+        compose.onNodeWithText("Save this run?").assertDoesNotExist()
     }
 
     @Test

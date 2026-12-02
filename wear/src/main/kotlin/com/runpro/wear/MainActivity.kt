@@ -25,6 +25,7 @@ import androidx.core.content.edit
 import androidx.wear.ambient.AmbientLifecycleObserver
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.SourceDiagnostic
+import com.runpro.core.model.RunId
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.model.workout.StructuredWorkout
 import com.runpro.core.recording.RunPhase
@@ -347,7 +348,9 @@ class MainActivity : ComponentActivity() {
         openSensors = {
             startActivity(Intent(this, SensorActivity::class.java))
         },
-        openDiagnostics = { showingDiagnostics = true }
+        openDiagnostics = { showingDiagnostics = true },
+        saveRun = { PhoneSync.request(this) },
+        discardRun = history::delete
     )
 
     /** The workout of the next run; the service copies the saved settings into the run at the start. */
@@ -449,5 +452,7 @@ class SetupActions(
     val openDataScreens: () -> Unit = {},
     val openDiagnostics: () -> Unit = {},
     val refreshWorkouts: () -> Unit = {},
-    val deleteWorkout: (String) -> Unit = {}
+    val deleteWorkout: (String) -> Unit = {},
+    val saveRun: () -> Unit = {},
+    val discardRun: (RunId) -> Unit = {}
 )
