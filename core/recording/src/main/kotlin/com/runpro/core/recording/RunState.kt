@@ -79,6 +79,7 @@ data class Totals(
     val timer: Duration = Duration.ZERO,
     val moving: Duration = Duration.ZERO,
     val distance: Distance = Distance.ZERO,
+    val minHeartRate: HeartRate? = null,
     val averageHeartRate: HeartRate? = null,
     val maxHeartRate: HeartRate? = null,
     val averageCadence: Cadence? = null,

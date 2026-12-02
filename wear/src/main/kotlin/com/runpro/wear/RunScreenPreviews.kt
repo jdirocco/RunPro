@@ -151,7 +151,12 @@ internal fun PreviewLapOverlay(theme: DisplayTheme) {
     val start = Timestamp(0, 0)
     val lap = LapTotals(
         Lap(2, start, start + 272.seconds, LapTrigger.DISTANCE),
-        Totals(timer = 272.seconds, distance = Distance(1_000.0))
+        Totals(
+            timer = 272.seconds,
+            distance = Distance(1_000.0),
+            minHeartRate = HeartRate(148),
+            averageHeartRate = HeartRate(156)
+        )
     )
     RunProTheme(theme) {
         LapSummaryOverlayCard(lap = lap, onDismiss = {})

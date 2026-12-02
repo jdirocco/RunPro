@@ -203,6 +203,31 @@ class RunTotalsTest {
     }
 
     @Test
+    fun `min heart rate tracks the lowest active reading per run and per lap, ignoring zero`() {
+        val noHr = runningMachine().feed(tick(10), stop(10))
+        assertNull(noHr.totals.minHeartRate)
+        assertNull(noHr.laps.single().totals.minHeartRate)
+
+        val state = runningMachine().feed(
+            hr(0, 150),
+            hr(1, 0),
+            hr(2, 165),
+            hr(4, 142),
+            lap(6),
+            hr(8, 155),
+            stop(10)
+        )
+        val (first, second) = state.laps
+        assertEquals(HeartRate(142), first.totals.minHeartRate)
+        assertEquals(HeartRate(165), first.totals.maxHeartRate)
+        assertEquals(HeartRate(153), first.totals.averageHeartRate)
+        assertEquals(HeartRate(142), state.totals.minHeartRate)
+
+        // 142 bpm held from t=4 crosses the lap mark at t=6 into the second lap (6..8 s).
+        assertEquals(HeartRate(142), second.totals.minHeartRate)
+    }
+
+    @Test
     fun `current values follow the latest samples, also while preparing`() {
         val machine = machine()
         val preparing = machine.feed(prepare(0), hr(1, 92), elev(1, 250.0))
