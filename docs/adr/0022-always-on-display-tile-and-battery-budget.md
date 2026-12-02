@@ -10,7 +10,7 @@ the watch face, a tile to start a run, and a battery budget: a 1 h run with GPS 
 than 8 % on the Galaxy Watch 5 Pro.
 
 Before this, RunPro did not support ambient mode: with the wrist down the system showed the watch face,
-and the Ongoing Activity of ADR 0007 (icon and stopwatch status) was the only way back to the run. The
+and the Ongoing Activity of ADR 0030 (icon and stopwatch status) was the only way back to the run. The
 battery level was already an engine input (`EngineInput.Resources`, ADR 0008) but nothing measured how
 much a run used.
 
@@ -39,7 +39,7 @@ much a run used.
     white text only.
   - The interactive screens keep their saved state across ambient (`SaveableStateHolder`): the runner
     comes back to the same data page.
-- **Ongoing Activity.** Unchanged from ADR 0007 (stopwatch status on the system clock, touch intent to
+- **Ongoing Activity.** Unchanged from ADR 0030 (stopwatch status on the system clock, touch intent to
   `MainActivity`); now covered by a test. `MainActivity` becomes `singleTop` so the notification, the chip
   and the tile reach the open run screen instead of stacking a second one.
 - **Start tile (`RunTileService`).** One button. Without a run it says **Get ready** and opens

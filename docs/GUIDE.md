@@ -280,8 +280,10 @@ Notes:
 
 ### `./rp check`: local quality gate
 
-Runs `./gradlew check --continue`: Python harness tests, JVM tests, replay tests, local Android UI tests,
-ktlint, detekt and Android lint. Chaos tests join this gate as their issues are implemented.
+Checks that `docs/adr/` has no duplicate ADR numbers or filename/heading mismatches, then runs
+`./gradlew check --continue`: Python harness tests (which also enforce ADR numbering in CI), JVM tests,
+replay tests, local Android UI tests, ktlint, detekt and Android lint. Chaos tests join this gate as their
+issues are implemented.
 
 For the Gradle skeleton, install JDK 21 and Android SDK platform 37.0 with build-tools 37.0.0. Point
 `ANDROID_HOME` at the SDK, or create an ignored `local.properties` containing `sdk.dir=/path/to/sdk`.
@@ -346,7 +348,7 @@ every fault type using the real engine and an input-log journal double. Real jou
 separately by `CrashRecoveryReplayTest` (ADR 0007).
 BLE fallback/reconnect need their own invariant tests; this sample does not establish them.
 `LowResourceReplayTest` in `:core:journal` covers R7 with real journal files and a partial-write ENOSPC
-fault in the reserved file output (ADR 0008); it also replays critical battery stops. Scheduling details and limits are in ADR 0006.
+fault in the reserved file output (ADR 0008); it also replays critical battery stops. Scheduling details and limits are in ADR 0029.
 
 The JVM modules share build contract tests from `build-support/src/test/kotlin`: they verify Java 21
 and that Android framework classes are absent. The watch launcher has a Robolectric Compose test on
@@ -485,8 +487,9 @@ owner" in `./rp status`. Answer in the issue, remove the label, and the issue is
 
 ### E. A design decision
 
-New dependency or architecture change: the agent writes `docs/adr/NNNN-title.md` in the same PR.
-You accept it by merging.
+New dependency or architecture change: the agent writes `docs/adr/NNNN-title.md` with the next unused number
+and a matching `# ADR NNNN:` heading in the same PR (`./rp check` and CI fail on duplicate numbers or
+mismatched headings). You accept it by merging.
 
 ## 5. Labels
 

@@ -93,7 +93,7 @@ class SourcePrioritiesRecordingTest {
         assertEquals(3.5, m.state.totals.distance.meters, 1e-9)
 
         // Watch GPS drops while fused location is fresh: fused ranks ahead of footpod under WATCH_FIRST.
-        // Distance continues from fused's own reading at 2 s (ADR 0022): 3.5 + 8 m; 1-2 s has no reading.
+        // Distance continues from fused's own reading at 2 s (ADR 0028): 3.5 + 8 m; 1-2 s has no reading.
         m.feed(
             dist(2, 200.0, fused),
             EngineInput.SensorReceived(SensorEvent.GpsLost(at(2), WATCH)),

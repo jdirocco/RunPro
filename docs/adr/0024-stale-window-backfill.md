@@ -28,7 +28,7 @@ run).
 
 - `SampleGate` holds the observed but not admitted samples of each metric's non-active sources, at most
   `2 × staleAfter` back and 64 per metric. DISTANCE and ELEVATION are excluded, because their trackers
-  bridge switches themselves (ADR 0022, distance continuity).
+  bridge switches themselves (ADR 0028, distance continuity).
 - When a timeout makes the active source stale and another source takes over (`STALE`), the switch is dated
   at the new source's first held sample after the metric's last admitted sample. Those held samples are
   admitted in order, as late samples are under ADR 0016: they count, but they are not displayed and they

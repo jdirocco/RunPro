@@ -1,4 +1,4 @@
-# ADR 0022: Distance continues across source switches
+# ADR 0028: Distance continues across source switches
 
 - Status: proposed (accepted when issue #134 is merged)
 - Date: 2026-11-29

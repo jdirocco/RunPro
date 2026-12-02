@@ -51,7 +51,7 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
 
 - `RecordingService` is a foreground service (`health|location|connectedDevice`) with an Ongoing Activity.
   It owns the engine. The UI binds to it and only reads `StateFlow`s. The decisions are pure Kotlin in
-  `:core:recording` (`service` package, ADR 0007): `ServicePermissions` picks only the service types whose
+  `:core:recording` (`service` package, ADR 0030): `ServicePermissions` picks only the service types whose
   permissions are granted (fewer from the background), `ServiceStartPolicy` maps start commands, and a
   `START_STICKY` restart (null intent) goes to `RunRecovery` (#9). The service supplies the journal
   directory (`files/journals`) and Android boot clock; the core creates one file per run on Start.
@@ -72,7 +72,7 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   fused location, ADR 0019). A source is *stale* after a
   timeout; the engine switches to the next one and writes a source-switch event (R5). `SourcePolicy`
   configures priorities/timeouts independently; fresh BLE measurements win by default, and
-  `RunSettings.sourcePriorities` (`SourcePriorities`, #18, ADR 0022) lets the runner choose external-first
+  `RunSettings.sourcePriorities` (`SourcePriorities`, #18, ADR 0027) lets the runner choose external-first
   or watch-first per metric (HR, cadence, distance, speed) before Start, snapshotted in the journal for
   same-boot recovery. With no
   other eligible source a stale source keeps its metric while *silent*: the value and icon clear, no
@@ -81,7 +81,7 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   backup's samples of that window count; they are journaled after the switch (ADR 0024).
   The journal stores decisions before admitted samples; recovery/export replay them exactly. Elevation
   baselines restart across switches; distance continues from the new source's own reading at the last
-  counted step (backup distance samples are journaled for this, ADR 0022). `RunState.activeSources` drives the HR
+  counted step (backup distance samples are journaled for this, ADR 0028). `RunState.activeSources` drives the HR
   strap/wrist icon. Defaults, late data and recovery semantics: ADR 0013.
 
 ## IMU capture (`:core:recording` imu / `:core:journal` / `:wear` imu)
@@ -143,7 +143,7 @@ callbacks, and a required `BleTransition` log sink. The adapter serializes calls
 every 100 ms using monotonic milliseconds. Each required measurement characteristic has its own
 five-second watchdog; resubscription must restore real notifications within one second after its last
 CCCD write. Backoff resets only after every required stream sends data. Failed close stays in Closing;
-stop cancels pending work and retries. Defaults, port contract and R8 timing limits: ADR 0012.
+stop cancels pending work and retries. Defaults, port contract and R8 timing limits: ADR 0033.
 The sensor log is persisted and exported by the diagnostics screen (#20, below).
 
 ## BLE adapter and pairing (`:core:ble` link, `:wear` ble)
@@ -174,13 +174,13 @@ completes inline and closed sessions stay silent; the first connect uses `autoCo
 `true`. `WatchBle` follows the run phases: links from the warm-up to the stop. Pairing (**Sensors** on
 the setup screen) uses a `CompanionDeviceManager` association where the watch supports it, which also
 grants the companion background rights, and a short filtered scan otherwise or when the chooser fails
-or closes (#115). `SensorActivity` (#18, ADR 0022) also renames paired sensors (`PairedSensors.rename`),
+or closes (#115). `SensorActivity` (#18, ADR 0027) also renames paired sensors (`PairedSensors.rename`),
 shows scan RSSI and non-connectable warnings, displays live battery/RSSI from `RecordingService` during a
 run or runs a bounded single-shot `BleSensorProbe` outside a run, warns when a sensor is connected to
 another watch app or bonded in system Bluetooth (`BleSystemInspection` / `assessSensorWarning`), and
 edits per-metric `SourcePriorities` saved in `WorkoutPreferences`. `BleSensorLink` optionally reads
 Battery Level (`0x2A19`) once streaming starts (refreshed every 5 min, best-effort) and exposes it on
-`BleLinkStatus` and `SourceDiagnostic`. Decisions: ADR 0018, ADR 0022.
+`BleLinkStatus` and `SourceDiagnostic`. Decisions: ADR 0018, ADR 0027.
 
 ## Journal format (`:core:journal`)
 
@@ -223,7 +223,7 @@ synced and closed before publishing `RunState.journalSaved`. A stopped phase alo
 Journal I/O failures disable further writes, retain the readable prefix and appear in
 `RecordingEngine.failure` and `RunState.journalFailed`; in-memory processing and submission continue.
 Factory/recovery or unexpected processing failures close submission. Reset after Stopped creates a fresh
-session/file through the factory. Details and evidence: ADR 0011.
+session/file through the factory. Details and evidence: ADR 0032.
 
 At startup, `JournalRecovery.scan(directory)` finds unfinished `.journal` files without changing them.
 `JournalRecovery.restore(file)` rebuilds state and saves with `StopReason.RECOVERY` at the latest retained
@@ -251,7 +251,7 @@ engine phase ─► ExerciseController.follow ─► ExerciseSession.next ─►
   warm-up and taken over at the start; an exercise ended by the platform is reported in
   `ExerciseStatus`, loses the GPS fix and never pauses or stops the run (R4).
 - The mapper drops invalid readings and sums distance deltas into the cumulative `DistanceSample`.
-  Decisions: ADR 0011.
+  Decisions: ADR 0031.
 
 ## Fused location (`:core:recording` location / `:wear` location)
 
@@ -274,7 +274,7 @@ FusedLocationProviderClient ─► FusedLocationPort ─► LocationFixGate (per
   twice the combined accuracy, so standing still adds nothing.
 - Arbitration (ADR 0013) prefers Health Services; every hand-over is a recorded switch (R5) and
   distance continues across it from each source's own increments, so the counters never add up and the
-  hand-over loses nothing (ADR 0022). The warm-up GPS line shows the better of the
+  hand-over loses nothing (ADR 0028). The warm-up GPS line shows the better of the
   two (`ExerciseStatus.withLocation`). Decisions: ADR 0019.
 
 ## Low resources (`:core:recording` / `:core:journal`)
@@ -522,7 +522,7 @@ LocalBinder.state ─► MainActivity ─┬─ interactive: RunProScreen       
   pace and HR. `AmbientRefresh` (pure) redraws at most every 10 s, at once on phase, lap, journal or
   resource-warning changes, and at each system ambient update; burn-in protection shifts the content by up
   to 4 dp. Interactive screens keep their saved state (data page) across ambient. Without the Wear shared
-  library the observer is skipped and the watch face with the Ongoing Activity chip (ADR 0007) is shown.
+  library the observer is skipped and the watch face with the Ongoing Activity chip (ADR 0030) is shown.
 - Tile: `RunTileService` shows **Get ready** without a run, the phase and **Back to the run** during one.
   It only opens `MainActivity`; the activity sends `PREPARE` like the button, never during a run.
 - Battery budget: `BatteryBudget` (pure) measures percent per hour from the engine's own battery input and

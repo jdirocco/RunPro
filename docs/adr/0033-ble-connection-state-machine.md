@@ -1,4 +1,4 @@
-# ADR 0012: BLE connection state machine
+# ADR 0033: BLE connection state machine
 
 - Status: proposed (accepted when issue #16 is merged)
 - Date: 2026-11-27

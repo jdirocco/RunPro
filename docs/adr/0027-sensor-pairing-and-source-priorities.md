@@ -1,4 +1,4 @@
-# ADR 0022: Sensor pairing management and per-metric source priorities
+# ADR 0027: Sensor pairing management and per-metric source priorities
 
 - Status: proposed (accepted when issue #18 is merged)
 - Date: 2026-11-29

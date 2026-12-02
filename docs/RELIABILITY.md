@@ -18,7 +18,7 @@ Each invariant has (or will have) a test; the test names are listed so agents ca
 
 `Replayer(trace, chaos = ChaosPlan(...), faultHandler = ...)` supplies deterministic process death,
 BLE disconnect (including GATT 133), silent stall, GPS loss, wall clock jump and storage-full faults.
-See `docs/GUIDE.md` and ADR 0006 for declarations and scheduling semantics.
+See `docs/GUIDE.md` and ADR 0029 for declarations and scheduling semantics.
 
 - `ChaosReplayTest` and `ChaosTimelineTest` verify the fault stimuli, source isolation, boundary timing,
   wall/monotonic clock separation, delivery order and cancellation.
@@ -49,7 +49,7 @@ persistence and recovery evidence follows below; R7 evidence is in the low-resou
   `EngineJournalReplayTest` compares the
   committed dropout trace's accepted samples, adapter events, run events, laps and totals after reading
   the actual engine-written journal. `RecordingServiceTest` checks the watch service writes these files
-  to the phone outbox and releases reserves on stop (R1/R2/R3/R6; ADR 0011).
+  to the phone outbox and releases reserves on stop (R1/R2/R3/R6; ADR 0032).
 - `JournalResumeTest` proves intact prefixes survive truncated/corrupt tails, no extra header is written,
   and completed or unknown-record journals are refused unchanged (R3 retention; FIT verification is below).
 
@@ -71,7 +71,7 @@ Android adapter and field-test issues. Recovery policy and clock assumptions: AD
   after journal I/O failure, never reuses the failed writer, and exposes `failure` and `journalFailed`.
   A stopped phase alone is not a successful save; the service checks `journalSaved` before requesting
   phone sync. Recovery SAVE still propagates errors. This refines the original fail-closed behavior
-  without claiming persistence when storage is unavailable (R7, ADR 0011).
+  without claiming persistence when storage is unavailable (R7, ADR 0032).
 - `LowResourceTest` checks exact 15%/3%/50 MB thresholds, start rejection/retry at critical resources,
   paused runs, repeated readings and pre-start checks against actual output capacity.
 
@@ -115,7 +115,7 @@ delivery, warning readability and platform shutdown are the owner scenario F11; 
 - `ExportVerificationTest` covers `FitExporter.verifyExisting` (same bytes, a damaged file is removed).
 
 These are JVM guarantees. The `ChannelClient` adapters and the 20-run check with the real watch and phone
-are the owner field test #75; live journals are wired by #60 (ADR 0011); sync protocol is ADR 0010.
+are the owner field test #75; live journals are wired by #60 (ADR 0032); sync protocol is ADR 0010.
 
 ## Health Services evidence
 
@@ -130,7 +130,7 @@ are the owner field test #75; live journals are wired by #60 (ADR 0011); sync pr
 - `HealthServicesSyntheticRunTest` (emulator, `./gradlew :wear:connectedDebugAndroidTest`) records a run
   with synthetic data through `RecordingService` and the real `ExerciseClient`, then stops it.
 
-Watch behaviour (real GPS and wrist HR, another app taking over) is a field result (#14). ADR 0011.
+Watch behaviour (real GPS and wrist HR, another app taking over) is a field result (#14). ADR 0031.
 
 ## Workout evidence
 
@@ -193,7 +193,7 @@ Gaps, real rate and battery cost on the Galaxy Watch 5 Pro are field results (F1
 - R8 timing tests cover dropout recovery, failed/silent resubscription and 20 seeded return-to-range
   offsets during capped backoff with 1.2 s discovery. Restored data arrives in < 10 s with the fake's
   responsive setup. A platform/radio that cannot complete setup or close is outside this JVM guarantee.
-  Policy and budgets: ADR 0012. Physical validation remains #22, scenarios F1/F2. The controller never issues recording commands; R4 recording evidence remains
+  Policy and budgets: ADR 0033. Physical validation remains #22, scenarios F1/F2. The controller never issues recording commands; R4 recording evidence remains
   `SensorDropoutReplayTest` and `ChaosRecordingReplayTest`.
 
 ## BLE adapter evidence (#17, ADR 0018)
@@ -284,7 +284,7 @@ Every real failure seen in the field gets a row here, a recorded trace in `testd
 | 2026-12-02 | #174 | Zwift RunPod cadence of 85–91 strides/min was treated as steps/min, halving recorded and exported cadence and jumping to watch cadence of 185 steps/min during a 98 s disconnect. `BleSamples` now converts RSC strides/min to steps/min for footpods and Stryd. Existing journals and traces keep their original values. | `2026-12-02-rsc-cadence-halved.jsonl.gz` (synthetic reconstruction of reported values and outage; original watch trace not attached) | `BleSamplesTest`, `BleSensorLinkTest`, `RscCadenceReplayTest` (R2: totals/laps rebuild from journal; R3: verified FIT cadence; R4: uninterrupted recording; R5: cadence switches preserved in FIT) |
 | 2026-11-29 | #135 | 60 min run with debug trace: trace stopped at 243 s (302 KB of 10 MB cap) when Health Services delivered ~490 samples after 70 s screen-off in one batch, overflowing the `ArrayBlockingQueue(256)` worker and permanently disabling the trace without logging. Queue capacity is now 8 192 (holding up to ~20 min screen-off batches), overflows drop and count samples instead of disabling the trace, and stopping (size limit, low disk space, storage error) or dropping logs to the sensor log and logcat (`debug trace stopped: <reason>`, `debug trace: <N> samples dropped`) | `2026-11-29-hs-batch-source-switches.jsonl.gz` (field, first 243 s before overflow) | `DebugTraceTest` |
 | 2026-11-29 | #136 | Health Services `LocationData.altitude` reports unavailable altitude as `Double.MAX_VALUE`: `HealthServicesReadings` copied it directly into location samples, storing `1.7976931348623157E308` into journal and trace. `HealthServicesReadings` and `ExerciseReading` now map `Double.MAX_VALUE` and non-finite altitude to `null`, and `FitRecords` and `JournalCodec` sanitize `Double.MAX_VALUE` altitude | `2026-11-29-hs-batch-source-switches.jsonl.gz` (field, first 243 s; all 209 location samples carried `Double.MAX_VALUE` altitude) | `HealthServicesMappingTest`, `ExerciseSampleMapperTest`, `ExportVerificationTest`, `JournalCodecTest` |
-| 2026-11-29 | #134 | 60 min run, screen mostly off, Polar H10, Gear Tracker on the same strap as reference: 8 250 m recorded, 9 523 m on Gear Tracker (−13 %); each watch source alone was within 3 %. Health Services delivered only when the screen turned on (4–70 s late), so distance went stale after 5 s, switched to fused location and back on every batch (77 round trips), and every switch restarted the distance baseline, losing about 7 s of running each time. Distance now continues from the new source's own reading at the last counted step, and backup distance samples are journaled so recovery rebuilds the same totals (ADR 0022) | `2026-11-29-hs-batch-source-switches.jsonl.gz` (field, first 243 s; the trace then stopped, #135) | `BatchedSourceSwitchReplayTest`, `FusedLocationArbitrationTest`, `SourceArbitrationTest` |
+| 2026-11-29 | #134 | 60 min run, screen mostly off, Polar H10, Gear Tracker on the same strap as reference: 8 250 m recorded, 9 523 m on Gear Tracker (−13 %); each watch source alone was within 3 %. Health Services delivered only when the screen turned on (4–70 s late), so distance went stale after 5 s, switched to fused location and back on every batch (77 round trips), and every switch restarted the distance baseline, losing about 7 s of running each time. Distance now continues from the new source's own reading at the last counted step, and backup distance samples are journaled so recovery rebuilds the same totals (ADR 0028) | `2026-11-29-hs-batch-source-switches.jsonl.gz` (field, first 243 s; the trace then stopped, #135) | `BatchedSourceSwitchReplayTest`, `FusedLocationArbitrationTest`, `SourceArbitrationTest` |
 | 2026-11-28 | #108 | Walk with watch GPS and wrist HR: no location, distance, HR or cadence while the screen was off (123–302 s of 302 s). The only source went stale, a `to = null` switch was recorded, and the late Health Services batch was rejected | `screen-off-batching.jsonl.gz` (synthetic, field screen timeline; no field trace was recorded) | `ScreenOffBatchReplayTest`, `SourceArbitrationTest` |
 | 2026-11-26 | #10 | Setup screen: "Open settings" for battery did nothing on the Galaxy Watch 5 Pro. On Wear OS `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` resolves to a placeholder activity that closes at once, so the fallback never ran. Now opens the app details page. | none (UI, no sensor data) | `BatterySettingsTest` |
 | 2026-11-26 | #10 | The app details page has no Battery entry on the watch either, and `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is also a placeholder: no screen can exempt RunPro. The setup screen now shows the adb command instead of a button. | none (UI, no sensor data) | `BatterySettingsTest` |
@@ -294,7 +294,7 @@ Every real failure seen in the field gets a row here, a recorded trace in `testd
 | 2026-11-28 | #96 | Warm-up near buildings during #12 on the Galaxy Watch 5 Pro: Health Services, bound to the watch's own `gps` provider, stayed in `ACQUIRING` with no location (`GnssLocationProvider_ex: SV Count: 0/2`), while Gear Tracker (fused provider, phone assisted) had `hAcc` about 14 m within 6 s. RunPro now adds `watch:fused-location` behind an accuracy gate (≤ 20 m, fresh, no jumps) as a backup that Health Services replaces when it has a fix; every hand-over is a recorded switch. | none (no field trace recorded; synthetic timeline in the test) | `FusedLocationReplayTest`, `LocationFixGateTest`, `FusedLocationArbitrationTest` |
 | 2026-11-28 | #115 | Sensors → "Pair HR strap" on the Galaxy Watch 5 Pro: the search showed for a fraction of a second, then the screen came back with "Not paired". The watch reports `companion_device_setup`, so `SensorActivity` used only `CompanionDeviceManager`, which refuses third-party apps on Wear OS (`CDM_AssociationRequestsProcessor: 3p apps are not allowed to create associations on watch.`, API 36) and reported a failure at once; the `BleScan` fallback ran only without the feature. A failed or closed chooser now falls back to the filtered scan, which the screen then uses directly, and the reason is logged (`RunProBle`). Verified on the watch: the H10 was found and paired through the scan. | none (UI pairing, no sensor data) | `SensorActivityTest` |
 | 2026-11-28 | #117 | Warm-up with a Polar H10 paired through the RunPro scan (#115): every session connected, logged `bond=BONDED`, then dropped during service discovery with `disconnect status=5`; after three sessions the warm-up ended without strap HR. The H10 was still in the watch's system bonded devices from an earlier pairing, but had forgotten the keys: the stack logged `Encryption failure 6` / `HCI_ERR_KEY_MISSING` and disconnected. The GATT cache refresh could not help. `BleSensorLink` now removes the bond once per link when a bonded device drops with an authentication or encryption status before streaming, and logs the manual fix when removal is refused. Verified on the watch: `removeBond()` worked (`BOND_BONDED => BOND_NONE`), the next session streamed, and the H10 later re-bonded with valid keys. | none (GATT setup, no samples; logcat excerpt in #117) | `BleSensorLinkTest`, `AndroidGattPortTest` |
-| 2026-11-28 | #120 | Warm-up with a bonded Polar H10: every session connected, then closed with `DISCOVER_SERVICES timeout`; `onSearchComplete` arrived 2.03–2.2 s after `discoverServices()`, just past the 2 s deadline of ADR 0012. The H10 has 8 services and LMP 0x09 (no robust caching, so the stack explores them all) and the link encrypts first; unbonded it took 1.85 s. The discovery deadline is now 5 s; it bounds only a failing discovery, so R8's worst case is unchanged. Verified on the watch: discovery took 2.44 s and the strap streamed. | none (GATT setup, no samples; logcat excerpt in #120) | `BleReconnectStateMachineTest`, `BleSensorLinkTest` |
+| 2026-11-28 | #120 | Warm-up with a bonded Polar H10: every session connected, then closed with `DISCOVER_SERVICES timeout`; `onSearchComplete` arrived 2.03–2.2 s after `discoverServices()`, just past the 2 s deadline of ADR 0033. The H10 has 8 services and LMP 0x09 (no robust caching, so the stack explores them all) and the link encrypts first; unbonded it took 1.85 s. The discovery deadline is now 5 s; it bounds only a failing discovery, so R8's worst case is unchanged. Verified on the watch: discovery took 2.44 s and the strap streamed. | none (GATT setup, no samples; logcat excerpt in #120) | `BleReconnectStateMachineTest`, `BleSensorLinkTest` |
 | 2026-12-01 | #145 | Run 2 of #14, 52 min with the screen 
 | 2026-12-02 | #173 | Interval run (`8fb04339-1a32-41e1-9051-419b3d401f93.fit`) synced to the phone at 08:12, yet appeared missing at the top of the phone app list. `StravaActivity.renderRuns()` sorted runs by `fileName` descending, ordering by random UUID instead of run date. `StravaUploader.listRuns()` now extracts the FIT start/creation timestamp (falling back to file modification time) and sorts newest-first, and `StravaActivity` preserves that order and displays a human-readable date/time in each row. | none (phone UI list ordering, no sensor data) | `StravaUploaderTest`, `StravaActivityTest` |
 | 2026-12-02 | #171 | The process crashed 2 s after a run was stopped on the Galaxy Watch 5 Pro (`IllegalArgumentException: Service not registered: androidx.wear.tiles.SysUiTileUpdateRequester$1`). `RecordingService` asked for a tile update right before `stopSelf()`, passing its own context to `TileService.getUpdater`; the updater binds to the system asynchronously and, when its connection came back, unbound through the already destroyed service. The crash cut off the phone sync request that follows the stop; the journal was already saved. The tile updater now always binds from the application context. | none (process crash after stop, no sensor data; stack trace in #171) | `RunTileTest` |
@@ -404,7 +404,7 @@ Diagnostics only observe; none of it is an engine input or a recording command.
   and the BLE observer with RSSI. Physical RSSI values, MediaStore on the owner's phone and transfer time
   are the owner *Diagnostics and sensor log check (#20)* in `FIELD_TESTING.md`; no field result is claimed.
 
-## Sensor pairing and source priorities evidence (#18, ADR 0022)
+## Sensor pairing and source priorities evidence (#18, ADR 0027)
 
 - R2/R4/R5: `SourcePrioritiesTest` (`:core:model`) checks external-first defaults, per-metric updates, JSON
   round-trip and additive legacy journal decoding. `SourcePrioritiesRecordingTest` (`:core:recording`) checks
