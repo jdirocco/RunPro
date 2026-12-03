@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -39,11 +41,15 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -164,24 +170,10 @@ private fun BoxScope.RadialLabel(
     compactLabels: Boolean
 ) {
     val middle = Math.toRadians((wedgeStart(index, count) + 180f / count).toDouble())
-    val reach = if (holeFraction > 0f) (1f + holeFraction) / 2f else LABEL_REACH
-    val labelPosition = if (count == 1) {
-        Modifier.align(Alignment.Center)
-    } else if (compactLabels) {
-        Modifier.align(Alignment.Center).offset(
-            x = side * (cos(middle).toFloat() * MENU_LABEL_REACH / 2f),
-            y = side * (sin(middle).toFloat() * MENU_LABEL_REACH / 2f)
-        )
-    } else {
-        Modifier.align(
-            BiasAlignment(
-                (cos(middle) * reach).toFloat(),
-                (sin(middle) * reach).toFloat()
-            )
-        )
-    }
     Column(
-        labelPosition.sizeIn(minWidth = MIN_TOUCH.dp, minHeight = MIN_TOUCH.dp)
+        Modifier
+            .radialLabelPosition(this, middle, count, side, holeFraction, compactLabels)
+            .sizeIn(minWidth = MIN_TOUCH.dp, minHeight = MIN_TOUCH.dp)
             .testTag(action.tag)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
@@ -197,41 +189,130 @@ private fun BoxScope.RadialLabel(
         val tint = action.contentColor.copy(
             alpha = if (action.enabled) 1f else DISABLED_ALPHA
         )
+        val iconSize = if (compactLabels) COMPACT_ICON_SIZE else ICON_SIZE
         action.iconRes?.let { icon ->
             Image(
                 painter = painterResource(icon),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(tint),
-                modifier = Modifier.size(ICON_SIZE.dp)
+                modifier = Modifier.size(iconSize.dp)
             )
         }
-        RadialLabelText(action.label, count, compactLabels, tint)
+        RadialLabelText(
+            label = action.label,
+            count = count,
+            compactLabels = compactLabels,
+            ringMaxWidth = if (holeFraction > 0f) {
+                ringLabelMaxWidth(side, holeFraction, middle)
+            } else {
+                null
+            },
+            tint = tint
+        )
+    }
+}
+
+@Suppress("LongParameterList")
+private fun Modifier.radialLabelPosition(
+    scope: BoxScope,
+    middle: Double,
+    count: Int,
+    side: Dp,
+    holeFraction: Float,
+    compactLabels: Boolean
+): Modifier = with(scope) {
+    when {
+        count == 1 -> align(Alignment.Center)
+
+        holeFraction > 0f -> {
+            val offset = ringLabelRadius(side, holeFraction)
+            align(Alignment.Center).offset(
+                x = offset * cos(middle).toFloat(),
+                y = offset * sin(middle).toFloat()
+            )
+        }
+
+        compactLabels -> align(Alignment.Center).offset(
+            x = side * (cos(middle).toFloat() * MENU_LABEL_REACH / 2f),
+            y = side * (sin(middle).toFloat() * MENU_LABEL_REACH / 2f)
+        )
+
+        else -> align(
+            BiasAlignment(
+                (cos(middle) * LABEL_REACH).toFloat(),
+                (sin(middle) * LABEL_REACH).toFloat()
+            )
+        )
     }
 }
 
 @Composable
-private fun RadialLabelText(label: String, count: Int, compactLabels: Boolean, tint: Color) {
-    Text(
-        label,
-        modifier = if (compactLabels) {
-            val width = if (count > 2) MENU_SMALL_LABEL_WIDTH else MENU_LABEL_WIDTH
-            Modifier.widthIn(max = width.dp)
-        } else {
-            Modifier
-        },
-        style = if (compactLabels) {
-            MaterialTheme.typography.labelSmall
-        } else {
-            MaterialTheme.typography.labelLarge
-        },
-        color = tint,
-        textAlign = TextAlign.Center,
-        maxLines = when {
-            !compactLabels -> 1
-            count == 1 -> MENU_SINGLE_MAX_LINES
-            else -> MENU_MAX_LINES
-        }
-    )
+private fun RadialLabelText(
+    label: String,
+    count: Int,
+    compactLabels: Boolean,
+    ringMaxWidth: Dp?,
+    tint: Color
+) {
+    if (compactLabels && ringMaxWidth != null) {
+        BasicText(
+            text = label,
+            modifier = Modifier.widthIn(max = ringMaxWidth),
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = tint,
+                textAlign = TextAlign.Center,
+                letterSpacing = 0.sp,
+                lineHeight = TextUnit.Unspecified
+            ),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = RING_MIN_FONT_SP.sp,
+                maxFontSize = RING_MAX_FONT_SP.sp,
+                stepSize = RING_FONT_STEP_SP.sp
+            )
+        )
+    } else {
+        Text(
+            label,
+            modifier = if (compactLabels) {
+                val width = if (count > 2) MENU_SMALL_LABEL_WIDTH else MENU_LABEL_WIDTH
+                Modifier.widthIn(max = width.dp)
+            } else {
+                Modifier
+            },
+            style = if (compactLabels) {
+                MaterialTheme.typography.labelSmall
+            } else {
+                MaterialTheme.typography.labelLarge
+            },
+            color = tint,
+            textAlign = TextAlign.Center,
+            maxLines = when {
+                !compactLabels -> 1
+                count == 1 -> MENU_SINGLE_MAX_LINES
+                else -> MENU_MAX_LINES
+            }
+        )
+    }
+}
+
+/** Distance from the circle centre to the midpoint of the visible ring outside the centre hole. */
+internal fun ringLabelRadius(side: Dp, holeFraction: Float): Dp {
+    val radius = side / 2f
+    val innerRadius = radius * holeFraction + (SEPARATOR_WIDTH / 2f).dp
+    return (innerRadius + radius) / 2f
+}
+
+/** Maximum label width that fits inside the visible ring at [angleRadians] without clipping or overlapping the hole. */
+internal fun ringLabelMaxWidth(side: Dp, holeFraction: Float, angleRadians: Double): Dp {
+    val radius = side / 2f
+    val innerRadius = radius * holeFraction + (SEPARATOR_WIDTH / 2f).dp
+    val ringWidth = (radius - innerRadius - RING_LABEL_MARGIN.dp).coerceAtLeast(0.dp)
+    val horizontal = abs(cos(angleRadians)).toFloat()
+    val scale = 1f + (1f - horizontal) * VERTICAL_WEDGE_WIDTH_BONUS
+    return ringWidth * scale
 }
 
 /** Start angle in degrees (0 = right, clockwise) of a wedge: the first wedge is centred at the top. */
@@ -260,6 +341,12 @@ private const val DISABLED_ALPHA = 0.4f
 private const val SEPARATOR_WIDTH = 3
 private const val LABEL_REACH = 0.5f
 private const val ICON_SIZE = 24
+private const val COMPACT_ICON_SIZE = 20
+private const val RING_LABEL_MARGIN = 4
+private const val VERTICAL_WEDGE_WIDTH_BONUS = 0.4f
+private const val RING_MIN_FONT_SP = 7.5f
+private const val RING_MAX_FONT_SP = 11f
+private const val RING_FONT_STEP_SP = 0.5f
 
 /** The label of a wedge is itself a full touch target for accessibility actions and tests. */
 private const val MIN_TOUCH = 48

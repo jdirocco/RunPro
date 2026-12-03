@@ -2,7 +2,9 @@ package com.runpro.wear
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Taps land on the wedge drawn under the finger: first wedge centred on top, then clockwise (#142). */
@@ -40,5 +42,20 @@ class RadialButtonsTest {
         assertEquals(-1, at(2f, 2f, 3))
         assertEquals(-1, at(100f, 100f, 4, hole = 0.4f))
         assertEquals(0, at(100f, 30f, 4, hole = 0.4f))
+    }
+
+    @Test
+    fun `ring label radius and max width keep side labels strictly inside the ring`() {
+        val side = 204.dp
+        val hole = HOME_HOLE
+        val radius = side / 2f
+        val holeRadius = radius * hole
+        val center = ringLabelRadius(side, hole)
+        val sideWidth = ringLabelMaxWidth(side, hole, Math.PI)
+        val topWidth = ringLabelMaxWidth(side, hole, -Math.PI / 2.0)
+
+        assertTrue("Inner edge must clear the centre hole", center - sideWidth / 2f > holeRadius)
+        assertTrue("Outer edge must stay inside the circle", center + sideWidth / 2f < radius)
+        assertTrue("Top/bottom wedges allow wider labels than side wedges", topWidth > sideWidth)
     }
 }
