@@ -38,7 +38,7 @@ internal fun SettingsScreen(
             } else if (showingZonesAlerts) {
                 ZonesAndAlertsScreen(settings, update) { showingZonesAlerts = false }
             } else {
-                PagedMenu(
+                ListScreen(
                     title = stringResource(R.string.settings_title),
                     choices = settingsChoices(settings, update, { editing = it }, {
                         showingZonesAlerts = true

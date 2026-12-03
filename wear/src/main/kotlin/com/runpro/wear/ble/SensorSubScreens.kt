@@ -28,9 +28,9 @@ import com.runpro.core.model.Metric
 import com.runpro.core.model.SourcePreference
 import com.runpro.core.model.SourcePriorities
 import com.runpro.wear.FixedPages
+import com.runpro.wear.ListScreen
 import com.runpro.wear.MenuActions
 import com.runpro.wear.MenuChoice
-import com.runpro.wear.PagedMenu
 import com.runpro.wear.R
 
 internal const val SENSOR_RENAME_INPUT_TAG = "sensor-rename-input"
@@ -109,7 +109,7 @@ internal fun SourcePrioritiesScreen(
     onUpdate: (SourcePriorities) -> Unit,
     onBack: () -> Unit
 ) {
-    PagedMenu(
+    ListScreen(
         title = stringResource(R.string.sensors_priorities_title),
         choices = SourcePriorities.CONFIGURABLE_METRICS.map { metric ->
             val current = priorities.preferenceFor(metric) ?: SourcePreference.EXTERNAL_FIRST

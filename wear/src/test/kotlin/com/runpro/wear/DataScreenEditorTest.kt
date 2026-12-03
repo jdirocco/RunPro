@@ -3,8 +3,11 @@ package com.runpro.wear
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
@@ -25,10 +28,10 @@ class DataScreenEditorTest {
         var screens by mutableStateOf(DataScreens(listOf(listOf(DataField.TIME))))
         compose.setContent { DataScreenEditor(screens, { screens = it }, {}) }
         click("Page 1 · 1 field")
-        compose.pageTo("Remove page").assertIsNotEnabled()
-        compose.pageTo("Remove last field").assertIsNotEnabled()
+        compose.browseTo("Remove page").assertIsNotEnabled()
+        compose.browseTo("Remove last field").assertIsNotEnabled()
         repeat(4) { click("Add field") }
-        compose.pageTo("Add field").assertIsNotEnabled()
+        compose.browseTo("Add field").assertIsNotEnabled()
         click("Field 2: Time")
         click("Run")
         click("Power")
@@ -47,6 +50,30 @@ class DataScreenEditorTest {
     }
 
     @Test
+    fun `page list scrolls to its limit and field picker scrolls without page arrows`() {
+        var screens by mutableStateOf(
+            DataScreens(
+                List(DataScreens.MAX_PAGES) {
+                    listOf(DataField.TIME)
+                }
+            )
+        )
+        compose.setContent { DataScreenEditor(screens, { screens = it }, {}) }
+        compose.onNodeWithTag("next-page").assertDoesNotExist()
+        compose.browseTo("Add page").assertIsNotEnabled()
+        click("Page ${DataScreens.MAX_PAGES} · 1 field")
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        click("Field 1: Time")
+        compose.onNodeWithTag("next-page").assertDoesNotExist()
+        click("Run")
+        compose.onNodeWithTag("next-page").assertDoesNotExist()
+        click("Power")
+        compose.onNodeWithTag("next-page").assertDoesNotExist()
+        click("Power")
+        assertEquals(DataField.POWER, screens.pages.last()[0])
+    }
+
+    @Test
     fun `editor can select a previous lap statistic from the expanded catalogue`() {
         var screens by mutableStateOf(DataScreens(listOf(listOf(DataField.TIME))))
         compose.setContent { DataScreenEditor(screens, { screens = it }, {}) }
@@ -58,5 +85,5 @@ class DataScreenEditorTest {
         assertEquals(DataField.PREVIOUS_LAP_AVERAGE_POWER, screens.pages[0][0])
     }
 
-    private fun click(text: String) = compose.pageTo(text).performClick()
+    private fun click(text: String) = compose.browseTo(text).performClick()
 }

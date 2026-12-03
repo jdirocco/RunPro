@@ -41,7 +41,7 @@ internal fun DataScreenEditor(
                 val selectedSlot = slot
                 val title = stringResource(R.string.data_screens_title)
                 when {
-                    selected == null -> PagedMenu(
+                    selected == null -> ListScreen(
                         title,
                         pageChoices(screens, update) {
                             page = it
@@ -79,16 +79,15 @@ private fun FieldPicker(back: () -> Unit, select: (DataField) -> Unit) {
     BackHandler(onBack = close)
     key(scope, kind) {
         when {
-            scope == null -> PagedMenu(
+            scope == null -> ListScreen(
                 stringResource(R.string.data_scope),
                 FieldScope.entries.map { entry ->
                     MenuChoice(stringResource(scopeLabel(entry))) { scope = entry }
                 },
-                close,
-                perPage = 4
+                close
             )
 
-            kind == null -> PagedMenu(
+            kind == null -> ListScreen(
                 stringResource(scopeLabel(requireNotNull(scope))),
                 DataField.entries.filter {
                     it.scope == scope
@@ -98,7 +97,7 @@ private fun FieldPicker(back: () -> Unit, select: (DataField) -> Unit) {
                 close
             )
 
-            else -> PagedMenu(
+            else -> ListScreen(
                 stringResource(kindLabel(requireNotNull(kind))),
                 DataField.entries.filter { it.scope == scope && it.kind == kind }.map { field ->
                     MenuChoice(stringResource(field.label)) { select(field) }

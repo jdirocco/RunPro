@@ -16,8 +16,8 @@ import com.runpro.core.ble.SignalStrength
 import com.runpro.core.ble.signalStrength
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.SourcePriorities
+import com.runpro.wear.ListScreen
 import com.runpro.wear.MenuChoice
-import com.runpro.wear.PagedMenu
 import com.runpro.wear.R
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
@@ -110,7 +110,7 @@ private fun MainSensorMenu(
     inspect: (PairedSensor) -> Unit,
     priorities: () -> Unit
 ) {
-    PagedMenu(
+    ListScreen(
         title = stringResource(R.string.sensors_title),
         choices = sensorChoices(state, actions, inspect, priorities),
         close = actions.close,
@@ -166,7 +166,7 @@ private fun SensorDetail(
     val checkEnabled =
         state.bluetoothAllowed && !state.runActive && state.searching == null &&
             state.checkingAddress == null
-    PagedMenu(
+    ListScreen(
         title = stringResource(kindLabel(sensor.kind), sensor.name ?: sensor.address),
         choices = listOf(
             MenuChoice(
@@ -198,7 +198,7 @@ private fun SensorDetail(
 
 @Composable
 private fun SearchScreen(state: SensorScreenState, actions: SensorActions) {
-    PagedMenu(
+    ListScreen(
         title = stringResource(R.string.sensors_searching),
         choices = state.found.map { scanned ->
             val name = scanned.sensor.name ?: scanned.sensor.address
@@ -223,7 +223,6 @@ private fun SearchScreen(state: SensorScreenState, actions: SensorActions) {
             }
         },
         close = actions.stopSearch,
-        perPage = 1,
         closeLabel = stringResource(R.string.sensors_stop_search),
         notes = listOfNotNull(state.message?.let { stringResource(it) })
     )

@@ -2,6 +2,7 @@ package com.runpro.wear.history
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.runpro.core.journal.JournalRecord
@@ -28,7 +29,7 @@ import com.runpro.core.sync.RunSummary
 import com.runpro.core.sync.RunSyncState
 import com.runpro.core.sync.SyncChannel
 import com.runpro.core.sync.SyncProtocol
-import com.runpro.wear.pageTo
+import com.runpro.wear.browseTo
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -101,7 +102,7 @@ class RunHistoryScreenTest {
         }
 
         compose.onNodeWithText("Synced").assertIsDisplayed()
-        compose.pageTo("Waiting for phone").assertIsDisplayed()
+        compose.browseTo("Waiting for phone").assertIsDisplayed()
         scrollAndClick("Run 3")
 
         scrollTo("2.00 km · 10:00")
@@ -112,6 +113,32 @@ class RunHistoryScreenTest {
         scrollTo("Lap 1 · 1.00 km · 5:00 · 5:00 /km · 148 bpm")
         scrollTo("Lap 2 · 1.00 km · 5:00 · 5:00 /km · 152 bpm")
         compose.onNodeWithText("Retry export").assertDoesNotExist()
+    }
+
+    @Test
+    fun `long history scrolls to the oldest run and handles its removal while open`() {
+        val state = MutableStateFlow(
+            HistoryUiState(
+                loading = false,
+                runs = (20 downTo 1).map {
+                    sampleEntry("run-$it", it * 1_000_000L, RunSyncState.SYNCED)
+                }
+            )
+        )
+        var closes = 0
+        compose.setContent {
+            RunHistoryHost(state, {
+            }, {}, {}, { closes++ }, formatDate = { "Run ${it / 1_000_000L}" })
+        }
+        compose.onNodeWithTag("next-page").assertDoesNotExist()
+        scrollAndClick("Run 1")
+        compose.onNodeWithTag("next-page").assertDoesNotExist()
+        scrollTo("Lap 2 · 1.00 km · 5:00 · 5:00 /km · 152 bpm")
+        state.value = state.value.copy(runs = state.value.runs.take(1))
+        scrollAndClick("Run 20")
+        scrollAndClick("Back")
+        scrollAndClick("Back")
+        assertEquals(1, closes)
     }
 
     @Test
@@ -331,11 +358,11 @@ class RunHistoryScreenTest {
     }
 
     private fun scrollTo(label: String) {
-        compose.pageTo(label, substring = true).assertIsDisplayed()
+        compose.browseTo(label, substring = true).assertIsDisplayed()
     }
 
     private fun scrollAndClick(label: String) {
-        compose.pageTo(label).performClick()
+        compose.browseTo(label).performClick()
     }
 
     private fun sampleEntry(id: String, startedAtMillis: Long, state: RunSyncState) =

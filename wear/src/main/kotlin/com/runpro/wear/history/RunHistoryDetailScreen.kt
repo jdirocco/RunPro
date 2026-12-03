@@ -6,8 +6,8 @@ import com.runpro.core.model.RunId
 import com.runpro.core.sync.RunHistoryEntry
 import com.runpro.core.sync.RunLapSummary
 import com.runpro.core.sync.RunSummary
+import com.runpro.wear.ListScreen
 import com.runpro.wear.MenuChoice
-import com.runpro.wear.PagedMenu
 import com.runpro.wear.R
 import kotlin.math.roundToInt
 
@@ -49,7 +49,7 @@ internal fun HistoryDetailScreen(
             }
         )
     }
-    PagedMenu(formatDate(entry.startedAtMillis), choices, onBack, notes, notesFirst = true)
+    ListScreen(formatDate(entry.startedAtMillis), choices, onBack, notes, notesFirst = true)
 }
 
 @Composable
@@ -95,7 +95,7 @@ internal fun DeleteConfirmScreen(
     onConfirm: (RunId) -> Unit,
     onCancel: () -> Unit
 ) {
-    PagedMenu(
+    ListScreen(
         title = stringResource(R.string.history_delete_confirm_title),
         choices = listOf(
             MenuChoice(stringResource(R.string.history_cancel), click = onCancel),

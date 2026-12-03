@@ -26,7 +26,7 @@ internal fun ZonesAndAlertsScreen(
         AlertLimitEditor(settings, field, update) { editing = null }
         return
     }
-    PagedMenu(
+    ListScreen(
         title = stringResource(R.string.zones_alerts_title),
         choices = zoneChoices(settings, update) { editing = it },
         close = close,
