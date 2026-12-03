@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.RunId
 import com.runpro.core.recording.LapTotals
 import com.runpro.core.recording.RunPhase
@@ -151,12 +154,22 @@ internal fun LapSummaryPopup(state: RunState) {
     val lap = lapToSummarize(state)
     var dismissed by remember(state.run?.id) { mutableStateOf<Int?>(null) }
     if (lap == null || lap.lap.index == dismissed) return
-    LapSummaryOverlayCard(lap = lap, onDismiss = { dismissed = lap.lap.index })
+    LapSummaryOverlayCard(
+        lap = lap,
+        units = state.workoutSettings.runSettings.units,
+        onDismiss = { dismissed = lap.lap.index }
+    )
 }
 
 @Composable
-internal fun LapSummaryOverlayCard(lap: LapTotals, onDismiss: () -> Unit) {
+internal fun LapSummaryOverlayCard(
+    lap: LapTotals,
+    units: DisplayUnits = DisplayUnits.METRIC,
+    onDismiss: () -> Unit
+) {
     val accent = RunProTheme.palette.info
+    val totals = lap.totals
+    val imperial = units == DisplayUnits.IMPERIAL
     // An in-tree overlay instead of a dialog window: always on top of the run screen, tap dismisses.
     Box(
         modifier = Modifier
@@ -165,33 +178,82 @@ internal fun LapSummaryOverlayCard(lap: LapTotals, onDismiss: () -> Unit) {
             .border(RunProSpacing.overlayAccentBar, accent, CircleShape)
             .testTag("lap-popup")
             .clickable(onClick = onDismiss)
-            .padding(LAP_OVERLAY_PADDING.dp),
+            .padding(
+                horizontal = LAP_OVERLAY_HORIZONTAL_PADDING.dp,
+                vertical = LAP_OVERLAY_VERTICAL_PADDING.dp
+            ),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(RunProSpacing.sm)
+            verticalArrangement = Arrangement.spacedBy(RunProSpacing.xs)
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_lap),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(accent),
-                modifier = Modifier.size(LAP_ICON_SIZE.dp)
-            )
+            LapSummaryHeader(lapIndex = lap.lap.index, accent = accent)
             Text(
-                text = stringResource(
-                    R.string.workout_lap_summary,
-                    lap.lap.index + 1,
-                    lap.totals.distance.meters.toInt(),
-                    clock(lap.totals.timer)
-                ),
-                style = MaterialTheme.typography.titleLarge,
+                text = clock(totals.timer),
+                style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center
+                maxLines = 1,
+                modifier = Modifier.testTag("lap-summary-time")
+            )
+            LapSummaryRow(
+                left = LapMetric(
+                    displayDistance(totals.distance, units.distance),
+                    stringResource(if (imperial) R.string.unit_mi else R.string.unit_km),
+                    "lap-summary-distance"
+                ),
+                right = LapMetric(
+                    pace(totals.averagePace, units.distance),
+                    stringResource(if (imperial) R.string.unit_pace_mi else R.string.unit_pace),
+                    "lap-summary-pace"
+                )
+            )
+            LapSummaryRow(
+                left = LapMetric(
+                    heartRate(totals.minHeartRate),
+                    stringResource(R.string.field_min_heart_rate),
+                    "lap-summary-min-hr"
+                ),
+                right = LapMetric(
+                    heartRate(totals.averageHeartRate),
+                    stringResource(R.string.field_average_heart_rate),
+                    "lap-summary-avg-hr"
+                )
             )
         }
     }
 }
+
+@Composable
+private fun LapSummaryHeader(lapIndex: Int, accent: Color) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(RunProSpacing.xs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_lap),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(accent),
+            modifier = Modifier.size(LAP_ICON_SIZE.dp)
+        )
+        Text(
+            text = stringResource(R.string.workout_lap_summary, lapIndex + 1),
+            style = MaterialTheme.typography.labelMedium,
+            color = accent,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun LapSummaryRow(left: LapMetric, right: LapMetric) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        SummaryMetric(left.value, left.label, Modifier.weight(1f).testTag(left.tag))
+        SummaryMetric(right.value, right.label, Modifier.weight(1f).testTag(right.tag))
+    }
+}
+
+private data class LapMetric(val value: String, val label: String, val tag: String)
 
 internal fun lapToSummarize(state: RunState): LapTotals? {
     val run = state.run?.takeIf { state.phase == RunPhase.RUNNING } ?: return null
@@ -203,5 +265,6 @@ internal fun lapToSummarize(state: RunState): LapTotals? {
 }
 
 private val LAP_POPUP = 5.seconds
-private const val LAP_OVERLAY_PADDING = 20
-private const val LAP_ICON_SIZE = 26
+private const val LAP_OVERLAY_HORIZONTAL_PADDING = 20
+private const val LAP_OVERLAY_VERTICAL_PADDING = 14
+private const val LAP_ICON_SIZE = 16

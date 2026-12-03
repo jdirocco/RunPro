@@ -84,6 +84,7 @@ internal class TotalsAccumulator {
         timer = timer,
         moving = movingNanos.nanoseconds,
         distance = Distance(meters),
+        minHeartRate = heartRate.min?.let { HeartRate(it.roundToInt()) },
         averageHeartRate = heartRate.mean?.let { HeartRate(it.roundToInt()) },
         maxHeartRate = heartRate.max?.let { HeartRate(it.roundToInt()) },
         averageCadence = cadence.mean?.let(::Cadence),
