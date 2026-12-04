@@ -25,6 +25,8 @@ data class RunProPalette(
     val info: Color,
     val infoContainer: Color,
     val onInfoContainer: Color,
+    val previousLapContainer: Color,
+    val onPreviousLapContainer: Color,
     val labelMuted: Color,
     val divider: Color,
     val zones: List<Color>
@@ -112,6 +114,8 @@ internal val RunProDarkPalette = RunProPalette(
     info = Color(0xFF5AC8FA),
     infoContainer = Color(0xFF0B2A3C),
     onInfoContainer = Color(0xFFC8EEFF),
+    previousLapContainer = Color(0xFF2B1438),
+    onPreviousLapContainer = Color(0xFFEAD6FF),
     labelMuted = Color(0xFFB4BDC9),
     divider = Color(0xFF2E3540),
     zones = listOf(
@@ -136,6 +140,8 @@ internal val RunProLightPalette = RunProPalette(
     info = Color(0xFF00529B),
     infoContainer = Color(0xFFD6EAFF),
     onInfoContainer = Color(0xFF002B52),
+    previousLapContainer = Color(0xFFEFE2FF),
+    onPreviousLapContainer = Color(0xFF3A1554),
     labelMuted = Color(0xFF47515E),
     divider = Color(0xFFC2C9D2),
     zones = listOf(

@@ -268,7 +268,7 @@ internal fun DataGrid(
                         labelColor = when (field.scope) {
                             FieldScope.RUN -> palette.labelMuted
                             FieldScope.LAP -> palette.onInfoContainer
-                            FieldScope.PREVIOUS_LAP -> palette.onPositiveContainer
+                            FieldScope.PREVIOUS_LAP -> palette.onPreviousLapContainer
                             FieldScope.SPLIT -> palette.onWarningContainer
                         },
                         zoneColor = palette.zoneColor(fieldZone(field, state)),
@@ -339,7 +339,7 @@ private fun DataCell(
 internal fun fieldBackground(scope: FieldScope): Color = when (scope) {
     FieldScope.RUN -> MaterialTheme.colorScheme.background
     FieldScope.LAP -> RunProTheme.palette.infoContainer
-    FieldScope.PREVIOUS_LAP -> RunProTheme.palette.positiveContainer
+    FieldScope.PREVIOUS_LAP -> RunProTheme.palette.previousLapContainer
     FieldScope.SPLIT -> RunProTheme.palette.warningContainer
 }
 

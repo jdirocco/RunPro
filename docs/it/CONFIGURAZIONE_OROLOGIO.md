@@ -315,7 +315,7 @@ In **Cronologia** ogni corsa ha una pagina; aprila per riepilogo, giri e azioni.
 corsa leggi l’avviso sulla sincronizzazione, poi passa alla pagina di conferma; **Annulla** conserva i file.
 
 Nell’editor **Schermate dati**, dopo il campo scegli **Ambito**, metrica e statistica. I campi della corsa
-mantengono lo sfondo del tema; quelli del **Giro** hanno sfondo blu, del **Giro prec.** verde e dell’**Intermedio**
+mantengono lo sfondo del tema; quelli del **Giro** hanno sfondo blu, del **Giro prec.** viola e dell’**Intermedio**
 ambra, anche quando il valore è sconosciuto. Le etichette riportano comunque l’ambito.
 
 Prima di correre, apri **Impostazioni**: scegli il **Tema** (**Scuro** su sfondo nero,

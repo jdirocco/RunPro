@@ -417,8 +417,9 @@ browsing use scrollable `ListScreen` menus (#187). The selected data page uses t
 Numeric editors and zone previews retain `FixedPages` and `PagedMenu` (#144), with rotary/swipe/arrows,
 a page count and a persistent Back/Cancel. Data-field selection narrows scope → metric → statistic
 without changing preference identifiers.
-Run cells keep the theme background; lap, previous-lap and split cells use blue, green and amber
+Run cells keep the theme background; lap, previous-lap and split cells use blue, violet and amber
 containers with explicit scope labels in both themes, including when values are unknown.
+Previous-lap values and labels meet WCAG AAA (>= 7:1) against their dedicated container in both themes.
 Workout library/preview, setup checks and diagnostics retain their existing layouts.
 
 ## Zones and alerts (`:core:model` / `:core:recording` / `:wear`, #25)

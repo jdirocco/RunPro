@@ -2,8 +2,10 @@ package com.runpro.wear
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -16,10 +18,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performRotaryScrollInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import com.runpro.core.model.DisplayTheme
@@ -29,6 +33,7 @@ import com.runpro.core.recording.exercise.ExerciseStatus
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.core.recording.service.ServicePermissions
 import com.runpro.wear.theme.RunProTheme
+import kotlin.math.sqrt
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -88,19 +93,47 @@ class DataPageTest {
                 DataField.PREVIOUS_LAP_TIME,
                 DataField.SPLIT_TIME
             )
-        compose.setContent { RunProTheme(theme) { DataGrid(fields, RunState()) } }
+        var foreground = Color.Unspecified
+        var previousBackground = Color.Unspecified
+        var previousLabel = Color.Unspecified
+        compose.setContent {
+            RunProTheme(theme) {
+                foreground = MaterialTheme.colorScheme.onBackground
+                previousBackground = RunProTheme.palette.previousLapContainer
+                previousLabel = RunProTheme.palette.onPreviousLapContainer
+                DataGrid(fields, RunState())
+            }
+        }
         DisplayTheme.entries.forEach { displayTheme ->
             theme = displayTheme
             val colors = fields.map { field ->
                 compose.onNodeWithTag("data-cell-${field.name}").captureToImage().toPixelMap()[2, 2]
             }
             assertEquals(4, colors.distinct().size)
-            val foreground = if (displayTheme == DisplayTheme.DARK) 1f else 0f
+            assertEquals(previousBackground, colors[2])
+            colors.forEachIndexed { index, color ->
+                colors.drop(index + 1).forEach { other ->
+                    val dr = color.red - other.red
+                    val dg = color.green - other.green
+                    val db = color.blue - other.blue
+                    val distance = sqrt(dr * dr + dg * dg + db * db)
+                    assertTrue("Scope RGB separation $distance in $displayTheme", distance >= 0.1f)
+                }
+            }
             colors.forEach { color ->
-                val contrast = (maxOf(foreground, color.luminance()) + 0.05f) /
-                    (minOf(foreground, color.luminance()) + 0.05f)
+                val contrast = (maxOf(foreground.luminance(), color.luminance()) + 0.05f) /
+                    (minOf(foreground.luminance(), color.luminance()) + 0.05f)
                 assertTrue("Metric contrast $contrast in $displayTheme", contrast >= 7f)
             }
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText("Prev lap Time").performSemanticsAction(
+                SemanticsActions.GetTextLayoutResult
+            ) { it(layouts) }
+            val labelColor = layouts.single().layoutInput.style.color
+            assertEquals(previousLabel, labelColor)
+            val contrast = (maxOf(labelColor.luminance(), colors[2].luminance()) + 0.05f) /
+                (minOf(labelColor.luminance(), colors[2].luminance()) + 0.05f)
+            assertTrue("Previous lap label contrast $contrast in $displayTheme", contrast >= 7f)
         }
     }
 
