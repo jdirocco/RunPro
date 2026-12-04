@@ -88,7 +88,11 @@ class RunProThemeTest {
                 (palette.onWarningContainer to palette.warningContainer),
             "onDangerContainer/dangerContainer" to
                 (palette.onDangerContainer to palette.dangerContainer),
-            "onInfoContainer/infoContainer" to (palette.onInfoContainer to palette.infoContainer)
+            "onInfoContainer/infoContainer" to (palette.onInfoContainer to palette.infoContainer),
+            "onBackground/previousLapContainer" to
+                (scheme.onBackground to palette.previousLapContainer),
+            "onPreviousLapContainer/previousLapContainer" to
+                (palette.onPreviousLapContainer to palette.previousLapContainer)
         )
         primaryPairs.forEach { (label, pair) ->
             assertContrastAtLeast("$name $label", pair.first, pair.second, 7.0)
@@ -121,6 +125,30 @@ class RunProThemeTest {
                     "$name zones ${i + 1} and ${j + 1} must stay distinct (dist=$dist)",
                     dist >= 0.25
                 )
+            }
+        }
+    }
+
+    @Test
+    fun `scope containers stay separated with a dedicated violet previous lap in both themes`() {
+        listOf(
+            Triple("dark", RunProDarkColorScheme, RunProDarkPalette),
+            Triple("light", RunProLightColorScheme, RunProLightPalette)
+        ).forEach { (name, scheme, palette) ->
+            val previous = palette.previousLapContainer
+            assertTrue("$name previous lap must stay violet", previous.blue > previous.red)
+            assertTrue("$name previous lap must stay violet", previous.red > previous.green)
+            val backgrounds = listOf(
+                scheme.background,
+                palette.infoContainer,
+                previous,
+                palette.warningContainer
+            )
+            backgrounds.forEachIndexed { index, color ->
+                backgrounds.drop(index + 1).forEach { other ->
+                    val distance = rgbDistance(color, other)
+                    assertTrue("$name scope RGB separation $distance", distance >= 0.1)
+                }
             }
         }
     }

@@ -348,7 +348,7 @@ Record the watch observations in a field report. No physical result for these st
    on the round display and verify the extra fields/order survive reopening.
 
 6. In both Dark and Light themes, put Run, Lap, Prev lap and Split fields together. Run fields use the
-   normal background; Lap is blue, Prev lap green and Split amber. Check each tint remains distinct
+   normal background; Lap is blue, Prev lap violet and Split amber. Check each tint remains distinct
    with `--` values, long labels and five fields. Labels still identify the scope without colour.
 7. Navigate Settings (including profile and alert editors), History (including summaries, laps and
    deletion), Sensors (including scan results, rename and source priorities) and Data screens by
