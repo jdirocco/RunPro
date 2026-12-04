@@ -3,9 +3,12 @@ package com.runpro.wear
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertRangeInfoEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,9 +30,12 @@ import com.runpro.wear.theme.RunProDarkPalette
 import com.runpro.wear.theme.RunProLightPalette
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -202,6 +208,51 @@ class LapProgressRingTest {
     }
 
     @Test
+    fun `ring renders active arc and tinted track pixels on workout and data pages`() {
+        val state = workoutState(
+            intensity = StepIntensity.ACTIVE,
+            end = StepEnd.Time(TIME_STEP_SECONDS),
+            remainingTime = (TIME_STEP_SECONDS / 2).seconds
+        )
+        compose.setContent {
+            RunProTheme(DisplayTheme.DARK) {
+                RunProScaffold {
+                    RunScreen(
+                        state = state,
+                        actions = SetupActions({}, {}, {}, {}, {}),
+                        screens = DataScreens(listOf(listOf(DataField.TIME))),
+                        askToStop = {}
+                    )
+                }
+            }
+        }
+        val expected = lapRingColor(state, RunProDarkPalette)
+        assertRingPixels(expected)
+
+        compose.onNodeWithTag("next-page").performClick()
+        compose.onNodeWithTag("data-value-TIME").assertIsDisplayed()
+        assertRingPixels(expected)
+    }
+
+    private fun assertRingPixels(expected: Color) {
+        val map = compose.onNodeWithTag(LAP_RING_TAG).captureToImage().toPixelMap()
+        val midInset = with(compose.density) { (LAP_RING_EDGE + LAP_RING_STROKE / 2).toPx() }
+        val midY = map.height / 2
+        val activePixel = map[(map.width - midInset).roundToInt(), midY]
+        val trackPixel = map[midInset.roundToInt(), midY]
+        assertTrue(
+            "3 o'clock active arc pixel $activePixel should match $expected",
+            abs(activePixel.red - expected.red) < COLOR_TOLERANCE &&
+                abs(activePixel.green - expected.green) < COLOR_TOLERANCE &&
+                abs(activePixel.blue - expected.blue) < COLOR_TOLERANCE
+        )
+        assertTrue(
+            "9 o'clock remaining track pixel $trackPixel should be visibly tinted over black",
+            trackPixel.red > MIN_TRACK_CHANNEL
+        )
+    }
+
+    @Test
     fun `ambient run screen does not render lap progress ring`() {
         val state = RunState(
             phase = RunPhase.RUNNING,
@@ -246,5 +297,7 @@ class LapProgressRingTest {
         const val AUTO_LAP_COVERED_METERS = 500.0
         const val HALF_PROGRESS = 0.5f
         const val TIMER_SECONDS = 120
+        const val COLOR_TOLERANCE = 0.05f
+        const val MIN_TRACK_CHANNEL = 0.1f
     }
 }
