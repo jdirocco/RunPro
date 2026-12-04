@@ -178,53 +178,58 @@ internal fun RunScreen(
     val runKey = state.run?.id?.value.orEmpty()
     var controlsOpen by rememberSaveable(runKey) { mutableStateOf(false) }
     BackHandler(enabled = controlsOpen) { controlsOpen = false }
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        ResourceNotices(state, beforeStart = false)
-        if (paused) {
-            val palette = RunProTheme.palette
-            StatusBanner(
-                text = stringResource(R.string.run_paused),
-                accentColor = palette.warning,
-                containerColor = palette.warningContainer,
-                contentColor = palette.onWarningContainer,
-                tag = "paused-banner",
-                compact = true
-            )
-        }
-        state.laps.lastOrNull()?.let { lap ->
-            Text(
-                text = stringResource(R.string.run_lap, lap.lap.index + 1, clock(lap.totals.timer)),
-                style = MaterialTheme.typography.labelMedium,
-                color = RunProTheme.palette.labelMuted
-            )
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(lapRingInset(state)),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            ResourceNotices(state, beforeStart = false)
+            if (paused) {
+                val palette = RunProTheme.palette
+                StatusBanner(
+                    text = stringResource(R.string.run_paused),
+                    accentColor = palette.warning,
+                    containerColor = palette.warningContainer,
+                    contentColor = palette.onWarningContainer,
+                    tag = "paused-banner",
+                    compact = true
+                )
+            }
+            state.laps.lastOrNull()?.let { lap ->
+                Text(
+                    text = stringResource(
+                        R.string.run_lap,
+                        lap.lap.index + 1,
+                        clock(lap.totals.timer)
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = RunProTheme.palette.labelMuted
+                )
+            }
             DataPage(
                 state = state,
                 screens = screens,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 active = !controlsOpen,
                 onOpenControls = { controlsOpen = true }
             )
-            androidx.compose.animation.AnimatedVisibility(
-                visible = controlsOpen,
-                enter = slideInVertically { it },
-                exit = slideOutVertically { it }
-            ) {
-                RunControlsOverlay(
-                    paused = paused,
-                    actions = actions,
-                    askToStop = {
-                        controlsOpen = false
-                        askToStop()
-                    },
-                    nextStep = state.workout?.completed == false,
-                    close = { controlsOpen = false }
-                )
-            }
+        }
+        LapProgressRing(state)
+        androidx.compose.animation.AnimatedVisibility(
+            visible = controlsOpen,
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it }
+        ) {
+            RunControlsOverlay(
+                paused = paused,
+                actions = actions,
+                askToStop = {
+                    controlsOpen = false
+                    askToStop()
+                },
+                nextStep = state.workout?.completed == false,
+                close = { controlsOpen = false }
+            )
         }
     }
 }

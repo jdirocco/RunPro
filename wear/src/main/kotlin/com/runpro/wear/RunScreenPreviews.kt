@@ -122,6 +122,21 @@ internal fun PreviewHomeScreen(theme: DisplayTheme, setupPending: Boolean = fals
 }
 
 @Composable
+internal fun PreviewLapProgressRing(theme: DisplayTheme) {
+    val state = previewRunState()
+    RunProTheme(theme) {
+        RunProScaffold {
+            RunScreen(
+                state = state,
+                actions = SetupActions({}, {}, {}, {}, {}),
+                screens = DataScreens.DEFAULT,
+                askToStop = {}
+            )
+        }
+    }
+}
+
+@Composable
 internal fun PreviewPausedControls(theme: DisplayTheme) {
     val state = previewRunState(phase = RunPhase.PAUSED)
     RunProTheme(theme) {
@@ -353,6 +368,18 @@ private fun LapPopupDarkPreview() = PreviewLapOverlay(DisplayTheme.DARK)
 @Preview(device = WEAR_LARGE_ROUND, showBackground = true, backgroundColor = LIGHT_BG)
 @Composable
 private fun LapPopupLightPreview() = PreviewLapOverlay(DisplayTheme.LIGHT)
+
+@Preview(device = WEAR_LARGE_ROUND, showBackground = true, backgroundColor = DARK_BG)
+@Composable
+private fun LapProgressRingDarkPreview() = PreviewLapProgressRing(DisplayTheme.DARK)
+
+@Preview(device = WEAR_LARGE_ROUND, showBackground = true, backgroundColor = LIGHT_BG)
+@Composable
+private fun LapProgressRingLightPreview() = PreviewLapProgressRing(DisplayTheme.LIGHT)
+
+@Preview(device = WEAR_SMALL_ROUND, showBackground = true, backgroundColor = DARK_BG)
+@Composable
+private fun LapProgressRingSmallRoundPreview() = PreviewLapProgressRing(DisplayTheme.DARK)
 
 @Preview(device = WEAR_LARGE_ROUND, showBackground = true, backgroundColor = DARK_BG)
 @Composable
