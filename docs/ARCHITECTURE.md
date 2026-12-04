@@ -369,7 +369,11 @@ independently of recording. Units change presentation; measurements/export remai
 ## Configurable data screens (`:wear`, #23)
 
 `DataScreens` holds 1–10 ordered pages of 1–5 catalogue fields. The pre-run watch editor saves stable
-field names in separate display preferences, with a bounded parser and default fallback. `DataPage`
+field names in separate display preferences, with a bounded parser and default fallback. Selecting
+a page shows the same `DataGrid` used during a run with placeholder values (#188). Its optional
+cell-click callback opens the scrollable scope → metric → statistic picker for that slot; the
+run grid remains passive. A compact footer provides Back and page options (field count, page
+ordering and deletion) without shrinking the grid relative to the run layout. `DataPage`
 reads the existing `RunState` snapshot, formats active-run units/profile and wraps pages with rotary,
 horizontal swipes or arrows. Swiping up from the bottom on any page (or tapping the bottom handle) opens
 the run controls overlay (#142, dismissed by swiping down or Back); stop
@@ -408,11 +412,11 @@ Diagnostics in the centre, opened from any run page as a swipe-up overlay (dismi
 Back); the
 stop confirmation is two halves. `MainActivity` turns off system swipe-to-dismiss
 (`Theme.RunPro.Pager`), so horizontal page swipes never close the app; the back button closes the open
-screen. Settings, profile/alert editors, zone previews, history/detail/laps/delete, sensors/scan/rename/
-source priorities and the data-screen editor use `FixedPages` and `PagedMenu` (#144): full pages with
-rotary/swipe/arrows, a page count and a persistent Back/Cancel. Long actions use two radial halves;
-short editor and scope choices use four wedges. Unsynced deletion shows its warning before the action
-page. Data-field selection narrows scope → metric → statistic without changing preference identifiers.
+screen. Settings, history/detail/laps/delete, sensors/scan/rename/source priorities and data-screen
+browsing use scrollable `ListScreen` menus (#187). The selected data page uses the fixed, tappable `DataGrid` preview and a separate page-options menu (#188).
+Numeric editors and zone previews retain `FixedPages` and `PagedMenu` (#144), with rotary/swipe/arrows,
+a page count and a persistent Back/Cancel. Data-field selection narrows scope → metric → statistic
+without changing preference identifiers.
 Run cells keep the theme background; lap, previous-lap and split cells use blue, green and amber
 containers with explicit scope labels in both themes, including when values are unknown.
 Workout library/preview, setup checks and diagnostics retain their existing layouts.

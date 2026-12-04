@@ -198,6 +198,7 @@
         <item quantity="other">Page %1$d · %2$d fields</item>
     </plurals>
     <string name="data_page">%1$d / %2$d</string>
+    <string name="data_page_options">Page options</string>
     <string name="data_slot">Field %1$d: %2$s</string>
     <string name="data_add_page">Add page</string>
     <string name="data_remove_page">Remove page</string>

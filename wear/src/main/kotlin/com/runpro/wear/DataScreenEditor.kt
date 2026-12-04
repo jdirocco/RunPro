@@ -25,9 +25,11 @@ internal fun DataScreenEditor(
 ) {
     var page by rememberSaveable { mutableStateOf<Int?>(null) }
     var slot by rememberSaveable { mutableStateOf<Int?>(null) }
+    var options by rememberSaveable { mutableStateOf(false) }
     val back = {
         when {
             slot != null -> slot = null
+            options -> options = false
             page != null -> page = null
             else -> close()
         }
@@ -36,7 +38,7 @@ internal fun DataScreenEditor(
     RunProTheme(theme) {
         RunProScaffold {
             // Every level starts with its own first page, independent of the child's index.
-            key(page, slot) {
+            key(page, slot, options) {
                 val selected = page
                 val selectedSlot = slot
                 val title = stringResource(R.string.data_screens_title)
@@ -49,10 +51,22 @@ internal fun DataScreenEditor(
                         back
                     )
 
-                    selectedSlot == null -> PagedMenu(
-                        stringResource(R.string.data_page, selected + 1, screens.pages.size),
-                        fieldChoices(screens, selected, update, { slot = it }, { page = it }),
+                    options -> ListScreen(
+                        stringResource(R.string.data_page_options),
+                        pageActions(screens, selected, update) {
+                            page = it
+                            if (it == null) options = false
+                        },
                         back
+                    )
+
+                    selectedSlot == null -> DataScreenPageEditor(
+                        fields = screens.pages[selected],
+                        page = selected,
+                        total = screens.pages.size,
+                        selectField = { slot = it },
+                        options = { options = true },
+                        back = back
                     )
 
                     else -> FieldPicker(back) { field ->
@@ -128,19 +142,14 @@ private fun pageChoices(
     }
 
 @Composable
-private fun fieldChoices(
+private fun pageActions(
     screens: DataScreens,
     page: Int,
     update: (DataScreens) -> Unit,
-    selectSlot: (Int) -> Unit,
     selectPage: (Int?) -> Unit
 ): List<MenuChoice> {
     val fields = screens.pages[page]
-    return fields.mapIndexed { index, field ->
-        MenuChoice(stringResource(R.string.data_slot, index + 1, stringResource(field.label))) {
-            selectSlot(index)
-        }
-    } + listOf(
+    return listOf(
         MenuChoice(stringResource(R.string.data_add_field), fields.size < DataScreens.MAX_FIELDS) {
             update(screens.replacePage(page, fields + DataField.TIME))
         },

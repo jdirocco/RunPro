@@ -215,7 +215,12 @@ private fun PageArrow(
  * dividers, and non-intrusive HR/pace zone indicator bars when zones are configured.
  */
 @Composable
-internal fun DataGrid(fields: List<DataField>, state: RunState, modifier: Modifier = Modifier) {
+internal fun DataGrid(
+    fields: List<DataField>,
+    state: RunState,
+    modifier: Modifier = Modifier,
+    onFieldClick: ((Int) -> Unit)? = null
+) {
     val rows = fieldRows(fields)
     val palette = RunProTheme.palette
     val valueColor = MaterialTheme.colorScheme.onBackground
@@ -243,6 +248,17 @@ internal fun DataGrid(fields: List<DataField>, state: RunState, modifier: Modifi
                                 .background(palette.divider)
                         )
                     }
+                    val slot = rows.take(rowIndex).sumOf { it.size } + colIndex
+                    val editLabel =
+                        stringResource(R.string.data_slot, slot + 1, stringResource(field.label))
+                    val cellModifier = if (onFieldClick == null) {
+                        Modifier
+                    } else {
+                        Modifier.clickable(
+                            role = Role.Button,
+                            onClickLabel = editLabel
+                        ) { onFieldClick(slot) }
+                    }
                     DataCell(
                         field = field,
                         state = state,
@@ -256,7 +272,7 @@ internal fun DataGrid(fields: List<DataField>, state: RunState, modifier: Modifi
                             FieldScope.SPLIT -> palette.onWarningContainer
                         },
                         zoneColor = palette.zoneColor(fieldZone(field, state)),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).then(cellModifier)
                     )
                 }
             }
