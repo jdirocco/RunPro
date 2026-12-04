@@ -314,12 +314,17 @@ strava.callbackHost=localhost
 
 Record the watch observations in a field report. No physical result for these steps is claimed by JVM tests.
 
-## Data screens check (#23, #143, #144)
+## Data screens check (#23, #143, #144, #188)
 
-1. Before **Get ready**, open **Data screens**. Select a page, tap a numbered field, choose its scope (Run / Lap / Prev lap / Split),
-   then its metric and statistic. Add/remove fields (1–5); add/remove pages (1–10), and move pages earlier/later. Changes save
+1. Before **Get ready**, open **Data screens**. Select a page and check the fixed preview matches the run layout
+   (placeholder values, labels, scope tints and dividers). Tap each metric cell directly, choose its
+   scope (Run / Lap / Prev lap / Split), then its metric and statistic; verify the preview updates
+   immediately, including when several cells show the same metric. Open **⋯ (Page options)** to
+   add/remove fields (1–5), move pages earlier/later or remove a page; **Back** returns to the preview,
+   and **‹** returns to the page list, where pages can be added (1–10). Changes save
    immediately. Recreate the owner's Gear Tracker layout, then close/reopen the app and verify the
-   field and page order. Check layouts with each of 1, 2, 3, 4 and 5 fields on the round watch.
+   field and page order. Check layouts with each of 1, 2, 3, 4 and 5 fields in both Dark and Light themes
+   on the round watch.
 2. Start a run. Each page must fit its fields together. Turn the bezel in both directions, swipe
    horizontally, or use the arrows: page numbers wrap at the ends. The page after the last data page
    holds Lap, Pause/Resume and Stop; Stop must still ask for confirmation. Check navigation while paused and after

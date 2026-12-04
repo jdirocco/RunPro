@@ -201,6 +201,7 @@
         <item quantity="other">Pagina %1$d · %2$d campi</item>
     </plurals>
     <string name="data_page">%1$d / %2$d</string>
+    <string name="data_page_options">Opzioni pagina</string>
     <string name="data_slot">Campo %1$d: %2$s</string>
     <string name="data_add_page">Aggiungi pagina</string>
     <string name="data_remove_page">Rimuovi pagina</string>

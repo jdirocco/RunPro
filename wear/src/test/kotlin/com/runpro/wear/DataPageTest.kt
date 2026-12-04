@@ -4,10 +4,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -42,6 +46,37 @@ import org.robolectric.annotation.GraphicsMode
 class DataPageTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun `cell callback reports duplicate metric slots in every layout`() {
+        var theme by androidx.compose.runtime.mutableStateOf(DisplayTheme.DARK)
+        var count by androidx.compose.runtime.mutableStateOf(1)
+        val clicked = mutableListOf<Int>()
+        compose.setContent {
+            RunProTheme(theme) {
+                DataGrid(List(count) { DataField.TIME }, RunState(), onFieldClick = clicked::add)
+            }
+        }
+        DisplayTheme.entries.forEach { displayTheme ->
+            theme = displayTheme
+            (1..6).forEach { size ->
+                count = size
+                clicked.clear()
+                compose.onAllNodesWithTag("data-cell-TIME").assertCountEquals(size)
+                repeat(size) { slot ->
+                    compose.onAllNodesWithTag("data-cell-TIME")[slot]
+                        .assertIsDisplayed().performTouchInput { click(center) }
+                }
+                assertEquals((0 until size).toList(), clicked)
+            }
+        }
+    }
+
+    @Test
+    fun `run grid cells have no edit click action by default`() {
+        compose.setContent { RunProTheme { DataGrid(listOf(DataField.TIME), RunState()) } }
+        compose.onNodeWithTag("data-cell-TIME").assertHasNoClickAction()
+    }
 
     @Test
     fun `scope backgrounds are distinct for dark and sunlight themes even with unknown values`() {

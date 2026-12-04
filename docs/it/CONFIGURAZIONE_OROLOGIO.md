@@ -384,8 +384,13 @@ Per controllare le tracce sul Mac, dalla cartella di RunPro, dopo aver estratto 
 
 ### Schermate dati
 
-Prima di correre, apri **Allenamenti → Schermate dati** (in fondo all'elenco). Scegli una pagina, poi un campo numerato per cambiarlo.
-**Aggiungi campo** e **Rimuovi ultimo campo** scelgono il numero di campi (da 1 a 5); puoi aggiungere
+Prima di correre, apri **Allenamenti → Schermate dati** (in fondo all'elenco). Scegli una pagina:
+l’anteprima mostra la stessa disposizione della corsa, con valori segnaposto, etichette, divisori e
+colori per ambito. Tocca direttamente il riquadro di un campo, poi scegli ambito, metrica e statistica;
+l’anteprima si aggiorna subito.
+Il pulsante **⋯ (Opzioni pagina)** apre le azioni **Aggiungi campo** e **Rimuovi ultimo campo**
+per scegliere il numero di campi (da 1 a 5), spostare o rimuovere la pagina. Con **Indietro** torni
+all’anteprima; il pulsante **‹** torna all’elenco delle pagine. Puoi aggiungere
 fino a 10 pagine, rimuoverle e spostarle prima o dopo. Le modifiche si salvano subito e restano dopo
 la riapertura dell'app. Puoi ricreare la disposizione di Gear Tracker scegliendo lo stesso ordine.
 
