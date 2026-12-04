@@ -1,0 +1,227 @@
+package com.runpro.wear
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
+import com.runpro.core.model.DisplayTheme
+import com.runpro.wear.theme.RunProScaffold
+import com.runpro.wear.theme.RunProTheme
+import kotlin.math.hypot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w212dp-h212dp")
+class HomeScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun `english home radial labels clear the center Play button and stay in bounds`() {
+        setHome(setupPending = false)
+        assertLabelsDisplayed("Free run", "Workouts", "Sensors", "History", "Settings")
+        assertWedgesClearStartAndStayInBounds(screenSide = 212.dp)
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "it-w212dp-h212dp")
+    fun `italian home radial labels clear the center Play button on Galaxy Watch 5 Pro size`() {
+        setHome(setupPending = false)
+        assertItalianLabelsDisplayed()
+        assertWedgesClearStartAndStayInBounds(screenSide = 212.dp)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "it-w192dp-h192dp")
+    fun `italian home radial labels and setup dot never overlap on a 192dp round watch`() {
+        setHome(setupPending = true)
+        assertItalianLabelsDisplayed()
+        assertWedgesClearStartAndStayInBounds(screenSide = 192.dp, checkSetupDot = true)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "it-w227dp-h227dp")
+    fun `italian home radial labels clear the center Play button on a 227dp round watch`() {
+        setHome(setupPending = true)
+        assertItalianLabelsDisplayed()
+        assertWedgesClearStartAndStayInBounds(screenSide = 227.dp, checkSetupDot = true)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "it-w212dp-h212dp")
+    fun `tapping each radial label lands on its own wedge and not on the center Play button`() {
+        var freeRun = 0
+        var workouts = 0
+        var sensors = 0
+        var history = 0
+        var settings = 0
+        var setup = 0
+        setHome(
+            setupPending = true,
+            freeRun = { freeRun++ },
+            openWorkouts = { workouts++ },
+            openSensors = { sensors++ },
+            openHistory = { history++ },
+            openSettings = { settings++ },
+            openSetup = { setup++ }
+        )
+
+        compose.onNodeWithTag("home-workout").performTouchInput { click() }
+        compose.onNodeWithTag("home-sensors").performTouchInput { click() }
+        compose.onNodeWithTag("home-history").performTouchInput { click() }
+        compose.onNodeWithTag("home-settings").performTouchInput { click() }
+        compose.onNodeWithTag("home-start").performTouchInput { click() }
+        compose.onNodeWithTag("home-setup").performTouchInput { click() }
+
+        assertEquals(
+            listOf(1, 1, 1, 1, 1, 1),
+            listOf(workouts, sensors, history, settings, freeRun, setup)
+        )
+    }
+
+    @Test
+    fun `home screen previews compose cleanly in dark and light themes`() {
+        var theme by mutableStateOf(DisplayTheme.DARK)
+        compose.setContent { PreviewHomeScreen(theme, setupPending = true) }
+        DisplayTheme.entries.forEach { current ->
+            theme = current
+            assertLabelsDisplayed("Free run", "Workouts", "Sensors", "History", "Settings")
+            compose.onNodeWithTag("home-setup").assertIsDisplayed()
+        }
+    }
+
+    private fun setHome(
+        setupPending: Boolean,
+        freeRun: () -> Unit = {},
+        openWorkouts: () -> Unit = {},
+        openSensors: () -> Unit = {},
+        openHistory: () -> Unit = {},
+        openSettings: () -> Unit = {},
+        openSetup: () -> Unit = {}
+    ) {
+        val actions = SetupActions(
+            askForeground = {},
+            askBackgroundLocation = {},
+            skipBackgroundLocation = {},
+            confirmSleepingApps = {},
+            command = {},
+            openHistory = openHistory,
+            openSettings = openSettings,
+            openSensors = openSensors
+        )
+        compose.setContent {
+            RunProTheme(DisplayTheme.DARK) {
+                RunProScaffold {
+                    HomeScreen(
+                        setupPending = setupPending,
+                        actions = actions,
+                        freeRun = freeRun,
+                        openWorkouts = openWorkouts,
+                        openSetup = openSetup
+                    )
+                }
+            }
+        }
+    }
+
+    private fun assertItalianLabelsDisplayed() = assertLabelsDisplayed(
+        "Corsa libera",
+        "Allenamenti",
+        "Sensori",
+        "Cronologia",
+        "Impostazioni"
+    )
+
+    private fun assertLabelsDisplayed(vararg labels: String) {
+        labels.forEach { label ->
+            compose.onNodeWithText(label).assertIsDisplayed()
+        }
+    }
+
+    private fun assertWedgesClearStartAndStayInBounds(
+        screenSide: Dp,
+        checkSetupDot: Boolean = false
+    ) {
+        val start = compose.onNodeWithTag("home-start")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .getUnclippedBoundsInRoot()
+        assertInBounds("home-start", start, screenSide)
+
+        val wedgeTags = listOf("home-workout", "home-sensors", "home-history", "home-settings")
+        val wedges = wedgeTags.associateWith { tag ->
+            compose.onNodeWithTag(tag)
+                .assertWidthIsAtLeast(48.dp)
+                .assertHeightIsAtLeast(48.dp)
+                .getUnclippedBoundsInRoot()
+        }
+
+        wedges.forEach { (tag, rect) ->
+            assertInBounds(tag, rect, screenSide)
+            assertDisjoint(tag, rect, "home-start", start)
+        }
+        val entries = wedges.entries.toList()
+        entries.forEachIndexed { i, (tagA, rectA) ->
+            entries.drop(i + 1).forEach { (tagB, rectB) ->
+                assertDisjoint(tagA, rectA, tagB, rectB)
+            }
+        }
+        if (checkSetupDot) {
+            val setupDot = compose.onNodeWithTag("home-setup").getUnclippedBoundsInRoot()
+            assertInBounds("home-setup", setupDot, screenSide)
+            assertDisjoint("home-setup", setupDot, "home-start", start)
+            wedges.forEach { (tag, rect) ->
+                assertDisjoint("home-setup", setupDot, tag, rect)
+            }
+        }
+    }
+
+    private fun assertInBounds(tag: String, rect: DpRect, screenSide: Dp) {
+        assertTrue("$tag left clipped: $rect", rect.left >= 0.dp)
+        assertTrue("$tag top clipped: $rect", rect.top >= 0.dp)
+        assertTrue("$tag right clipped: $rect (screen=$screenSide)", rect.right <= screenSide)
+        assertTrue("$tag bottom clipped: $rect (screen=$screenSide)", rect.bottom <= screenSide)
+        val radius = screenSide.value / 2f
+        val corners = listOf(
+            rect.left.value to rect.top.value,
+            rect.right.value to rect.top.value,
+            rect.left.value to rect.bottom.value,
+            rect.right.value to rect.bottom.value
+        )
+        corners.forEach { (x, y) ->
+            val distance = hypot(x - radius, y - radius)
+            assertTrue(
+                "$tag corner ($x, $y) outside round screen (dist=$distance, r=$radius): $rect",
+                distance <= radius
+            )
+        }
+    }
+
+    private fun assertDisjoint(tagA: String, a: DpRect, tagB: String, b: DpRect) {
+        val separated = a.right <= b.left || b.right <= a.left ||
+            a.bottom <= b.top || b.bottom <= a.top
+        assertTrue("$tagA ($a) must not overlap $tagB ($b)", separated)
+    }
+}

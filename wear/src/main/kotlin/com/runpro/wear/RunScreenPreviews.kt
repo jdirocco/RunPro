@@ -49,6 +49,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private const val WEAR_LARGE_ROUND = "id:wearos_large_round"
+private const val WEAR_SMALL_ROUND = "id:wearos_small_round"
 private const val DARK_BG = 0xFF000000L
 private const val LIGHT_BG = 0xFFFFFFFFL
 
@@ -101,6 +102,21 @@ internal fun PreviewDataLayout(fields: List<DataField>, theme: DisplayTheme) {
                     DataGrid(fields, state, Modifier.weight(1f))
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun PreviewHomeScreen(theme: DisplayTheme, setupPending: Boolean = false) {
+    RunProTheme(theme) {
+        RunProScaffold {
+            HomeScreen(
+                setupPending = setupPending,
+                actions = SetupActions({}, {}, {}, {}, {}),
+                freeRun = {},
+                openWorkouts = {},
+                openSetup = {}
+            )
         }
     }
 }
@@ -274,6 +290,35 @@ private fun SixFieldLightPreview() = PreviewDataLayout(
     ),
     DisplayTheme.LIGHT
 )
+
+// --- Home screen ---
+
+@Preview(device = WEAR_LARGE_ROUND, showBackground = true, backgroundColor = DARK_BG)
+@Composable
+private fun HomeDarkPreview() = PreviewHomeScreen(DisplayTheme.DARK)
+
+@Preview(device = WEAR_LARGE_ROUND, showBackground = true, backgroundColor = LIGHT_BG)
+@Composable
+private fun HomeLightPreview() = PreviewHomeScreen(DisplayTheme.LIGHT)
+
+@Preview(
+    device = WEAR_LARGE_ROUND,
+    locale = "it",
+    showBackground = true,
+    backgroundColor = DARK_BG
+)
+@Composable
+private fun HomeItalianDarkPreview() = PreviewHomeScreen(DisplayTheme.DARK)
+
+@Preview(
+    device = WEAR_SMALL_ROUND,
+    locale = "it",
+    showBackground = true,
+    backgroundColor = DARK_BG
+)
+@Composable
+private fun HomeSmallRoundSetupItalianPreview() =
+    PreviewHomeScreen(DisplayTheme.DARK, setupPending = true)
 
 // --- Critical states: Paused, Stop Confirmation, Alert Popup, Lap Popup, Ambient ---
 

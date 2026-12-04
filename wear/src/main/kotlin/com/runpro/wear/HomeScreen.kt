@@ -6,12 +6,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,7 +34,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.AutoCenteringParams
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
@@ -152,10 +158,10 @@ private fun setupPending(setup: SetupState): Boolean = setup.advice.isNotEmpty()
 
 /**
  * Home: one circle with four wedges (Workouts, Sensors, History, Settings) around the Free run button in the
- * centre. Nothing scrolls; a small warning dot on top opens the setup checks while any is still open.
+ * centre. Nothing scrolls; a small warning dot sits on the upper-right separator while any setup check is open.
  */
 @Composable
-private fun HomeScreen(
+internal fun HomeScreen(
     setupPending: Boolean,
     actions: SetupActions,
     freeRun: () -> Unit,
@@ -164,7 +170,11 @@ private fun HomeScreen(
 ) {
     val wedge = MaterialTheme.colorScheme.surfaceContainerHigh
     val onWedge = MaterialTheme.colorScheme.onSurface
-    Box(Modifier.fillMaxSize().testTag("home"), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().testTag("home"),
+        contentAlignment = Alignment.Center
+    ) {
+        val side = (if (maxWidth < maxHeight) maxWidth else maxHeight) - RunProSpacing.xs * 2
         RadialButtons(
             actions = listOf(
                 RadialAction(
@@ -201,11 +211,20 @@ private fun HomeScreen(
                 )
             ),
             modifier = Modifier.fillMaxSize().padding(RunProSpacing.xs),
-            holeFraction = HOME_HOLE
+            holeFraction = HOME_HOLE,
+            compactLabels = true
         ) {
             StartButton(freeRun)
         }
-        if (setupPending) SetupDot(openSetup, Modifier.align(Alignment.TopCenter))
+        if (setupPending) {
+            val alertRadius = (side / 2f - (ALERT_SIZE / 2f).dp - RunProSpacing.xs)
+                .coerceAtLeast(0.dp)
+            val alertOffset = alertRadius * DIAGONAL_COMPONENT
+            SetupDot(
+                openSetup,
+                Modifier.align(Alignment.Center).offset(x = alertOffset, y = -alertOffset)
+            )
+        }
     }
 }
 
@@ -215,7 +234,6 @@ private fun SetupDot(open: () -> Unit, modifier: Modifier) {
     val label = stringResource(R.string.home_setup)
     Box(
         modifier
-            .padding(top = RunProSpacing.xs)
             .size(ALERT_SIZE.dp)
             .clip(CircleShape)
             .background(palette.warningContainer)
@@ -243,6 +261,7 @@ private fun StartButton(onClick: () -> Unit) {
             .clip(CircleShape)
             .background(colors.primary)
             .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = RunProSpacing.xs)
             .testTag("home-start"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -253,17 +272,29 @@ private fun StartButton(onClick: () -> Unit) {
             colorFilter = ColorFilter.tint(colors.onPrimary),
             modifier = Modifier.size(START_ICON_SIZE.dp)
         )
-        Text(
-            stringResource(R.string.workout_free),
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.onPrimary,
-            textAlign = TextAlign.Center,
-            maxLines = 1
+        BasicText(
+            text = stringResource(R.string.workout_free),
+            style = MaterialTheme.typography.labelMedium.copy(
+                color = colors.onPrimary,
+                textAlign = TextAlign.Center,
+                lineHeight = TextUnit.Unspecified
+            ),
+            maxLines = START_LABEL_MAX_LINES,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = START_MIN_FONT_SP.sp,
+                maxFontSize = START_MAX_FONT_SP.sp,
+                stepSize = START_FONT_STEP_SP.sp
+            )
         )
     }
 }
 
-private const val HOME_HOLE = 0.42f
-private const val START_ICON_SIZE = 26
+internal const val HOME_HOLE = 0.36f
+private const val START_ICON_SIZE = 22
+private const val START_LABEL_MAX_LINES = 2
+private const val START_MIN_FONT_SP = 9f
+private const val START_MAX_FONT_SP = 12f
+private const val START_FONT_STEP_SP = 0.5f
 private const val ALERT_SIZE = 28
 private const val ALERT_ICON_SIZE = 18
+private const val DIAGONAL_COMPONENT = 0.70710677f
