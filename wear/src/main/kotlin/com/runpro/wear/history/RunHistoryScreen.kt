@@ -14,14 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.RunId
 import com.runpro.core.sync.RunHistoryEntry
 import com.runpro.core.sync.RunSyncState
-import com.runpro.wear.FixedPages
-import com.runpro.wear.PagedMenu
+import com.runpro.wear.ListScreen
 import com.runpro.wear.R
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
@@ -117,7 +115,7 @@ private fun HistoryListScreen(
     onClose: () -> Unit
 ) {
     if (state.runs.isEmpty()) {
-        PagedMenu(
+        ListScreen(
             title = stringResource(R.string.history_title),
             choices = emptyList(),
             close = onClose,
@@ -132,20 +130,26 @@ private fun HistoryListScreen(
             )
         )
     } else {
-        FixedPages(stringResource(R.string.history_title), state.runs.size, onClose) { page ->
-            val entry = state.runs[page]
-            val metrics = entry.summary?.let { summary ->
-                stringResource(
-                    R.string.history_row_metrics,
-                    formatDistance(summary.distance),
-                    formatDuration(summary.timer)
-                )
-            } ?: entry.runId.value
-            Button(onClick = { onOpenRun(entry.runId) }, modifier = Modifier.fillMaxWidth()) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(formatDate(entry.startedAtMillis), textAlign = TextAlign.Center)
-                    Text(metrics, textAlign = TextAlign.Center)
-                    Text(syncStateText(entry.syncState), textAlign = TextAlign.Center)
+        ListScreen(
+            back = onClose,
+            title = stringResource(R.string.history_title),
+            closeLabel = stringResource(R.string.history_back)
+        ) {
+            items(state.runs.size, key = { state.runs[it].runId.value }) { index ->
+                val entry = state.runs[index]
+                val metrics = entry.summary?.let { summary ->
+                    stringResource(
+                        R.string.history_row_metrics,
+                        formatDistance(summary.distance),
+                        formatDuration(summary.timer)
+                    )
+                } ?: entry.runId.value
+                Button(onClick = { onOpenRun(entry.runId) }, modifier = Modifier.fillMaxWidth()) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(formatDate(entry.startedAtMillis), textAlign = TextAlign.Center)
+                        Text(metrics, textAlign = TextAlign.Center)
+                        Text(syncStateText(entry.syncState), textAlign = TextAlign.Center)
+                    }
                 }
             }
         }

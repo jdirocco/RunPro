@@ -3,21 +3,32 @@ package com.runpro.wear
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performRotaryScrollInput
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.wear.compose.material3.MaterialTheme
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.RunSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30], qualifiers = "w227dp-h227dp")
@@ -28,11 +39,11 @@ class SettingsScreenTest {
     fun `preferences toggle and profile editing saves or cancels explicitly`() {
         var settings by mutableStateOf(RunSettings())
         compose.setContent { SettingsScreen(settings, { settings = it }, {}) }
-        compose.pageTo("Units: Metric").performClick()
+        compose.browseTo("Units: Metric").performClick()
         assertEquals(DisplayUnits.IMPERIAL, settings.units)
-        compose.pageTo("Auto-pause: Off").performClick()
-        compose.pageTo("Debug trace: Off").performClick()
-        compose.pageTo("Start countdown: Off").performClick()
+        compose.browseTo("Auto-pause: Off").performClick()
+        compose.browseTo("Debug trace: Off").performClick()
+        compose.browseTo("Start countdown: Off").performClick()
         assertEquals(
             RunSettings(
                 DisplayUnits.IMPERIAL,
@@ -42,26 +53,67 @@ class SettingsScreenTest {
             ),
             settings
         )
-        compose.pageTo("Max HR: Not set").performClick()
-        compose.pageTo("Increase +").performClick()
-        compose.pageTo("Save").performClick()
+        compose.browseTo("Max HR: Not set").performClick()
+        compose.browseTo("Increase +").performClick()
+        compose.browseTo("Save").performClick()
         assertEquals(191, settings.profile.maxHeartRate)
-        compose.pageTo("Weight: Not set").performClick()
-        compose.pageTo("Increase +").performClick()
-        compose.pageTo("Cancel").performClick()
+        compose.browseTo("Weight: Not set").performClick()
+        compose.browseTo("Increase +").performClick()
+        compose.browseTo("Cancel").performClick()
         assertNull(settings.profile.weightKg)
-        compose.pageTo("Max HR: 191").performClick()
-        compose.pageTo("Clear value").performClick()
-        compose.pageTo("Max HR: Not set").assertIsDisplayed()
+        compose.browseTo("Max HR: 191").performClick()
+        compose.browseTo("Clear value").performClick()
+        compose.browseTo("Max HR: Not set").assertIsDisplayed()
+    }
+
+    @Test
+    fun `settings exposes a vertical list with reachable diagnostics and close`() {
+        var diagnostics = 0
+        var closes = 0
+        compose.setContent {
+            SettingsScreen(RunSettings(), {}, { closes++ }, { diagnostics++ })
+        }
+        compose.onNodeWithTag("next-page").assertDoesNotExist()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Diagnostics"))
+        compose.onNodeWithText("Diagnostics").assertIsDisplayed().performClick()
+        compose.browseTo("Back").performClick()
+        assertEquals(1, diagnostics)
+        assertEquals(1, closes)
+    }
+
+    @Test
+    @Config(qualifiers = "w192dp-h192dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `settings list scrolls by bezel and touch in both themes`() {
+        var settings by mutableStateOf(RunSettings())
+        compose.setContent { SettingsScreen(settings, { settings = it }, {}) }
+        val list = compose.onNode(hasScrollAction())
+        fun position() =
+            list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        DisplayTheme.entries.forEach { theme ->
+            compose.runOnIdle { settings = settings.copy(theme = theme) }
+            compose.browseTo("Theme: " + if (theme == DisplayTheme.DARK) "Dark" else "Light")
+            val beforeRotary = position()
+            compose.onNodeWithTag("scrolling-list").performRotaryScrollInput {
+                rotateToScrollVertically(100f)
+            }
+            compose.waitForIdle()
+            assertTrue("Bezel scroll in $theme", position() > beforeRotary)
+            val beforeTouch = position()
+            list.performTouchInput { swipeUp() }
+            compose.waitForIdle()
+            assertTrue("Touch scroll in $theme", position() > beforeTouch)
+            compose.browseTo("Diagnostics").assertIsDisplayed()
+        }
     }
 
     @Test
     fun `theme setting toggles between dark and light`() {
         var settings by mutableStateOf(RunSettings())
         compose.setContent { SettingsScreen(settings, { settings = it }, {}) }
-        compose.pageTo("Theme: Dark").assertIsDisplayed().performClick()
+        compose.browseTo("Theme: Dark").assertIsDisplayed().performClick()
         assertEquals(DisplayTheme.LIGHT, settings.theme)
-        compose.pageTo("Theme: Light").assertIsDisplayed().performClick()
+        compose.browseTo("Theme: Light").assertIsDisplayed().performClick()
         assertEquals(DisplayTheme.DARK, settings.theme)
     }
 
@@ -70,15 +122,16 @@ class SettingsScreenTest {
         var starts = 0
         compose.mainClock.autoAdvance = false
         compose.setContent { MaterialTheme { StartCountdown(3) { starts++ } } }
-        compose.pageTo("Start").performClick()
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        compose.browseTo("Start").performClick()
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(1100)
         compose.waitForIdle()
         assertEquals(0, starts)
-        compose.pageTo("Starting in 2 · Cancel").performClick()
+        compose.browseTo("Starting in 2 · Cancel").performClick()
         compose.mainClock.advanceTimeBy(5000)
         assertEquals(0, starts)
-        compose.pageTo("Start").performClick()
+        compose.browseTo("Start").performClick()
         repeat(4) { compose.mainClock.advanceTimeBy(1100) }
         assertEquals(1, starts)
         compose.mainClock.advanceTimeBy(5000)

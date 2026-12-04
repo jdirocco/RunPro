@@ -27,6 +27,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -184,19 +185,56 @@ private fun ConfirmStop(state: RunState, stop: () -> Unit, keepRunning: () -> Un
     }
 }
 
-/** The few screens that are still lists (#144 pages them too): rotary scrolls, Back closes. */
+/** Setup and browsing lists support touch and rotary scrolling; run-phase screens stay fixed. */
 @Composable
-internal fun ListScreen(back: (() -> Unit)?, items: ScalingLazyListScope.() -> Unit) {
-    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
+internal fun ListScreen(
+    back: (() -> Unit)?,
+    title: String? = null,
+    closeLabel: String = stringResource(R.string.warmup_cancel),
+    items: ScalingLazyListScope.() -> Unit
+) {
+    val firstItem = if (title == null) 0 else 1
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = firstItem)
     ScalingLazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxSize().testTag("scrolling-list"),
         verticalArrangement = Arrangement.spacedBy(RunProSpacing.sm),
-        autoCentering = AutoCenteringParams(itemIndex = 0),
+        autoCentering = AutoCenteringParams(itemIndex = firstItem),
         rotaryScrollableBehavior = RotaryScrollableDefaults.behavior(listState)
     ) {
+        if (title != null) {
+            item {
+                Text(
+                    title,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics {
+                        heading()
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
         items()
-        if (back != null) item { QuietButton(stringResource(R.string.warmup_cancel), back) }
+        if (back != null) item { QuietButton(closeLabel, back) }
+    }
+}
+
+/** Shared Material 3 menu for pre-run configuration and history, in the host's RunProTheme. */
+@Composable
+internal fun ListScreen(
+    title: String,
+    choices: List<MenuChoice>,
+    close: () -> Unit,
+    notes: List<String> = emptyList(),
+    closeLabel: String = stringResource(R.string.history_back),
+    notesFirst: Boolean = false
+) {
+    ListScreen(back = close, title = title, closeLabel = closeLabel) {
+        if (notesFirst) notes.forEach { note -> item { Paragraph(note) } }
+        choices.forEach { choice ->
+            item { WideButton(choice.label, choice.enabled, choice.click) }
+        }
+        if (!notesFirst) notes.forEach { note -> item { Paragraph(note) } }
     }
 }
 

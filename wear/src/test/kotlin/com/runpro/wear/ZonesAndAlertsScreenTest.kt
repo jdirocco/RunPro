@@ -44,55 +44,55 @@ class ZonesAndAlertsScreenTest {
         compose.setContent { SettingsScreen(settings, { settings = it }, {}) }
 
         // Configure LTHR and Threshold pace in Settings.
-        compose.pageTo("LTHR: Not set").performClick()
-        compose.pageTo("Save").performClick()
+        compose.browseTo("LTHR: Not set").performClick()
+        compose.browseTo("Save").performClick()
         assertEquals(170, settings.profile.lactateThresholdHeartRate)
 
-        compose.pageTo("Threshold pace: Not set").performClick()
-        compose.pageTo("Decrease −").performClick()
-        compose.pageTo("Save").performClick()
+        compose.browseTo("Threshold pace: Not set").performClick()
+        compose.browseTo("Decrease −").performClick()
+        compose.browseTo("Save").performClick()
         assertEquals(Pace(295.0), settings.profile.thresholdPace)
 
         // Open Zones and alerts.
-        compose.pageTo("Zones and alerts").performClick()
-        compose.pageTo("Set Max HR in Settings to compute HR zones.").assertIsDisplayed()
+        compose.browseTo("Zones and alerts").performClick()
+        compose.browseTo("Set Max HR in Settings to compute HR zones.").assertIsDisplayed()
 
         // Switch HR zone method to LTHR -> shows computed LTHR zones.
-        compose.pageTo("HR zones: Max HR").performClick()
+        compose.browseTo("HR zones: Max HR").performClick()
         assertEquals(HrZoneMethod.LTHR, settings.hrZoneMethod)
-        compose.pageTo("Z5 · 170+ bpm", substring = true).assertIsDisplayed()
+        compose.browseTo("Z5 · 170+ bpm", substring = true).assertIsDisplayed()
 
         // Pace zones computed from 295 s/km (4:55/km) threshold pace are shown.
-        compose.pageTo("Pace zones", substring = true).assertIsDisplayed()
+        compose.browseTo("Pace zones", substring = true).assertIsDisplayed()
 
         // Set HR high alert, then clear HR low after cancel check.
-        compose.pageTo("HR high: Off").performClick()
-        compose.pageTo("Increase +").performClick()
-        compose.pageTo("Save").performClick()
+        compose.browseTo("HR high: Off").performClick()
+        compose.browseTo("Increase +").performClick()
+        compose.browseTo("Save").performClick()
         assertEquals(180, settings.alerts.hrHighBpm)
 
-        compose.pageTo("HR low: Off").performClick()
-        compose.pageTo("Cancel").performClick()
+        compose.browseTo("HR low: Off").performClick()
+        compose.browseTo("Cancel").performClick()
         assertNull(settings.alerts.hrLowBpm)
 
         // Set fast pace alert.
-        compose.pageTo("Pace fast: Off").performClick()
-        compose.pageTo("Save").performClick()
+        compose.browseTo("Pace fast: Off").performClick()
+        compose.browseTo("Save").performClick()
         assertEquals(Pace(270.0), settings.alerts.paceFast)
 
         // Toggle sensor alerts, GPS alerts, and cycle cooldown.
-        compose.pageTo("Sensor alerts: On").performClick()
-        compose.pageTo("GPS alerts: On").performClick()
-        compose.pageTo("Alert cooldown: 30 s").performClick()
+        compose.browseTo("Sensor alerts: On").performClick()
+        compose.browseTo("GPS alerts: On").performClick()
+        compose.browseTo("Alert cooldown: 30 s").performClick()
         assertFalse(settings.alerts.sensorAlerts)
         assertFalse(settings.alerts.gpsAlerts)
         assertEquals(60, settings.alerts.cooldownSeconds)
 
         // Clear HR high alert back to Off.
-        compose.pageTo("HR high: 180 bpm").performClick()
-        compose.pageTo("Clear value").performClick()
+        compose.browseTo("HR high: 180 bpm").performClick()
+        compose.browseTo("Clear value").performClick()
         assertNull(settings.alerts.hrHighBpm)
-        compose.pageTo("HR high: Off").assertIsDisplayed()
+        compose.browseTo("HR high: Off").assertIsDisplayed()
     }
 
     @Test

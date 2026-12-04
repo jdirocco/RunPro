@@ -1,5 +1,9 @@
 package com.runpro.wear.ble
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -13,7 +17,7 @@ import com.runpro.core.ble.SensorCheckResult
 import com.runpro.core.ble.SensorWarning
 import com.runpro.core.model.SourcePreference
 import com.runpro.core.model.SourcePriorities
-import com.runpro.wear.pageTo
+import com.runpro.wear.browseTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -39,9 +43,9 @@ class SensorScreenTest {
                 SensorActions(pair = { asked += it })
             )
         }
-        compose.pageTo("Pair HR strap").performClick()
-        compose.pageTo("Pair footpod").performClick()
-        compose.pageTo("Pair Stryd").performClick()
+        compose.browseTo("Pair HR strap").performClick()
+        compose.browseTo("Pair footpod").performClick()
+        compose.browseTo("Pair Stryd").performClick()
         assertEquals(
             listOf(BleSensorKind.HEART_RATE, BleSensorKind.FOOTPOD, BleSensorKind.STRYD),
             asked
@@ -58,10 +62,10 @@ class SensorScreenTest {
                 SensorActions(forget = { forgotten += it })
             )
         }
-        compose.pageTo("Stryd: Stryd 4").performClick()
+        compose.browseTo("Stryd: Stryd 4").performClick()
         compose.onNodeWithText("Pair footpod").assertDoesNotExist()
         compose.onNodeWithText("Pair Stryd").assertDoesNotExist()
-        compose.pageTo("Forget").performClick()
+        compose.browseTo("Forget").performClick()
         assertEquals(listOf(BleSensorKind.STRYD), forgotten)
     }
 
@@ -74,9 +78,9 @@ class SensorScreenTest {
                 SensorActions()
             )
         }
-        compose.pageTo("Footpod: Pod")
+        compose.browseTo("Footpod: Pod")
         compose.onNodeWithText("Pair Stryd").assertDoesNotExist()
-        compose.pageTo("Pair HR strap")
+        compose.browseTo("Pair HR strap")
     }
 
     @Test
@@ -85,8 +89,8 @@ class SensorScreenTest {
         compose.setContent {
             SensorScreen(SensorScreenState(), SensorActions(allowBluetooth = { asked = true }))
         }
-        compose.pageTo("Pair HR strap").assertIsNotEnabled()
-        compose.pageTo("Allow").performClick()
+        compose.browseTo("Pair HR strap").assertIsNotEnabled()
+        compose.browseTo("Allow").performClick()
         assertTrue(asked)
     }
 
@@ -109,12 +113,12 @@ class SensorScreenTest {
                 SensorActions(check = { checked += it })
             )
         }
-        compose.pageTo("Strap: Polar H10").performClick()
-        compose.pageTo("Battery: 85%\nSignal: -64 dBm (Good)")
-        compose.pageTo(
+        compose.browseTo("Strap: Polar H10").performClick()
+        compose.browseTo("Battery: 85%\nSignal: -64 dBm (Good)")
+        compose.browseTo(
             "Warning: connected to another app on the watch. Disconnect it there."
         )
-        compose.pageTo("Check battery & signal").performClick()
+        compose.browseTo("Check battery & signal").performClick()
         assertEquals(listOf(strap), checked)
     }
 
@@ -127,15 +131,15 @@ class SensorScreenTest {
                 SensorActions(rename = { kind, name -> renames += kind to name })
             )
         }
-        compose.pageTo("Strap: Polar H10").performClick()
-        compose.pageTo("Rename").performClick()
+        compose.browseTo("Strap: Polar H10").performClick()
+        compose.browseTo("Rename").performClick()
         compose.onNodeWithTag(SENSOR_RENAME_INPUT_TAG).performTextReplacement("Race Strap")
-        compose.pageTo("Save").performClick()
+        compose.browseTo("Save").performClick()
         assertEquals(listOf(BleSensorKind.HEART_RATE to "Race Strap"), renames)
 
         // Reset clears the custom name.
-        compose.pageTo("Rename").performClick()
-        compose.pageTo("Reset name").performClick()
+        compose.browseTo("Rename").performClick()
+        compose.browseTo("Reset name").performClick()
         assertEquals(BleSensorKind.HEART_RATE to null, renames.last())
     }
 
@@ -154,15 +158,46 @@ class SensorScreenTest {
                 SensorActions(updatePriorities = { updates += it })
             )
         }
-        compose.pageTo("Source priorities").performClick()
-        compose.pageTo("HR: Strap → Wrist").performClick()
-        compose.pageTo("Cadence: Footpod → Watch").performClick()
-        compose.pageTo("Distance: Footpod → GPS").performClick()
-        compose.pageTo("Pace: Footpod → GPS").performClick()
+        compose.browseTo("Source priorities").performClick()
+        compose.browseTo("HR: Strap → Wrist").performClick()
+        compose.browseTo("Cadence: Footpod → Watch").performClick()
+        compose.browseTo("Distance: Footpod → GPS").performClick()
+        compose.browseTo("Pace: Footpod → GPS").performClick()
         assertEquals(SourcePreference.WATCH_FIRST, updates[0].heartRate)
         assertEquals(SourcePreference.WATCH_FIRST, updates[1].cadence)
         assertEquals(SourcePreference.WATCH_FIRST, updates[2].distance)
         assertEquals(SourcePreference.WATCH_FIRST, updates[3].speed)
+    }
+
+    @Test
+    fun `long scan list can select the last result and stop after results shrink`() {
+        val results = (1..20).map { index ->
+            ScannedSensor(
+                PairedSensor(
+                    "AA:BB:CC:DD:EE:${index.toString(16).uppercase().padStart(2, '0')}",
+                    BleSensorKind.HEART_RATE,
+                    "Strap $index"
+                )
+            )
+        }
+        var state by mutableStateOf(
+            SensorScreenState(
+                bluetoothAllowed = true,
+                searching = BleSensorKind.HEART_RATE,
+                found = results
+            )
+        )
+        val chosen = mutableListOf<PairedSensor>()
+        var stops = 0
+        compose.setContent {
+            SensorScreen(state, SensorActions(choose = { chosen += it }, stopSearch = { stops++ }))
+        }
+        compose.onNodeWithTag("next-page").assertDoesNotExist()
+        compose.browseTo("Strap 20").assertIsDisplayed().performClick()
+        assertEquals(listOf(results.last().sensor), chosen)
+        compose.runOnIdle { state = state.copy(found = results.take(1)) }
+        compose.browseTo("Stop searching").performClick()
+        assertEquals(1, stops)
     }
 
     @Test
@@ -183,8 +218,8 @@ class SensorScreenTest {
                 SensorActions(choose = { chosen += it })
             )
         }
-        compose.pageTo("H10 · -58 dBm (Strong)").performClick()
-        compose.pageTo("Warning: seems connected to another device", substring = true)
+        compose.browseTo("H10 · -58 dBm (Strong)").performClick()
+        compose.browseTo("Warning: seems connected to another device", substring = true)
         assertEquals(listOf(found), chosen)
     }
 }

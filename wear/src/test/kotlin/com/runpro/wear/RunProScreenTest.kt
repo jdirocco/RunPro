@@ -1,11 +1,15 @@
 package com.runpro.wear
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.runpro.core.model.Distance
@@ -40,6 +44,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** A tall screen, so every item of the workout and setup lists is composed. */
 @RunWith(RobolectricTestRunner::class)
@@ -90,6 +95,33 @@ class RunProScreenTest {
 
     /** The radial controls open from any page by swiping up from the bottom. */
     private fun controls() = compose.onNodeWithTag("data-page").performTouchInput { swipeUp() }
+
+    @Test
+    @Config(qualifiers = "w192dp-h192dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `run phases controls and post-stop choices remain non-scrolling`() {
+        fun activate(text: String) = compose.onNodeWithText(text)
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        runState.value = RunState(phase = RunPhase.PREPARING)
+        show()
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        runState.value = running()
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        runState.value = running().copy(phase = RunPhase.PAUSED)
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        controls()
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        activate("Stop")
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        activate("Keep running")
+        runState.value = running().copy(phase = RunPhase.STOPPED, journalSaved = true)
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        activate("Discard")
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        activate("Keep")
+        activate("Save")
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+    }
 
     @Test
     fun `data screen configuration is available before a run and absent while recording`() {

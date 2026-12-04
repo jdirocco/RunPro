@@ -17,7 +17,7 @@ import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.PairedSensor
 import com.runpro.core.model.SourcePreference
 import com.runpro.wear.WorkoutPreferences
-import com.runpro.wear.pageTo
+import com.runpro.wear.browseTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -63,9 +63,9 @@ class SensorActivityTest {
             listOf(PairedSensor("AA:BB:CC:DD:EE:01", BleSensorKind.HEART_RATE, "Polar H10"))
         )
         compose.activityRule.scenario.recreate()
-        compose.pageTo("Strap: Polar H10").performClick()
-        compose.pageTo("Forget").performClick()
-        compose.pageTo("Pair HR strap")
+        compose.browseTo("Strap: Polar H10").performClick()
+        compose.browseTo("Forget").performClick()
+        compose.browseTo("Pair HR strap")
         assertTrue(BlePreferences.load(app).isEmpty())
     }
 
@@ -81,7 +81,7 @@ class SensorActivityTest {
         shadowOf(adapter).setEnabled(true)
         compose.activityRule.scenario.recreate()
 
-        compose.pageTo("Pair HR strap").performClick()
+        compose.browseTo("Pair HR strap").performClick()
         compose.waitForIdle()
         val companion = shadowOf(app.getSystemService(CompanionDeviceManager::class.java))
         val callback = companion.lastAssociationCallback
@@ -93,7 +93,7 @@ class SensorActivityTest {
         compose.waitForIdle()
 
         assertEquals(1, shadowOf(adapter.bluetoothLeScanner).scanCallbacks.size)
-        compose.pageTo("Stop searching")
+        compose.browseTo("Stop searching")
     }
 
     @Test
@@ -108,19 +108,19 @@ class SensorActivityTest {
         compose.activityRule.scenario.recreate()
 
         // Rename the strap.
-        compose.pageTo("Strap: Polar H10").performClick()
-        compose.pageTo("Rename").performClick()
+        compose.browseTo("Strap: Polar H10").performClick()
+        compose.browseTo("Rename").performClick()
         compose.onNodeWithTag(SENSOR_RENAME_INPUT_TAG).performTextReplacement("Chest H10")
-        compose.pageTo("Save").performClick()
-        compose.pageTo("Strap: Chest H10")
-        compose.pageTo("Back").performClick()
+        compose.browseTo("Save").performClick()
+        compose.browseTo("Strap: Chest H10")
+        compose.browseTo("Back").performClick()
 
         // Toggle HR and Distance priorities to watch-first.
-        compose.pageTo("Source priorities").performClick()
-        compose.pageTo("HR: Strap → Wrist").performClick()
-        compose.pageTo("Distance: Footpod → GPS").performClick()
-        compose.pageTo("HR: Wrist → Strap")
-        compose.pageTo("Distance: GPS → Footpod")
+        compose.browseTo("Source priorities").performClick()
+        compose.browseTo("HR: Strap → Wrist").performClick()
+        compose.browseTo("Distance: Footpod → GPS").performClick()
+        compose.browseTo("HR: Wrist → Strap")
+        compose.browseTo("Distance: GPS → Footpod")
 
         assertEquals("Chest H10", BlePreferences.load(app).first().name)
         val saved = WorkoutPreferences.load(app).runSettings.sourcePriorities
@@ -144,8 +144,8 @@ class SensorActivityTest {
             listOf(PairedSensor(address, BleSensorKind.HEART_RATE, "Polar H10"))
         )
         compose.activityRule.scenario.recreate()
-        compose.pageTo("Strap: Polar H10").performClick()
-        compose.pageTo(
+        compose.browseTo("Strap: Polar H10").performClick()
+        compose.browseTo(
             "Warning: bonded in watch Bluetooth settings. Another app or old keys may interfere."
         )
     }
