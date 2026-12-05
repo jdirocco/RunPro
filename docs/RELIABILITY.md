@@ -53,8 +53,16 @@ persistence and recovery evidence follows below; R7 evidence is in the low-resou
 - `JournalResumeTest` proves intact prefixes survive truncated/corrupt tails, no extra header is written,
   and completed or unknown-record journals are refused unchanged (R3 retention; FIT verification is below).
 
-These are JVM guarantees. Watch service restart/boot detection and physical validation follow in the
-Android adapter and field-test issues. Recovery policy and clock assumptions: ADR 0007.
+`RecordingServiceRecoveryTest` replays the committed synthetic #199 reconstruction through a real
+service, then kills it without Stop and verifies sticky resume, manual resume/save, paused state,
+Health Services adoption, exact retained prefix/distance/id, single start/stop, reboot/unknown-boot SAVE,
+verified FIT, History and sync request without journal deletion before ack (R1/R2/R3/R6).
+`RecoveredExerciseTest` verifies SAVE ends only our surviving Health Services exercise, with no new
+sensor start and no effect on another owner or a live run.
+`EngineRecoveryTest` covers worker-confined, ordered idle session replacement with stable flows;
+`MainActivityRecoveryTest` covers the fixed 192 dp choice and ambient behavior (ADR 0034).
+
+These are JVM/Robolectric guarantees. Physical validation remains the owner F3/F4 scenarios. Recovery policy and clock assumptions: ADR 0007.
 
 ## Low-resource saving evidence
 
@@ -299,6 +307,7 @@ Every real failure seen in the field gets a row here, a recorded trace in `testd
 | 2026-12-02 | #173 | Interval run (`8fb04339-1a32-41e1-9051-419b3d401f93.fit`) synced to the phone at 08:12, yet appeared missing at the top of the phone app list. `StravaActivity.renderRuns()` sorted runs by `fileName` descending, ordering by random UUID instead of run date. `StravaUploader.listRuns()` now extracts the FIT start/creation timestamp (falling back to file modification time) and sorts newest-first, and `StravaActivity` preserves that order and displays a human-readable date/time in each row. | none (phone UI list ordering, no sensor data) | `StravaUploaderTest`, `StravaActivityTest` |
 | 2026-12-02 | #171 | The process crashed 2 s after a run was stopped on the Galaxy Watch 5 Pro (`IllegalArgumentException: Service not registered: androidx.wear.tiles.SysUiTileUpdateRequester$1`). `RecordingService` asked for a tile update right before `stopSelf()`, passing its own context to `TileService.getUpdater`; the updater binds to the system asynchronously and, when its connection came back, unbound through the already destroyed service. The crash cut off the phone sync request that follows the stop; the journal was already saved. The tile updater now always binds from the application context. | none (process crash after stop, no sensor data; stack trace in #171) | `RunTileTest` |
 | 2026-12-05 | #198 | During a 7 km run on the Galaxy Watch 5 Pro with Always-On Display off (`ambient_enabled=0`), RunPro repeatedly exited to the watch face while recording continued in the background. `POST_NOTIFICATIONS` was denied on the watch while `HomeScreen.setupPending()` ignored `readiness.missingForeground`, so no warning was shown on Home and `RunNotification.update()` skipped posting the workout notification and `OngoingActivity`; in addition, `MainActivity.ambientCallback.onEnterAmbient` called `moveTaskToBack(true)` without guarding `!bound`, risking an unbound race with `IDLE`. `HomeScreen.setupPending()` now includes `readiness.missingForeground.isNotEmpty()` and Setup explicitly warns when `POST_NOTIFICATIONS` is missing (explaining Wear OS `OngoingActivity`), `onEnterAmbient` defers until bound instead of moving an unbound activity to the back, `RunNotification` populates full workout `OngoingActivity` metadata (`CATEGORY_WORKOUT`, `VISIBILITY_PUBLIC`, `FLAG_ACTIVITY_SINGLE_TOP`, title, animated icon, `#timer#` fallback template), and `RunSettings` / `SettingsScreen` add an opt-in **Keep screen on** (`FLAG_KEEP_SCREEN_ON`) toggle for runners with AOD off. | none (UI/lifecycle, no sensor data) | `RunSettingsTest`, `AlwaysOnTest`, `MainActivityTest`, `HomeScreenTest`, `SettingsScreenTest`, `SettingsTest` |
+| 2026-12-05 | #199 | Force-stopping RunPro at 7 km and reopening it showed neither a resumed run nor a History entry, although the intact 1,056,927-byte journal could later be recovered/exported. The service still used `RunRecovery.NONE`, never scanned on cold bind, and History excluded the unfinished run. The service now persists boot ownership before Start, scans on idle bind/new-run requests and sticky restarts, offers Resume / Save on same-boot manual launch, auto-resumes sticky restarts, and auto-saves other/unknown boots at the last retained timestamp with verified FIT and phone sync. | `2026-12-05-force-stop-recovery.jsonl.gz` (synthetic reconstruction; original journal not attached) | `EngineRecoveryTest`, `RecordingServiceRecoveryTest`, `MainActivityRecoveryTest` |
 
 ## Settings evidence
 

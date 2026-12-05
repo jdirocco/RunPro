@@ -30,6 +30,7 @@ import com.runpro.core.ble.SourceDiagnostic
 import com.runpro.core.model.RunId
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.model.workout.StructuredWorkout
+import com.runpro.core.recording.RecoveryMode
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.display.AmbientRefresh
@@ -87,6 +88,10 @@ class MainActivity : ComponentActivity() {
     private var battery by mutableStateOf<StateFlow<BatteryUse?>>(MutableStateFlow(null))
     private var ambient by mutableStateOf<AmbientDisplay?>(null)
     private var pendingAmbient: AmbientLifecycleObserver.AmbientDetails? = null
+    private var recovery by mutableStateOf<StateFlow<RunRecoveryState>>(
+        MutableStateFlow(RunRecoveryState())
+    )
+    private var chooseRecovery: (RecoveryMode) -> Unit = {}
     private var bound = false
     private var resumed = false
     private var getReadyFromTile = false
@@ -115,6 +120,8 @@ class MainActivity : ComponentActivity() {
                 location = it.location
                 diagnostics = it.diagnostics
                 battery = it.battery
+                recovery = it.recovery
+                chooseRecovery = it::recoverRun
                 bound = true
                 pendingAmbient?.let { details ->
                     pendingAmbient = null
@@ -130,6 +137,8 @@ class MainActivity : ComponentActivity() {
             location = MutableStateFlow(LocationStatus())
             diagnostics = MutableStateFlow(emptyList())
             battery = MutableStateFlow(null)
+            recovery = MutableStateFlow(RunRecoveryState())
+            chooseRecovery = {}
             bound = false
         }
     }
@@ -155,6 +164,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
+        if (recovery.value.blocked) return
         if (!AmbientRefresh.staysInAmbient(runState.value.phase)) {
             // No run: the watch face is the cheaper always-on screen.
             moveToBack()
@@ -184,6 +194,10 @@ class MainActivity : ComponentActivity() {
             // The interactive screens keep their saved state (data page, stop confirmation) across ambient.
             val saved = rememberSaveableStateHolder()
             val display = ambient
+            val recoveryState by recovery.collectAsState()
+            LaunchedEffect(recoveryState.blocked) {
+                if (!recoveryState.blocked) getReadyIfAsked()
+            }
             // Swipe-to-dismiss is off (#142): the back button closes the open screen, the topmost first.
             BackHandler(
                 enabled =
@@ -197,6 +211,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
             when {
+                recoveryState.blocked -> RecoveryScreen(
+                    recoveryState,
+                    resume = { chooseRecovery(RecoveryMode.RESUME_SAME_BOOT) },
+                    save = { chooseRecovery(RecoveryMode.SAVE) }
+                )
+
                 display != null -> AmbientRunHost(runState, display)
 
                 showingDiagnostics -> saved.SaveableStateProvider("diagnostics") {
@@ -239,6 +259,7 @@ class MainActivity : ComponentActivity() {
     /** The tile's **Get ready**: like the button, only with the permissions and without a run (#26). */
     private fun getReadyIfAsked() {
         if (!getReadyFromTile || !bound || !resumed) return
+        if (recovery.value.blocked) return
         getReadyFromTile = false
         val decision = ServiceStartPolicy.decide(ServiceCommand.PREPARE, runState.value.phase)
         if (readiness.canStart && decision == ServiceStartPolicy.Decision.PREPARE_RUN) {

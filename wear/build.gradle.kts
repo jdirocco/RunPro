@@ -68,6 +68,10 @@ android {
             isIncludeAndroidResources = true
             all { test ->
                 test.dependsOn(prepareRobolectricSdks)
+                test.systemProperty(
+                    "runpro.traces",
+                    rootProject.file("testdata/traces").absolutePath
+                )
                 test.jvmArgumentProviders.add(RobolectricOfflineArguments(robolectricSdksDir))
             }
         }

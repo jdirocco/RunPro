@@ -108,6 +108,17 @@ Durante la corsa RunPro scrive un giornale in `files/journals/<id corsa>.journal
 su disco e lo chiude prima di inviarlo al telefono. In caso di errore di scrittura il file rimane per il recupero;
 la corsa non viene considerata salvata correttamente.
 
+**Recupero dopo un arresto (#199).** Se forzi l'arresto durante una corsa e riapri RunPro senza riavviare
+l'orologio, la schermata fissa **Interrupted run** offre **Resume run** (riprendi la stessa corsa, ancora
+in pausa se lo era) e **Save and finish** (salva fino all'ultimo istante rimasto nel giornale e invia
+al telefono quando disponibile). Non avviare un'altra corsa prima di scegliere. Dopo un riavvio
+dell'orologio, o per i vecchi giornali senza identificatore di avvio, RunPro salva automaticamente:
+la corsa compare in **Cronologia** senza aggiungere il tempo passato a orologio spento. Se il sistema
+chiude soltanto il processo e riavvia il servizio nello stesso avvio dell'orologio, RunPro riprende
+automaticamente. Un errore di recupero conserva il giornale e viene mostrato: riapri l'app per riprovare.
+Le verifiche sull'orologio sono F3/F4 in `docs/FIELD_TESTING.md`; i test automatici non sono risultati
+misurati sul dispositivo.
+
 Sull'orologio una corsa resta salvata finché il telefono non conferma di averla ricevuta; se il telefono è lontano
 la manda appena torna raggiungibile o quando riapri RunPro. La prova completa è la F8 in `docs/FIELD_TESTING.md`.
 

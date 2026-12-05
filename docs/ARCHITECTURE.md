@@ -53,7 +53,7 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   It owns the engine. The UI binds to it and only reads `StateFlow`s. The decisions are pure Kotlin in
   `:core:recording` (`service` package, ADR 0030): `ServicePermissions` picks only the service types whose
   permissions are granted (fewer from the background), `ServiceStartPolicy` maps start commands, and a
-  `START_STICKY` restart (null intent) goes to `RunRecovery` (#9). The service supplies the journal
+  `START_STICKY` restart (null intent) and idle startup bind scan through `WatchRunRecovery` (ADR 0034). The service supplies the journal
   directory (`files/journals`) and Android boot clock; the core creates one file per run on Start.
   `BatteryGuidance` lists the battery
   settings the setup screen asks the runner to change (battery optimisation, exempted with adb because the
@@ -231,9 +231,13 @@ At startup, `JournalRecovery.scan(directory)` finds unfinished `.journal` files 
 `JournalRecovery.restore(file)` rebuilds state and saves with `StopReason.RECOVERY` at the latest retained
 time. A service restart that verifies the same boot and run ownership can instead select
 `RecoveryMode.RESUME_SAME_BOOT`, retaining Running/Paused state and appending after the valid prefix.
-After reboot or when boot continuity is unknown, offer to save; never compare timestamps across boots.
+After reboot or when boot continuity is unknown, automatically save; never compare timestamps across boots.
 Unknown records are refused, completed journals are not reopened, and recovery never deletes a file.
-The Android service/startup adapter follows in #10/#11; policy and evidence are in ADR 0007.
+The watch adapter commits each journal's boot count before Start, scans on idle bind/new-run requests
+and sticky restarts, and offers a fixed Resume / Save choice on same-boot manual launch. Sticky restarts
+auto-resume; different/unknown boots auto-save and request phone sync. `RecordingEngine.restore` performs
+idle-only session replacement on its worker without replacing the state flow. Policy and evidence:
+ADRs 0007 and 0034.
 
 ## Health Services exercise (`:core:recording` exercise / `:wear` health)
 
