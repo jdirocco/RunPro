@@ -241,6 +241,15 @@ internal fun ListScreen(
 internal fun ScalingLazyListScope.permissionItems(setup: SetupState, actions: SetupActions) {
     val readiness = setup.readiness
     if (readiness.missingForeground.isNotEmpty()) {
+        if (RunPermission.NOTIFICATIONS in readiness.missingForeground) {
+            item {
+                ResourceBanner(
+                    stringResource(R.string.setup_notifications_warning),
+                    critical = false,
+                    compact = true
+                )
+            }
+        }
         item { Paragraph(stringResource(R.string.setup_permissions_intro)) }
         readiness.missingForeground.forEach { permission ->
             item { Paragraph(stringResource(permissionText(permission))) }

@@ -152,7 +152,7 @@ Puoi anche cambiarli da **Impostazioni → App → RunPro → Autorizzazioni**:
 | Sensori del corpo / Frequenza cardiaca | Consenti | Niente battito dal polso |
 | Attività fisica | Consenti | Niente cadenza |
 | Dispositivi nelle vicinanze (Bluetooth) | Consenti | Niente fascia cardio né footpod |
-| Notifiche | Consenti | La corsa continua, ma senza notifica né icona sul quadrante |
+| Notifiche | Consenti | La corsa continua, ma Wear OS non può mostrare l'Ongoing Activity per mantenere la corsa in primo piano e l'orologio può tornare al quadrante |
 
 La posizione "sempre" viene chiesta dopo le altre, con una schermata a parte. Se scegli **Non ora**,
 RunPro lo richiede al prossimo avvio. Basta uno tra posizione, battito e attività fisica per avviare una corsa.
@@ -180,7 +180,7 @@ può leggere dall'app: RunPro te la ricorda finché non tocchi **Fatto, controll
 
 **La Home.** Un cerchio diviso in quattro spicchi, senza scorrimento: **Allenamenti** (in alto),
 **Sensori** (a destra), **Cronologia** (in basso) e **Impostazioni** (a sinistra), con **Corsa libera** al
-centro. Finché manca qualche controllo iniziale (batteria, posizione in background) compare un pallino
+centro. Finché manca qualche controllo iniziale (permessi come Notifiche, batteria, posizione in background) compare un pallino
 giallo in alto che lo apre. Lo scorrimento orizzontale non fa più uscire dall'app: per tornare indietro
 usa il tasto inferiore dell'orologio.
 
@@ -319,7 +319,8 @@ mantengono lo sfondo del tema; quelli del **Giro** hanno sfondo blu, del **Giro 
 ambra, anche quando il valore è sconosciuto. Le etichette riportano comunque l’ambito.
 
 Prima di correre, apri **Impostazioni**: scegli il **Tema** (**Scuro** su sfondo nero,
-predefinito per OLED, oppure **Chiaro** su sfondo bianco per correre in pieno sole), unità metriche
+predefinito per OLED, oppure **Chiaro** su sfondo bianco per correre in pieno sole), **Tieni schermo acceso**
+(mantiene lo schermo sveglio durante la preparazione e la corsa quando Always On Display è spento, con maggior consumo di batteria), unità metriche
 (km, min/km, kg) o imperiali (mi, min/mi, lb), frequenza cardiaca massima, FC soglia (LTHR), FC a
 riposo, passo soglia, peso, **Zone e avvisi**, pausa automatica, conto alla rovescia e
 traccia di debug. Per i valori del profilo usa **Aumenta/Diminuisci**, poi **Salva**; **Annulla** scarta la
@@ -451,13 +452,16 @@ minuto per non segnare lo schermo. Tocca o alza il polso per tornare alla scherm
 pagina dati. Fuori da una corsa RunPro lascia lo schermo al quadrante. Durante la corsa l'icona di RunPro
 sul quadrante (Ongoing Activity) riporta sempre alla corsa.
 
-**Senza Always On Display (Mostra ultima app).** Se tieni **Always On Display** spento, One UI Watch torna
+**Senza Always On Display (Mostra ultima app / Tieni schermo acceso).** Controlla prima che il permesso
+**Notifiche** sia attivo (altrimenti compare il pallino giallo sulla Home e l'Ongoing Activity di Wear OS
+non può mantenere la corsa in primo piano, #198). Se tieni **Always On Display** spento, One UI Watch torna
 al quadrante dopo il timeout di **Mostra ultima app** allo spegnimento dello schermo (sul Galaxy Watch 5
 Pro il valore predefinito è 20 secondi, #175). La registrazione continua normalmente e l'icona di RunPro sul
 quadrante (Ongoing Activity) riporta subito alla corsa; se vuoi ritrovare direttamente RunPro ogni volta
 che riattivi lo schermo senza accendere Always On Display, imposta **Impostazioni → Display → Mostra
-ultima app → Entro 1 ora** (in inglese **Settings → Display → Show last app → Within 1 hour**), oppure
-attiva **Impostazioni → Display → Always On Display**.
+ultima app → Entro 1 ora** (in inglese **Settings → Display → Show last app → Within 1 hour**), attiva
+**Impostazioni → Display → Always On Display**, oppure attiva **Impostazioni → Tieni schermo acceso** in
+RunPro (consuma più batteria).
 
 **Riquadro (tile) "Avvia una corsa".** Aggiungilo dal quadrante: scorri a destra fino in fondo, tocca
 **+** e scegli **Avvia una corsa** di RunPro. Senza corsa mostra **Preparati**: un tocco apre RunPro e
@@ -493,7 +497,7 @@ Segui `docs/FIELD_TESTING.md`. In breve:
 | La fascia è associata ma il battito resta del polso | Permesso **Dispositivi nelle vicinanze** mancante o Bluetooth spento; guarda **Diagnostica** (stato del collegamento) o `adb logcat -s RunProBle` |
 | Nel log `disconnect status=5` subito dopo `bond=BONDED` | La fascia era abbinata nelle impostazioni Bluetooth dell'orologio e ha perso le chiavi: RunPro toglie da sé il vecchio abbinamento al primo errore (`removed the stale bond`). Se il log dice `cannot remove the stale bond`, dimentica la fascia in **Impostazioni → Connessioni → Bluetooth** |
 | La registrazione si interrompe a schermo spento | RunPro è tra le app in sospensione (punto 7, Batteria) |
-| Con Always On Display spento l'orologio torna al quadrante durante la corsa | È il timeout di **Mostra ultima app** (20 s predefiniti): imposta **Impostazioni → Display → Mostra ultima app → Entro 1 ora** oppure attiva **Always On Display** (punto 7, *Schermo sempre acceso*). La corsa continua e l'icona sul quadrante riporta a RunPro |
+| Con Always On Display spento l'orologio torna al quadrante durante la corsa | Verifica che il permesso **Notifiche** sia concesso (serve per l'Ongoing Activity, #198), poi imposta **Impostazioni → Display → Mostra ultima app → Entro 1 ora**, attiva **Always On Display**, oppure attiva **Impostazioni → Tieni schermo acceso** in RunPro (punto 7, *Schermo sempre acceso*). La corsa continua e l'icona sul quadrante riporta a RunPro |
 
 ## 10. A fine sessione di sviluppo
 

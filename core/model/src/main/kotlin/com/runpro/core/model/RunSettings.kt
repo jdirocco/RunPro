@@ -73,7 +73,8 @@ data class RunSettings(
     val hrZoneMethod: HrZoneMethod = HrZoneMethod.MAX_HR,
     val alerts: AlertSettings = AlertSettings(),
     val sourcePriorities: SourcePriorities = SourcePriorities(),
-    val theme: DisplayTheme = DisplayTheme.DARK
+    val theme: DisplayTheme = DisplayTheme.DARK,
+    val keepScreenOn: Boolean = false
 ) {
     init {
         require(countdownSeconds in 0..MAX_COUNTDOWN_SECONDS)

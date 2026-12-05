@@ -9,11 +9,13 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -84,9 +86,13 @@ class MainActivity : ComponentActivity() {
     )
     private var battery by mutableStateOf<StateFlow<BatteryUse?>>(MutableStateFlow(null))
     private var ambient by mutableStateOf<AmbientDisplay?>(null)
+    private var pendingAmbient: AmbientLifecycleObserver.AmbientDetails? = null
     private var bound = false
     private var resumed = false
     private var getReadyFromTile = false
+
+    /** Internal for tests: Robolectric's ShadowActivity does not expose moveTaskToBack calls. */
+    internal var moveToBack: () -> Boolean = { moveTaskToBack(true) }
     private var backgroundLocationSkipped by mutableStateOf(false)
     private var strapPaired by mutableStateOf(false)
     private var showingSettings by mutableStateOf(false)
@@ -110,6 +116,10 @@ class MainActivity : ComponentActivity() {
                 diagnostics = it.diagnostics
                 battery = it.battery
                 bound = true
+                pendingAmbient?.let { details ->
+                    pendingAmbient = null
+                    applyEnterAmbient(details)
+                }
                 getReadyIfAsked()
             }
         }
@@ -127,15 +137,11 @@ class MainActivity : ComponentActivity() {
     /** Internal for tests: Robolectric has no Wear shared library, so no observer calls it there. */
     internal val ambientCallback = object : AmbientLifecycleObserver.AmbientLifecycleCallback {
         override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
-            if (!AmbientRefresh.staysInAmbient(runState.value.phase)) {
-                // No run: the watch face is the cheaper always-on screen.
-                moveTaskToBack(true)
+            if (!bound) {
+                pendingAmbient = ambientDetails
                 return
             }
-            ambient = AmbientDisplay(
-                burnInProtection = ambientDetails.burnInProtectionRequired,
-                lowBit = ambientDetails.deviceHasLowBitAmbient
-            )
+            applyEnterAmbient(ambientDetails)
         }
 
         override fun onUpdateAmbient() {
@@ -143,8 +149,21 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onExitAmbient() {
+            pendingAmbient = null
             ambient = null
         }
+    }
+
+    private fun applyEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
+        if (!AmbientRefresh.staysInAmbient(runState.value.phase)) {
+            // No run: the watch face is the cheaper always-on screen.
+            moveToBack()
+            return
+        }
+        ambient = AmbientDisplay(
+            burnInProtection = ambientDetails.burnInProtectionRequired,
+            lowBit = ambientDetails.deviceHasLowBitAmbient
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -161,6 +180,7 @@ class MainActivity : ComponentActivity() {
         // Runs waiting for the phone are sent again whenever the app opens (#30).
         PhoneSync.request(this)
         setContent {
+            KeepScreenOnEffect(runState)
             // The interactive screens keep their saved state (data page, stop confirmation) across ambient.
             val saved = rememberSaveableStateHolder()
             val display = ambient
@@ -225,6 +245,23 @@ class MainActivity : ComponentActivity() {
             // Like the Free run button of Home: a workout is started from its preview only (#153).
             selectWorkout(null)
             send(ServiceCommand.PREPARE)
+        }
+    }
+
+    @Composable
+    private fun KeepScreenOnEffect(stateFlow: StateFlow<RunState>) {
+        val currentRun by stateFlow.collectAsState()
+        val keepScreenOn = ServiceStartPolicy.needsForeground(currentRun.phase) &&
+            currentRun.workoutSettings.runSettings.keepScreenOn
+        DisposableEffect(keepScreenOn) {
+            if (keepScreenOn) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+            onDispose {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
         }
     }
 
@@ -384,6 +421,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        pendingAmbient = null
+        bound = false
         unbindService(connection)
         super.onStop()
     }

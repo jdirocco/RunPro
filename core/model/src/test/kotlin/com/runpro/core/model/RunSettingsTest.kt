@@ -15,13 +15,15 @@ class RunSettingsTest {
         assertEquals(DisplayTheme.DARK, old.runSettings.theme)
         assertFalse(old.runSettings.autoPause)
         assertFalse(old.runSettings.debugTrace)
+        assertFalse(old.runSettings.keepScreenOn)
         val settings = RunSettings(
             DisplayUnits.IMPERIAL,
             UserProfile(190, 50, 72.5),
             true,
             5,
             true,
-            theme = DisplayTheme.LIGHT
+            theme = DisplayTheme.LIGHT,
+            keepScreenOn = true
         )
         assertEquals(
             settings,
@@ -32,10 +34,11 @@ class RunSettingsTest {
     }
 
     @Test
-    fun `legacy settings json without theme defaults to dark`() {
+    fun `legacy settings json without theme or keepScreenOn uses safe defaults`() {
         val legacy = """{"units":"METRIC","autoPause":false}"""
         val decoded = WorkoutJson.json.decodeFromString<RunSettings>(legacy)
         assertEquals(DisplayTheme.DARK, decoded.theme)
+        assertFalse(decoded.keepScreenOn)
     }
 
     @Test

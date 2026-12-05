@@ -33,7 +33,8 @@ class SettingsTest {
                     true,
                     5,
                     true,
-                    theme = DisplayTheme.LIGHT
+                    theme = DisplayTheme.LIGHT,
+                    keepScreenOn = true
                 )
             )
         WorkoutPreferences.save(app, settings)

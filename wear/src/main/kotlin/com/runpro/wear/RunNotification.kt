@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.wear.ongoing.OngoingActivity
@@ -42,12 +43,14 @@ class RunNotification(private val context: Context) {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val title = context.getString(R.string.app_name)
         val text = context.getString(phaseText(state.phase))
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.app_name))
+            .setContentTitle(title)
             .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -55,7 +58,10 @@ class RunNotification(private val context: Context) {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         OngoingActivity.Builder(context, NOTIFICATION_ID, builder)
             .setStaticIcon(R.drawable.ic_notification)
+            .setAnimatedIcon(R.drawable.ic_notification)
             .setTouchIntent(touch)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setTitle(title)
             .setStatus(status(state, text))
             .build()
             .apply(context)
@@ -66,6 +72,8 @@ class RunNotification(private val context: Context) {
     fun update(state: RunState) {
         if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
             manager.notify(NOTIFICATION_ID, build(state))
+        } else {
+            Log.w(TAG, "notifications disabled; OngoingActivity cannot be updated")
         }
     }
 
@@ -79,6 +87,7 @@ class RunNotification(private val context: Context) {
         }
         return Status.Builder()
             .addTemplate("#text# · #timer#")
+            .addTemplate("#timer#")
             .addPart("text", Status.TextPart(text))
             .addPart("timer", stopwatch)
             .build()
@@ -92,6 +101,7 @@ class RunNotification(private val context: Context) {
     }
 
     companion object {
+        private const val TAG = "RunNotification"
         const val CHANNEL_ID = "run"
         const val NOTIFICATION_ID = 1
     }

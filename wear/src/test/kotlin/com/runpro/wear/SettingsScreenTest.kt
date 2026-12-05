@@ -118,6 +118,16 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `keep screen on setting toggles on and off`() {
+        var settings by mutableStateOf(RunSettings())
+        compose.setContent { SettingsScreen(settings, { settings = it }, {}) }
+        compose.browseTo("Keep screen on: Off").assertIsDisplayed().performClick()
+        assertTrue(settings.keepScreenOn)
+        compose.browseTo("Keep screen on: On").assertIsDisplayed().performClick()
+        assertEquals(false, settings.keepScreenOn)
+    }
+
+    @Test
     fun `countdown starts exactly once after expiry and can be cancelled`() {
         var starts = 0
         compose.mainClock.autoAdvance = false

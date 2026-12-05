@@ -124,7 +124,10 @@ command until the exemption is in place. Also check that RunPro is not in Samsun
 (Galaxy Wearable on the phone, and the phone's own battery settings if the phone app is installed); see
 the Italian guide, section 7.
 
-## Keeping RunPro on screen (Always On Display / Show last app)
+## Keeping RunPro on screen (Always On Display / Show last app / Keep screen on)
+
+Make sure **Notifications** (`POST_NOTIFICATIONS`) is granted on the watch: without it Wear OS cannot
+attach the workout **Ongoing Activity**, and the Home screen shows the setup warning dot until it is allowed (#198).
 
 When **Always On Display** is off (`ambient_enabled = 0`), One UI Watch returns to the watch face once
 the **Show last app** timeout expires after screen-off (default 20 s on Galaxy Watch 5 Pro,
@@ -132,9 +135,11 @@ the **Show last app** timeout expires after screen-off (default 20 s on Galaxy W
 chip on the watch face brings RunPro back, but to return directly to RunPro on every wrist raise either:
 
 - Set **Settings → Display → Show last app → Within 1 hour** (menu wording varies with One UI Watch
-  versions), or
+  versions),
 - Enable **Settings → Display → Always On Display** so RunPro stays visible in low-power ambient mode
-  during a run.
+  during a run, or
+- Enable RunPro's **Settings → Keep screen on** (`FLAG_KEEP_SCREEN_ON`) during warm-up and active runs
+  (uses more battery).
 
 ## Emulator test (Health Services, issue #11)
 
@@ -166,7 +171,7 @@ the watch is also connected, so the test does not run on them.
 | SDK or Java build error | Check Java 21, SDK location, licenses, and the packages above; run `./rp check` for diagnostics. |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed app uses a different signing key. Use the original key; do not uninstall or clear data if the watch contains workouts that still need exporting. |
 | `INSTALL_FAILED_INSUFFICIENT_STORAGE` | Free unrelated storage and retry. Preserve RunPro data and unexported workouts. |
-| Watch returns to watch face mid-run (AOD off) | Set **Settings → Display → Show last app → Within 1 hour**, or enable **Always On Display**. Recording continues and the Ongoing Activity chip reopens RunPro. |
+| Watch returns to watch face mid-run (AOD off) | Grant **Notifications** (`POST_NOTIFICATIONS`) so Wear OS Ongoing Activity stays active (#198); set **Settings → Display → Show last app → Within 1 hour**, enable **Always On Display**, or turn on RunPro's **Settings → Keep screen on**. Recording continues and the Ongoing Activity chip reopens RunPro. |
 
 After development, disconnect with `adb disconnect SERIAL` and disable Wireless debugging on the watch.
 Disable the development Wi-Fi override before measuring field-test battery use.

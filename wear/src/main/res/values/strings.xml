@@ -71,7 +71,8 @@
     <string name="permission_heart_rate">Heart rate from the watch</string>
     <string name="permission_activity">Physical activity, for cadence</string>
     <string name="permission_bluetooth">Nearby devices, for straps and footpods</string>
-    <string name="permission_notifications">Notifications, to show the run</string>
+    <string name="permission_notifications">Notifications, for Wear OS Ongoing Activity to keep the run in the foreground</string>
+    <string name="setup_notifications_warning">Notifications are off: Wear OS Ongoing Activity cannot keep the run in the foreground and the watch may return to the watch face.</string>
     <string name="setup_allow">Allow</string>
     <string name="setup_background_location">Allow location all the time, so GPS keeps working if the watch restarts RunPro during a run.</string>
     <string name="setup_allow_all_the_time">Allow all the time</string>
@@ -173,6 +174,8 @@
     <string name="settings_theme">Theme: %1$s</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_light">Light</string>
+    <string name="settings_keep_screen_on">Keep screen on: %1$s</string>
+    <string name="settings_keep_screen_on_note">Keeps the screen awake during warm-up and active runs when Always On Display is off (uses more battery).</string>
     <string name="settings_max_hr">Max HR: %1$s</string>
     <string name="settings_resting_hr">Resting HR: %1$s</string>
     <string name="settings_weight">Weight: %1$s</string>

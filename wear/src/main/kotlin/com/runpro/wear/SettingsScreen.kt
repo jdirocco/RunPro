@@ -46,6 +46,7 @@ internal fun SettingsScreen(
                     close = close,
                     notes = listOf(
                         stringResource(R.string.settings_next_run),
+                        stringResource(R.string.settings_keep_screen_on_note),
                         stringResource(R.string.settings_auto_pause_note),
                         stringResource(R.string.settings_trace_note)
                     )
@@ -69,6 +70,13 @@ private fun settingsChoices(
     add(
         MenuChoice(stringResource(R.string.settings_theme, themeName)) {
             update(settings.copy(theme = if (dark) DisplayTheme.LIGHT else DisplayTheme.DARK))
+        }
+    )
+    add(
+        MenuChoice(
+            stringResource(R.string.settings_keep_screen_on, onOff(settings.keepScreenOn))
+        ) {
+            update(settings.copy(keepScreenOn = !settings.keepScreenOn))
         }
     )
     val metric = settings.units == DisplayUnits.METRIC
