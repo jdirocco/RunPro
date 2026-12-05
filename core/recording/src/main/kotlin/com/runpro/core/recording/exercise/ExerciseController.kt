@@ -64,6 +64,15 @@ class ExerciseController(
         publish()
     }
 
+    /** After a recovered SAVE, end only a surviving exercise owned by RunPro. Never touches a live run. */
+    fun finishRecoveredExercise() = synchronized(lock) {
+        if (runPhase == RunPhase.IDLE || runPhase == RunPhase.STOPPED) {
+            session.want(RunPhase.STOPPED, finishRecovered = true)
+            advance()
+            publish()
+        }
+    }
+
     private fun newSession() {
         if (session.registered) port.clearListener()
         session = ExerciseSession(id)

@@ -30,8 +30,8 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
 |---|---|---|
 | F1 | 30 min easy run, strap + GPS | No HR gaps > 10 s, distance vs known route |
 | F2 | Strap dropout: take the strap off for 60 s mid-run, put it back | Switch to wrist HR, return to strap < 10 s |
-| F3 | Force stop the app during a run (Settings → Apps → Force stop), reopen | Run restored, ≤ 5 s lost |
-| F4 | Reboot the watch during a run | Run restored after reboot |
+| F3 | Force stop the app during a run (Settings → Apps → Force stop), reopen | Fixed Resume / Save prompt; Resume retains run and ≤ 5 s lost; Save appears in History and queues sync |
+| F4 | Reboot the watch during a run | Interrupted run auto-saved at last retained time, visible in History and queued for phone sync |
 | F5 | 2–3 h long run | Battery %/h (summary and sensor log, #26), no drops, file exported |
 | F6 | Track or treadmill with footpod | Footpod distance vs GPS vs real |
 | F14 | Run with a Stryd (#21, see below) | Power on the data screen and in the FIT; RunPro distance within 1 % of the Stryd app |
@@ -43,6 +43,26 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
 | F12 | Screen off (#108): 10 min walk or run with watch GPS and wrist HR only, wrist down so the screen stays off for at least 3 min at a time | Continuous track, distance, HR and cadence in the FIT and on Strava, including the screen-off stretches |
 | F13 | Fused location near buildings (#96, see below) | GPS ready during warm-up where Health Services stays acquiring; no distance while standing; switch events; battery %/h |
 | F9 | Start a workout in Gear Tracker (or another Health Services app), then a RunPro run; during it start a workout in the other app again | RunPro takes over at its start; when the other app takes over, the run keeps recording (timer, strap) without wrist HR and GPS, and the log shows it |
+
+## Crash and force-stop recovery (F3/F4, #199)
+
+1. Record for a few minutes, note distance/time/run id, force-stop RunPro and reopen it without rebooting.
+   Check the fixed **Interrupted run** screen shows **Resume run** and **Save and finish**, with no
+   scrolling or fresh run replacing it. Resume must keep the original run id, distance and settings;
+   a paused run stays paused. If Health Services kept RunPro's exercise, it is adopted. Complete the run
+   and verify one start/stop in the journal and one FIT/History entry.
+2. Repeat, choosing **Save and finish**. The stop must be at the latest retained timestamp rather than
+   the reopen time. With the phone out of range, History must still show the run and its journal must
+   remain; bring the phone back and verify the existing F8 sync/ack flow.
+3. For F4, reboot during a run and launch RunPro. It must save the retained run automatically without
+   offering Resume across boots. Check History and subsequent phone sync; reboot downtime must not be
+   added to the run. Journals from builds without a boot marker also save automatically.
+4. Separately exercise system process death (without force-stop) during a run. A `START_STICKY` restart
+   in the same boot must resume automatically without a new start tap, using only the foreground types
+   allowed from the background. Inspect `RecordingService` / `RunRecovery` and sensor logs for errors.
+
+These are owner procedures awaiting physical results. The committed #199 trace is a synthetic
+reconstruction, not evidence that these device checks have passed.
 
 ## Auto-lap and interval check (F9)
 

@@ -51,7 +51,12 @@ class RecordingEngine(
     private val scope = CoroutineScope(
         SupervisorJob() + (dispatcher ?: requireNotNull(ownExecutor).asCoroutineDispatcher())
     )
-    private val inputs = Channel<EngineInput>(Channel.UNLIMITED)
+    private sealed interface Request {
+        data class Input(val value: EngineInput) : Request
+        data class Restore(val factory: () -> RecordingSession) : Request
+    }
+
+    private val inputs = Channel<Request>(Channel.UNLIMITED)
     private val mutableState = MutableStateFlow(RunState())
     private val mutableFailure = MutableStateFlow<Throwable?>(null)
 
@@ -65,7 +70,15 @@ class RecordingEngine(
     }
 
     /** Queues [input] without waiting. Returns false after [close] or a processing failure. */
-    fun submit(input: EngineInput): Boolean = inputs.trySend(input).isSuccess
+    fun submit(input: EngineInput): Boolean = inputs.trySend(Request.Input(input)).isSuccess
+
+    /**
+     * Restores into an idle engine on its worker, retaining the state flow and input ordering (R2/R6).
+     * The caller verifies boot continuity and exclusive journal ownership. Active/stopped runs reject
+     * replacement; a restore factory failure is reported through [failure], like the initial factory.
+     */
+    fun restore(factory: () -> RecordingSession): Boolean =
+        inputs.trySend(Request.Restore(factory)).isSuccess
 
     /** Stops processing; queued inputs that were not processed yet are dropped. */
     override fun close() {
@@ -107,24 +120,38 @@ class RecordingEngine(
         }
     }
 
-    private fun process(input: EngineInput, recording: RecordingSession): RecordingSession = when {
-        input == EngineInput.Reset && recording.state.phase == RunPhase.STOPPED -> {
-            recording.close()
-            sessionFactory()
+    private fun process(request: Request, recording: RecordingSession): RecordingSession =
+        when (request) {
+            is Request.Input -> processInput(request.value, recording)
+
+            is Request.Restore -> if (recording.state.phase == RunPhase.IDLE) {
+                val restored = request.factory()
+                recording.close()
+                restored
+            } else {
+                recording
+            }
         }
 
-        input == EngineInput.Reset &&
-            recording.state.phase == RunPhase.PREPARING &&
-            recording.failure != null -> {
-            recording.abort()
-            sessionFactory()
-        }
+    private fun processInput(input: EngineInput, recording: RecordingSession): RecordingSession =
+        when {
+            input == EngineInput.Reset && recording.state.phase == RunPhase.STOPPED -> {
+                recording.close()
+                sessionFactory()
+            }
 
-        else -> {
-            recording.handle(input)
-            recording
+            input == EngineInput.Reset &&
+                recording.state.phase == RunPhase.PREPARING &&
+                recording.failure != null -> {
+                recording.abort()
+                sessionFactory()
+            }
+
+            else -> {
+                recording.handle(input)
+                recording
+            }
         }
-    }
 
     companion object {
         const val THREAD_NAME = "runpro-recording"

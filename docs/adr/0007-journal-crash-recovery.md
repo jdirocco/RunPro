@@ -10,6 +10,13 @@ must restore the same run after process death, retain pauses, laps and totals, a
 without duplicating records. Monotonic timestamps are comparable only within a boot. The foreground
 service and its Android startup wiring are separate tasks (#10/#11).
 
+## Android startup policy update (#199)
+
+ADR 0034 wires this infrastructure into the watch: sticky restarts automatically resume a verified
+same-boot run; manual same-boot launches offer Resume / Save; different or unknown boots automatically
+save. This supersedes the earlier requirement to offer SAVE after reboot. Journal reconstruction,
+retention and the prohibition on cross-boot timestamp comparisons remain unchanged.
+
 ## Decision
 
 - Add an API dependency from `:core:recording` to `:core:journal`, without new external dependencies.

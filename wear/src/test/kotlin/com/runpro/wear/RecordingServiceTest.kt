@@ -11,7 +11,6 @@ import com.runpro.core.model.RunSettings
 import com.runpro.core.model.UserProfile
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.recording.RunPhase
-import com.runpro.core.recording.service.RunRecovery
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.core.recording.service.WarmUpTimeout
 import com.runpro.wear.sync.WatchStorage
@@ -67,7 +66,10 @@ class RecordingServiceTest {
     private fun RecordingService.awaitPhase(phase: RunPhase) {
         val binder = onBind(null) as RecordingService.LocalBinder
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-        while (binder.state.value.phase != phase && System.nanoTime() < deadline) Thread.sleep(10)
+        while (binder.state.value.phase != phase && System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(10)
+        }
         assertEquals(phase, binder.state.value.phase)
         Thread.sleep(50)
         ShadowLooper.idleMainLooper()
@@ -280,42 +282,15 @@ class RecordingServiceTest {
     }
 
     @Test
-    fun `a sticky restart asks the recovery and keeps the foreground when the run is restored`() {
-        grantAll()
-        val service = service().get()
-        var asked = false
-        service.useRecovery(RunRecovery { _, _ -> true.also { asked = true } })
-
-        val result = service.onStartCommand(null, Service.START_FLAG_RETRY, 1)
-
-        assertEquals(Service.START_STICKY, result)
-        assertTrue(asked)
-        assertNotNull(shadowOf(service).lastForegroundNotification)
-        assertFalse(shadowOf(service).isStoppedBySelf)
-    }
-
-    @Test
-    fun `a sticky restart from the background drops location without background location`() {
-        grantAll()
-        val service = service().get()
-        service.useRecovery(RunRecovery { _, _ -> true })
-
-        service.onStartCommand(null, 0, 1)
-
-        assertEquals(
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH or
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
-            service.foregroundServiceType
-        )
-    }
-
-    @Test
     fun `a sticky restart with nothing to restore stops the service`() {
         grantAll()
         val service = service().get()
-
         service.onStartCommand(null, 0, 1)
-
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!shadowOf(service).isStoppedBySelf && System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(10)
+        }
         assertTrue(shadowOf(service).isStoppedBySelf)
         assertTrue(shadowOf(service).isForegroundStopped)
     }

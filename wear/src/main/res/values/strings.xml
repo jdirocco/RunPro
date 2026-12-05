@@ -394,4 +394,11 @@
     <string name="data_scope_lap">Lap</string>
     <string name="data_scope_previous_lap">Prev lap</string>
     <string name="data_scope_split">Split</string>
+    <string name="recovery_title">Interrupted run</string>
+    <string name="recovery_retained">Your journal is retained</string>
+    <string name="recovery_resume">Resume run</string>
+    <string name="recovery_save">Save and finish</string>
+    <string name="recovery_checking">Checking saved runs…</string>
+    <string name="recovery_restoring">Restoring your run…</string>
+    <string name="recovery_failed">Recovery failed. Your journal is retained. Reopen RunPro to retry.</string>
 </resources>

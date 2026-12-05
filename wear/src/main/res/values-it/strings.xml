@@ -397,4 +397,11 @@
     <string name="data_scope_lap">Giro</string>
     <string name="data_scope_previous_lap">Giro prec.</string>
     <string name="data_scope_split">Intermedio</string>
+    <string name="recovery_title">Corsa interrotta</string>
+    <string name="recovery_retained">Il giornale è conservato</string>
+    <string name="recovery_resume">Riprendi corsa</string>
+    <string name="recovery_save">Salva e termina</string>
+    <string name="recovery_checking">Controllo corse salvate…</string>
+    <string name="recovery_restoring">Recupero della corsa…</string>
+    <string name="recovery_failed">Recupero fallito. Il giornale è conservato. Riapri RunPro per riprovare.</string>
 </resources>

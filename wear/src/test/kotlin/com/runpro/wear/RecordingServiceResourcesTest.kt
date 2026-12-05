@@ -177,13 +177,14 @@ class RecordingServiceResourcesTest {
     }
 
     @Test
-    fun `journal creation failures use the existing error flow and do not start`() {
+    fun `blocked journal directory fails startup recovery without starting or claiming save`() {
         WatchStorage.journals(app).writeText("Blocked journal directory")
         create()
         command(ServiceCommand.START)
         await { binder.failure.value != null }
-        assertTrue(binder.state.value.journalFailed)
-        assertEquals(RunPhase.PREPARING, binder.state.value.phase)
+        assertNotNull(binder.recovery.value.problem)
+        assertEquals(RunPhase.IDLE, binder.state.value.phase)
+        assertFalse(binder.state.value.journalFailed)
         assertFalse(binder.state.value.journalSaved)
         assertNull(binder.state.value.run)
     }

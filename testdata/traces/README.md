@@ -38,6 +38,12 @@ were not attached to the issue. Keep this fixture separate from the generated tr
 the parser and `BleSamples` before replaying into a real journal and verified FIT export. The watch
 readings pass through unchanged. Correct pod cadence is 170–182 steps/min.
 
+`2026-12-05-force-stop-recovery.jsonl.gz` is a synthetic reconstruction of #199, **not a watch
+recording**: 35 minutes of watch distance/speed at 3.333 m/s, ending at the reported 7 km. All sensor
+values and timestamps are invented; the original 1,056,927-byte journal was not attached. The kill is
+injected by `RecordingServiceRecoveryTest` after replay, without RunStopped. The test checks the actual
+Android service startup paths, retained journal bytes/totals and verified FIT/History/phone-sync wiring.
+
 ## Golden totals
 
 `golden/<trace>.json` pins what the recording engine makes of a trace: the runner commands given during

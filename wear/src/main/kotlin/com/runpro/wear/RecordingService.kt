@@ -22,8 +22,10 @@ import com.runpro.core.model.SensorListener
 import com.runpro.core.model.StopReason
 import com.runpro.core.model.Timestamp
 import com.runpro.core.recording.EngineInput
+import com.runpro.core.recording.JournalRecovery
 import com.runpro.core.recording.RecordingEngine
 import com.runpro.core.recording.RecordingSession
+import com.runpro.core.recording.RecoveryMode
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.exercise.ExerciseController
@@ -34,7 +36,6 @@ import com.runpro.core.recording.imu.ImuStatus
 import com.runpro.core.recording.location.FusedLocationController
 import com.runpro.core.recording.location.LocationStatus
 import com.runpro.core.recording.service.BatteryUse
-import com.runpro.core.recording.service.RunRecovery
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.core.recording.service.ServiceStartPolicy
 import com.runpro.core.recording.service.ServiceStartPolicy.Decision
@@ -65,7 +66,7 @@ import kotlinx.coroutines.flow.StateFlow
  * - [ForegroundController] requests only the service types whose permissions are granted, so
  *   `startForeground` cannot throw and take the run down.
  * - `START_STICKY`: when the system kills the process during a run it recreates the service with a null
- *   intent, and [RunRecovery] restores the run (the journal implementation is #9).
+ *   intent, and [JournalRecovery] restores the run after verifying boot continuity.
  * - The Health Services exercise follows the phases of the engine ([ExerciseController.follow], #11) and
  *   its samples go to the engine. A refused or lost exercise never pauses or stops the run (R4).
  * - Paired BLE sensors ([WatchBle], #17) connect on their own thread from the warm-up to the stop; their
@@ -89,6 +90,7 @@ import kotlinx.coroutines.flow.StateFlow
  * - The UI binds to it and only reads [LocalBinder.state], [LocalBinder.exercise], [LocalBinder.location],
  *   [LocalBinder.diagnostics] and [LocalBinder.battery].
  */
+@Suppress("TooManyFunctions") // Thin lifecycle adapters; policy is in WatchRunRecovery.
 class RecordingService : Service() {
     private lateinit var engine: RecordingEngine
     private val main = Handler(Looper.getMainLooper())
@@ -115,11 +117,10 @@ class RecordingService : Service() {
 
     private lateinit var runBattery: RunBattery
 
+    internal var requestPhoneSync: () -> Unit = { PhoneSync.request(this) }
+
     internal var createSession: () -> RecordingSession = {
-        RecordingSession.create(
-            WatchStorage.journals(this).toPath(),
-            SystemClock::elapsedRealtimeNanos
-        )
+        recovery.createSession()
     }
     internal var createExercise: () -> ExerciseController = {
         HealthServicesExercise.create(this, ::now)
@@ -143,7 +144,7 @@ class RecordingService : Service() {
 
     /** The IMU setting of the current run, read when it starts (or is restored). */
     @Volatile private var imuMode = ImuMode.OFF
-    private var recovery: RunRecovery = RunRecovery.NONE
+    private lateinit var recovery: WatchRunRecovery
 
     /** A run was started or restored; the engine may not have processed the start yet. */
     @Volatile private var requestedRun = false
@@ -155,6 +156,10 @@ class RecordingService : Service() {
     inner class LocalBinder : Binder() {
         val state: StateFlow<RunState> get() = engine.state
         val failure: StateFlow<Throwable?> get() = engine.failure
+        internal val recovery: StateFlow<RunRecoveryState>
+            get() = this@RecordingService.recovery.state
+
+        internal fun recoverRun(mode: RecoveryMode) = restoreRun(mode)
         val exercise: StateFlow<ExerciseStatus> get() = this@RecordingService.exercise.status
         val imu: StateFlow<ImuStatus> get() = this@RecordingService.imu.status
         val location: StateFlow<LocationStatus> get() = this@RecordingService.location.status
@@ -178,6 +183,16 @@ class RecordingService : Service() {
         debugTrace = DebugTrace(WatchStorage.traces(this), sensorLog::note)
         runLog = RunLogNotes(sensorLog)
         runBattery = RunBattery(sensorLog)
+        recovery = WatchRunRecovery(
+            this,
+            main,
+            requestSync = { requestPhoneSync() },
+            finishExercise = { exercise.finishRecoveredExercise() },
+            onScanFailure = { error ->
+                engine.restore { throw error }
+                leave()
+            }
+        )
         engine = RecordingEngine(
             sessionFactory = { createSession() },
             onProcessed = ::onProcessed
@@ -193,18 +208,30 @@ class RecordingService : Service() {
         ticker.scheduleWithFixedDelay(::tick, 0, 1, TimeUnit.SECONDS)
     }
 
-    override fun onBind(intent: Intent?): IBinder = LocalBinder()
+    override fun onBind(intent: Intent?): IBinder {
+        if (engine.state.value.phase == RunPhase.IDLE && !requestedRun) checkRecovery()
+        return LocalBinder()
+    }
+
+    private fun checkRecovery(ready: (() -> Unit)? = null, sticky: Boolean = false) {
+        recovery.check(sticky, ready) { background ->
+            restoreRun(RecoveryMode.RESUME_SAME_BOOT, background)
+        }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val command = if (intent == null) ServiceCommand.RESTART else commandOf(intent.action)
+        if (recovery.state.value.blocked && command !in STARTUP_COMMANDS) {
+            return START_STICKY
+        }
         val phase = engine.state.value.phase.let {
             if (requestedRun && !ServiceStartPolicy.needsForeground(it)) RunPhase.PREPARING else it
         }
         val decision = ServiceStartPolicy.decide(command, phase)
         Log.i(TAG, "command $command in $phase: $decision")
         when (decision) {
-            Decision.START_RUN -> startRun(warmUp = false)
-            Decision.PREPARE_RUN -> startRun(warmUp = true)
+            Decision.START_RUN -> checkBeforeStart(warmUp = false)
+            Decision.PREPARE_RUN -> checkBeforeStart(warmUp = true)
             Decision.FORWARD -> forward(command)
             Decision.RECOVER -> recover()
             Decision.KEEP_RUNNING -> Unit
@@ -224,6 +251,7 @@ class RecordingService : Service() {
         locationThread.quitSafely()
         battery.close()
         ticker.shutdownNow()
+        recovery.close()
         engine.close()
         debugTrace.close()
         sensorLog.note("service destroyed")
@@ -235,9 +263,16 @@ class RecordingService : Service() {
         super.onDestroy()
     }
 
-    /** For tests and, later, the journal recovery (#9). */
-    internal fun useRecovery(recovery: RunRecovery) {
-        this.recovery = recovery
+    private fun checkBeforeStart(warmUp: Boolean) {
+        if (engine.state.value.phase != RunPhase.IDLE) {
+            startRun(warmUp)
+            return
+        }
+        if (!foreground.enter(engine.state.value, fromBackground = false)) {
+            leave()
+            return
+        }
+        checkRecovery(ready = { startRun(warmUp) })
     }
 
     /**
@@ -294,16 +329,42 @@ class RecordingService : Service() {
     private fun recover() {
         if (!foreground.enter(engine.state.value, fromBackground = true)) {
             Log.w(TAG, "restarted after a kill; no foreground type allowed from the background")
+            // Still save old/unknown-boot runs. No unsafe resume without a foreground service.
+            checkRecovery()
             leave()
             return
         }
-        if (recovery.recover(engine, now())) {
+        checkRecovery(sticky = true, ready = { leave() })
+    }
+
+    /** The engine serializes restore with sensor delivery; its state flow survives the recovery. */
+    @Suppress("TooGenericExceptionCaught") // Publish restore failures.
+    private fun restoreRun(mode: RecoveryMode, fromBackground: Boolean = false) {
+        if (!recovery.state.value.pending || (
+                mode == RecoveryMode.RESUME_SAME_BOOT &&
+                    !foreground.enter(engine.state.value, fromBackground)
+                )
+        ) {
+            return
+        }
+        val file = recovery.choose() ?: return
+        requestedRun = true
+        // A cold launch created a bound-only service. Keep it started after the activity unbinds;
+        // the null-action start is a no-op while requestedRun/recording is active.
+        if (!fromBackground) startService(Intent(this, RecordingService::class.java))
+        engine.restore {
+            try {
+                JournalRecovery.restore(file, mode, clock = SystemClock::elapsedRealtimeNanos)
+                    .also { recovery.restored() }
+            } catch (error: Exception) {
+                recovery.failed(error)
+                main.post { leave() }
+                throw error
+            }
+        }
+        if (mode == RecoveryMode.RESUME_SAME_BOOT) {
             engine.submit(EngineInput.Resources(now(), batteryPercent = battery.percent))
-            requestedRun = true
-            Log.i(TAG, "run restored after a restart")
-        } else {
-            Log.w(TAG, "restarted after a kill: no run to restore")
-            leave()
+            engine.submit(EngineInput.Tick(now()))
         }
     }
 
@@ -360,24 +421,28 @@ class RecordingService : Service() {
             when {
                 ServiceStartPolicy.needsForeground(state.phase) -> notification.update(state)
 
-                state.phase == RunPhase.STOPPED -> {
-                    leave()
-                    val stopReason = (state.run?.events?.lastOrNull() as? RunEvent.Stopped)?.reason
-                    if (state.journalSaved && stopReason != StopReason.USER) PhoneSync.request(this)
-                    if (state.journalFailed) {
-                        Log.e(
-                            TAG,
-                            "journal failed; retained file needs recovery",
-                            engine.failure.value
-                        )
-                    }
-                }
+                state.phase == RunPhase.STOPPED -> onStopped(state)
 
                 // The warm-up was cancelled: no run, so no foreground and no notification.
                 state.phase == RunPhase.IDLE && previous == RunPhase.PREPARING -> leave()
 
                 else -> Unit
             }
+        }
+    }
+
+    /** Main thread: a successfully closed journal can be exported; a failed one stays recoverable. */
+    private fun onStopped(state: RunState) {
+        leave()
+        val stopReason = (state.run?.events?.lastOrNull() as? RunEvent.Stopped)?.reason
+        if (state.journalSaved &&
+            stopReason == StopReason.RECOVERY
+        ) {
+            exercise.finishRecoveredExercise()
+        }
+        if (state.journalSaved && stopReason != StopReason.USER) requestPhoneSync()
+        if (state.journalFailed) {
+            Log.e(TAG, "journal failed; retained file needs recovery", engine.failure.value)
         }
     }
 
@@ -407,6 +472,8 @@ class RecordingService : Service() {
     companion object {
         private const val TAG = "RecordingService"
         private const val NANOS_PER_MILLI = 1_000_000L
+        private val STARTUP_COMMANDS =
+            setOf(ServiceCommand.START, ServiceCommand.PREPARE, ServiceCommand.RESTART)
 
         fun actionOf(command: ServiceCommand) = "com.runpro.wear.action.${command.name}"
 

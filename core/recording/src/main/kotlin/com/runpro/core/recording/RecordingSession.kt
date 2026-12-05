@@ -174,16 +174,14 @@ class RecordingSession internal constructor(
         fun create(
             directory: Path,
             clock: MonotonicClock = MonotonicClock.SYSTEM,
-            config: EngineConfig = EngineConfig()
-        ): RecordingSession {
-            val runId = RunId.random()
-            return RecordingSession(
-                RecordingStateMachine(config, requireStorageCheck = true, runIds = { runId }),
-                journalFactory = {
-                    Files.createDirectories(directory)
-                    JournalWriter.create(directory.resolve("${runId.value}.journal"), clock)
-                }
-            )
-        }
+            config: EngineConfig = EngineConfig(),
+            runId: RunId = RunId.random()
+        ): RecordingSession = RecordingSession(
+            RecordingStateMachine(config, requireStorageCheck = true, runIds = { runId }),
+            journalFactory = {
+                Files.createDirectories(directory)
+                JournalWriter.create(directory.resolve("${runId.value}.journal"), clock)
+            }
+        )
     }
 }

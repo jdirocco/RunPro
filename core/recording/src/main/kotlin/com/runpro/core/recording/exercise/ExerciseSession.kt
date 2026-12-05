@@ -25,6 +25,7 @@ internal class ExerciseSession(source: SourceId) {
 
     private enum class Known { NONE, PREPARED, ACTIVE, PAUSED, ENDED }
 
+    private var inspectBeforeEnd = false
     private var target = Target.NONE
     private var known = Known.NONE
     private var inspection: ExerciseInspection? = null
@@ -51,7 +52,8 @@ internal class ExerciseSession(source: SourceId) {
     /** The exercise ended or is ending; only a new session records again. */
     val isOver: Boolean get() = target == Target.ENDED || known == Known.ENDED
 
-    fun want(phase: RunPhase) {
+    fun want(phase: RunPhase, finishRecovered: Boolean = false) {
+        if (finishRecovered) inspectBeforeEnd = true
         target = when (phase) {
             RunPhase.PREPARING -> if (target == Target.NONE) Target.PREPARED else target
             RunPhase.RUNNING -> Target.ACTIVE
@@ -67,7 +69,13 @@ internal class ExerciseSession(source: SourceId) {
 
             target == Target.ENDED -> when (known) {
                 Known.PREPARED, Known.ACTIVE, Known.PAUSED -> ExerciseRequest.END
-                Known.NONE, Known.ENDED -> ExerciseRequest.CLEAR_LISTENER.takeIf { registered }
+
+                Known.NONE -> when {
+                    shouldInspectBeforeEnd -> ExerciseRequest.INSPECT
+                    else -> ExerciseRequest.CLEAR_LISTENER.takeIf { registered }
+                }
+
+                Known.ENDED -> ExerciseRequest.CLEAR_LISTENER.takeIf { registered }
             }
 
             unusable || failed || known == Known.ENDED -> null
@@ -77,6 +85,12 @@ internal class ExerciseSession(source: SourceId) {
             else -> towardsTarget(inspection.ownership)
         }
     }
+
+    private val shouldInspectBeforeEnd: Boolean
+        get() {
+            if (!inspectBeforeEnd || inspection != null) return false
+            return !unusable && !failed
+        }
 
     private fun towardsTarget(ownership: ExerciseOwnership): ExerciseRequest? = when (known) {
         // Warm-up does not touch another app's exercise; only the start takes over.
@@ -102,6 +116,10 @@ internal class ExerciseSession(source: SourceId) {
             return
         }
         inspection = found
+        if (inspectBeforeEnd && found.ownership == ExerciseOwnership.OURS) {
+            known = Known.ACTIVE
+            return
+        }
         val plan = ExercisePlan.of(found.capabilities, granted).also { plan = it }
         if (!plan.usable) {
             unusable = true
