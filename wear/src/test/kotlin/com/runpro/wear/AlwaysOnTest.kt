@@ -2,16 +2,23 @@ package com.runpro.wear
 
 import android.Manifest
 import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.view.WindowManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.wear.ambient.AmbientLifecycleObserver
 import androidx.wear.ongoing.OngoingActivity
+import com.runpro.core.model.RunSettings
+import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.wear.ambient.AMBIENT_TAG
@@ -21,6 +28,7 @@ import com.runpro.wear.tile.RunTileState
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -86,12 +94,42 @@ class AlwaysOnTest {
         service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
         await("running") { service.binder().state.value.phase == RunPhase.RUNNING }
 
-        await("ongoing activity") { OngoingActivity.recoverOngoingActivity(app) != null }
+        await("ongoing activity") {
+            OngoingActivity.recoverOngoingActivity(app)?.status
+                ?.getText(app, 0L)?.toString()?.contains("Recording") == true
+        }
         val ongoing = requireNotNull(OngoingActivity.recoverOngoingActivity(app))
         assertEquals(RunNotification.NOTIFICATION_ID, ongoing.notificationId)
+        assertEquals(NotificationCompat.CATEGORY_WORKOUT, ongoing.category)
+        assertEquals(app.getString(R.string.app_name), ongoing.title)
+        assertNotNull(ongoing.staticIcon)
+        assertNotNull(ongoing.animatedIcon)
         val touch = shadowOf(ongoing.touchIntent).savedIntent
         assertEquals(MainActivity::class.java.name, touch.component?.className)
-        assertNotNull(ongoing.status)
+        assertTrue(touch.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP != 0)
+        assertEquals(0, touch.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val status = requireNotNull(ongoing.status)
+        assertTrue(status.templates.any { it.toString() == "#timer#" })
+
+        val manager = app.getSystemService(NotificationManager::class.java)
+        val active = shadowOf(manager).getNotification(RunNotification.NOTIFICATION_ID)
+        assertNotNull(active)
+        assertEquals(NotificationCompat.CATEGORY_WORKOUT, active.category)
+        assertEquals(NotificationCompat.VISIBILITY_PUBLIC, active.visibility)
+        assertTrue(active.flags and Notification.FLAG_ONGOING_EVENT != 0)
+
+        val info = app.packageManager.getActivityInfo(
+            ComponentName(app, MainActivity::class.java),
+            0
+        )
+        assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, info.launchMode)
+
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.PAUSE), 0, 2)
+        await("paused") { service.binder().state.value.phase == RunPhase.PAUSED }
+        await("paused ongoing") {
+            OngoingActivity.recoverOngoingActivity(app)?.status
+                ?.getText(app, 0L)?.toString()?.contains("Paused") == true
+        }
     }
 
     @Test
@@ -196,16 +234,139 @@ class AlwaysOnTest {
         bindTo(service())
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             compose.onNodeWithText("Free run").assertIsDisplayed()
+            var movedToBack = 0
 
             scenario.onActivity {
+                it.moveToBack = {
+                    movedToBack++
+                    true
+                }
                 it.ambientCallback.onEnterAmbient(
                     AmbientLifecycleObserver.AmbientDetails(false, false)
                 )
             }
 
+            assertEquals(1, movedToBack)
             compose.onNodeWithTag(AMBIENT_TAG).assertDoesNotExist()
         }
     }
+
+    @Test
+    fun `unbound activity never sends itself to the watch face on ambient race`() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithText("Free run").assertIsDisplayed()
+            var movedToBack = 0
+
+            scenario.onActivity {
+                it.moveToBack = {
+                    movedToBack++
+                    true
+                }
+                it.ambientCallback.onEnterAmbient(
+                    AmbientLifecycleObserver.AmbientDetails(false, false)
+                )
+            }
+
+            assertEquals(0, movedToBack)
+            compose.onNodeWithTag(AMBIENT_TAG).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `ambient entered before bind applies once connected to an active run`() {
+        val service = service()
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        await("running") { service.binder().state.value.phase == RunPhase.RUNNING }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            var movedToBack = 0
+            scenario.onActivity {
+                it.moveToBack = {
+                    movedToBack++
+                    true
+                }
+                it.ambientCallback.onEnterAmbient(
+                    AmbientLifecycleObserver.AmbientDetails(true, false)
+                )
+            }
+            assertEquals(0, movedToBack)
+
+            // Deliver the pending bind now: the activity enters ambient instead of going to the watch face.
+            val connection = shadowOf(app).boundServiceConnections.last()
+            connection.onServiceConnected(
+                ComponentName(app, RecordingService::class.java),
+                service.binder()
+            )
+            compose.waitForIdle()
+
+            assertEquals(0, movedToBack)
+            compose.onNodeWithTag(AMBIENT_TAG).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `keep screen on flag applies only during active phases when enabled`() {
+        WorkoutPreferences.save(
+            app,
+            WorkoutSettings(runSettings = RunSettings(keepScreenOn = true))
+        )
+        val service = service()
+        bindTo(service)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.waitForIdle()
+            scenario.onActivity {
+                assertFalse(hasKeepScreenOn(it))
+            }
+
+            service.onStartCommand(RecordingService.intent(app, ServiceCommand.PREPARE), 0, 1)
+            await("preparing") { service.binder().state.value.phase == RunPhase.PREPARING }
+            compose.waitForIdle()
+            scenario.onActivity {
+                assertTrue(hasKeepScreenOn(it))
+            }
+
+            service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 2)
+            await("running") { service.binder().state.value.phase == RunPhase.RUNNING }
+            compose.waitForIdle()
+            scenario.onActivity {
+                assertTrue(hasKeepScreenOn(it))
+            }
+
+            service.onStartCommand(RecordingService.intent(app, ServiceCommand.PAUSE), 0, 3)
+            await("paused") { service.binder().state.value.phase == RunPhase.PAUSED }
+            compose.waitForIdle()
+            scenario.onActivity {
+                assertTrue(hasKeepScreenOn(it))
+            }
+
+            service.onStartCommand(RecordingService.intent(app, ServiceCommand.STOP), 0, 4)
+            await("stopped") { service.binder().state.value.phase == RunPhase.STOPPED }
+            compose.waitForIdle()
+            scenario.onActivity {
+                assertFalse(hasKeepScreenOn(it))
+            }
+        }
+    }
+
+    @Test
+    fun `keep screen on flag stays off during a run when disabled`() {
+        WorkoutPreferences.save(
+            app,
+            WorkoutSettings(runSettings = RunSettings(keepScreenOn = false))
+        )
+        val service = service()
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        await("running") { service.binder().state.value.phase == RunPhase.RUNNING }
+        bindTo(service)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.waitForIdle()
+            scenario.onActivity {
+                assertFalse(hasKeepScreenOn(it))
+            }
+        }
+    }
+
+    private fun hasKeepScreenOn(activity: MainActivity): Boolean =
+        activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
 
     private fun bindTo(service: RecordingService) {
         shadowOf(app).setComponentNameAndServiceForBindService(

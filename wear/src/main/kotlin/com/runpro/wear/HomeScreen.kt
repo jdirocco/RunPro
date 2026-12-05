@@ -153,7 +153,8 @@ private fun WorkoutPreviewPage(
     )
 }
 
-private fun setupPending(setup: SetupState): Boolean = setup.advice.isNotEmpty() ||
+internal fun setupPending(setup: SetupState): Boolean = setup.advice.isNotEmpty() ||
+    setup.readiness.missingForeground.isNotEmpty() ||
     (setup.readiness.canAskBackgroundLocation && !setup.backgroundLocationSkipped)
 
 /**

@@ -13,15 +13,19 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import com.runpro.core.model.DisplayTheme
+import com.runpro.core.recording.service.RunPermission
+import com.runpro.core.recording.service.ServicePermissions
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
 import kotlin.math.hypot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -110,6 +114,51 @@ class HomeScreenTest {
             assertLabelsDisplayed("Free run", "Workouts", "Sensors", "History", "Settings")
             compose.onNodeWithTag("home-setup").assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun `missing POST_NOTIFICATIONS flags setup pending and warns about Ongoing Activity`() {
+        val grantedWithoutNotifications =
+            RunPermission.entries.toSet() - RunPermission.NOTIFICATIONS
+        val setup = SetupState(
+            readiness = ServicePermissions.readiness(grantedWithoutNotifications),
+            advice = emptyList(),
+            backgroundLocationSkipped = false
+        )
+        assertTrue(setup.readiness.canStart)
+        assertTrue(setupPending(setup))
+        assertFalse(
+            setupPending(
+                setup.copy(readiness = ServicePermissions.readiness(RunPermission.entries.toSet()))
+            )
+        )
+
+        var askedForeground = 0
+        val actions = SetupActions(
+            askForeground = { askedForeground++ },
+            askBackgroundLocation = {},
+            skipBackgroundLocation = {},
+            confirmSleepingApps = {},
+            command = {}
+        )
+        compose.setContent {
+            RunProTheme(DisplayTheme.DARK) {
+                RunProScaffold {
+                    HomeHost(setup, actions)
+                }
+            }
+        }
+
+        compose.onNodeWithTag("home-setup").assertIsDisplayed().performClick()
+        compose.browseTo(
+            "Notifications are off: Wear OS Ongoing Activity cannot keep the run in the " +
+                "foreground and the watch may return to the watch face."
+        ).assertIsDisplayed()
+        compose.browseTo(
+            "Notifications, for Wear OS Ongoing Activity to keep the run in the foreground"
+        ).assertIsDisplayed()
+        compose.browseTo("Allow").performClick()
+        assertEquals(1, askedForeground)
     }
 
     private fun setHome(

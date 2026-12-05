@@ -64,7 +64,8 @@
     <string name="permission_heart_rate">Battito dal polso</string>
     <string name="permission_activity">Attività fisica, per la cadenza</string>
     <string name="permission_bluetooth">Dispositivi nelle vicinanze, per fascia e footpod</string>
-    <string name="permission_notifications">Notifiche, per mostrare la corsa</string>
+    <string name="permission_notifications">Notifiche, per l\'Ongoing Activity di Wear OS che mantiene la corsa in primo piano</string>
+    <string name="setup_notifications_warning">Notifiche disattivate: l\'Ongoing Activity di Wear OS non può mantenere la corsa in primo piano e l\'orologio può tornare al quadrante.</string>
     <string name="setup_allow">Consenti</string>
     <string name="setup_background_location">Consenti la posizione sempre, così il GPS continua se l\'orologio riavvia RunPro durante una corsa.</string>
     <string name="setup_allow_all_the_time">Consenti sempre</string>
@@ -175,6 +176,8 @@
     <string name="settings_theme">Tema: %1$s</string>
     <string name="settings_theme_dark">Scuro</string>
     <string name="settings_theme_light">Chiaro</string>
+    <string name="settings_keep_screen_on">Tieni schermo acceso: %1$s</string>
+    <string name="settings_keep_screen_on_note">Mantiene lo schermo acceso durante la preparazione e la corsa quando Always On Display è spento (consuma più batteria).</string>
     <string name="settings_max_hr">FC massima: %1$s</string>
     <string name="settings_resting_hr">FC a riposo: %1$s</string>
     <string name="settings_weight">Peso: %1$s</string>
