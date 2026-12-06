@@ -44,6 +44,15 @@ values and timestamps are invented; the original 1,056,927-byte journal was not 
 injected by `RecordingServiceRecoveryTest` after replay, without RunStopped. The test checks the actual
 Android service startup paths, retained journal bytes/totals and verified FIT/History/phone-sync wiring.
 
+`2026-12-06-backup-fused-gps-flapping.jsonl.gz` (#207) is **taken from a watch journal**, not a debug
+trace: the samples and sensor events of journal `c7a35e57-…` (Galaxy Watch 5 Pro, 2026-12-06, 1:37 long
+run, a BLE heart rate strap and a Zwift RunPod) whose time falls in 2990–3200 s after the start, in journal order
+(937 records). A journal keeps only the samples the engine admitted or bridged, so most fused location
+positions are missing. The window holds 10 `GpsLost`/`GpsAcquired` of the backup `watch:fused-location`,
+the runner's pause at 3061.9 s with RunPod disconnects, fused location taking LOCATION over during the
+pause and Health Services taking it back after the resume at 3148.3 s. `BackupFixFlappingReplayTest`
+replays it with the field pauses and resumes.
+
 ## Golden totals
 
 `golden/<trace>.json` pins what the recording engine makes of a trace: the runner commands given during

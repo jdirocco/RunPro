@@ -23,7 +23,8 @@ data class RecordedSample(val sample: Sample, val distance: Distance)
  * and laps the runner saw on the watch.
  *
  * @property samples the journaled samples the engine admitted, in journal order.
- * @property sensorEvents the adapter reports (e.g. a disconnect with its GATT status), in journal order.
+ * @property sensorEvents the adapter reports of the run (e.g. a disconnect with its GATT status), in journal order;
+ * a backup location source's fix changes are left out ([runSensorEvents], #207).
  */
 class RecordedRun internal constructor(
     val state: RunState,
@@ -55,7 +56,6 @@ class RecordedRun internal constructor(
             machine.handle(EngineInput.Prepare(start.time))
             machine.handle(EngineInput.Start(start.time))
             val samples = mutableListOf<RecordedSample>()
-            val sensorEvents = mutableListOf<SensorEvent>()
             var distance = Distance.ZERO
             replayJournal(
                 contents,
@@ -65,11 +65,10 @@ class RecordedRun internal constructor(
                         if (sample is DistanceSample) distance = machine.state.totals.distance
                         samples += RecordedSample(sample, distance)
                     }
-                },
-                onSensorEvent = { sensorEvents += it }
+                }
             )
             check(machine.state.phase == RunPhase.STOPPED) { "The rebuilt run did not stop" }
-            return RecordedRun(machine.state, samples, sensorEvents)
+            return RecordedRun(machine.state, samples, runSensorEvents(contents.records))
         }
     }
 }
@@ -81,8 +80,7 @@ class RecordedRun internal constructor(
 internal fun replayJournal(
     contents: JournalContents,
     machine: RecordingStateMachine,
-    onSample: (sample: Sample, admitted: Boolean) -> Unit = { _, _ -> },
-    onSensorEvent: (SensorEvent) -> Unit = {}
+    onSample: (sample: Sample, admitted: Boolean) -> Unit = { _, _ -> }
 ): Timestamp {
     val start = contents.records.first() as JournalRecord.RunStarted
     var last = start.time
@@ -102,7 +100,6 @@ internal fun replayJournal(
 
             is JournalRecord.Sensor -> {
                 machine.restoreSensor(record.event)
-                onSensorEvent(record.event)
                 last = maxOf(last, record.event.time)
             }
 
