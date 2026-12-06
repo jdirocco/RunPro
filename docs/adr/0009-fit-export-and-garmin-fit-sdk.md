@@ -27,12 +27,15 @@ a proof that cannot be forged by mistake.
   `runpro_sensor_event` on events), `device_info` 0 for RunPro and one per source with the source id as
   descriptor (BLE sources typed `bluetooth_low_energy`), then `event`, `record`, `lap` in wall time
   order, one running `session` and one `activity`.
-- **Events**: every journal `RunEvent` and `SensorEvent` becomes one FIT `event` whose developer field
+- **Events**: every journal `RunEvent` and every sensor event of the run (`RecordedRun.sensorEvents`) becomes
+  one FIT `event` whose developer field
   holds the event as `ModelJson`, so the exact event (source switch metric/from/to/reason, GATT status,
   pause reason, stop reason, nanosecond timestamps) round-trips. The standard event is the closest one:
   start/resume `timer/start`, pause/stop `timer/stop_all` (timer trigger auto for auto-pause), lap
   `lap/marker`, sensor lost / disconnected / GPS lost `comm_timeout/marker`, everything else
-  (source switch, sensor connected, GPS acquired) `user_marker/marker`. FIT has no source-switch event;
+  (source switch, sensor connected, GPS acquired) `user_marker/marker`. The GPS fix changes of a backup location
+  source while another source holds LOCATION with a fix stay in the journal but are not run sensor events
+  (#207: fused location flapped 115 times in a 1:37 run, 230 of 269 FIT events). FIT has no source-switch event;
   this is how R5 is carried. A field longer than 254 bytes fails the export instead of being cut.
 - **Records**: one per wall clock second with the last admitted sample of each metric in it. Distance is
   the engine's run distance (pauses excluded), altitude the barometric elevation when the second has one,

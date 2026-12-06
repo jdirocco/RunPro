@@ -414,8 +414,15 @@ class RecordingStateMachine(
         advanceClock(event.time)
         when (event) {
             is SensorEvent.Disconnected -> alerts.onBleLost(event.source, event.time, emit = false)
+
             is SensorEvent.Connected -> alerts.onBleActive(event.source, event.time, emit = false)
-            is SensorEvent.GpsLost -> alerts.onGpsLost(event.time, emit = false)
+
+            // As live: a lost fix counts only when no source holds LOCATION, not a backup's (#207).
+            is SensorEvent.GpsLost ->
+                if (Metric.LOCATION !in gate.activeSources) {
+                    alerts.onGpsLost(event.time, emit = false)
+                }
+
             is SensorEvent.GpsAcquired -> alerts.onGpsAcquired(event.time, emit = false)
         }
     }
