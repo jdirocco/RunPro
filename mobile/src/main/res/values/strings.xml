@@ -35,11 +35,11 @@
     <string name="strava_runs_empty">No runs received from the watch yet.</string>
     <string name="strava_open_activity">Open on Strava</string>
     <string name="strava_open_activity_for">Open %1$s on Strava</string>
-    <string name="strava_run_label">%1$s — %2$s</string>
-    <string name="strava_run_pending">%1$s: not uploaded</string>
-    <string name="strava_run_processing">%1$s: processing on Strava</string>
-    <string name="strava_run_uploaded">%1$s: on Strava</string>
-    <string name="strava_run_failed">%1$s: upload failed (%2$s)</string>
+    <string name="strava_run_unknown_date">Unknown date</string>
+    <string name="strava_run_pending">Strava: not uploaded</string>
+    <string name="strava_run_processing">Strava: processing</string>
+    <string name="strava_run_uploaded">Strava: on Strava</string>
+    <string name="strava_run_failed">Strava: upload failed (%1$s)</string>
     <string name="strava_result_connected">Strava connected.</string>
     <string name="strava_result_denied">Strava access was not granted.</string>
     <string name="strava_result_connect_failed">Could not connect to Strava: %1$s</string>

@@ -1,5 +1,7 @@
 package com.runpro.core.sync.strava
 
+import com.runpro.core.sync.FitRunSummary
+
 /**
  * Strava OAuth and API configuration.
  *
@@ -80,6 +82,7 @@ data class StravaLedgerEntry(
  *
  * @property startedAtEpochMillis run timestamp in Unix epoch milliseconds (FIT `session.start_time`,
  * falling back to `file_id.time_created` and then the file's last-modified time), or null when unreadable.
+ * @property summary workout name and session totals extracted from the FIT file (cached per file stamp).
  */
 data class StravaRunStatus(
     val fileName: String,
@@ -88,7 +91,8 @@ data class StravaRunStatus(
     val activityId: Long? = null,
     val activityUrl: String? = null,
     val error: String? = null,
-    val startedAtEpochMillis: Long? = null
+    val startedAtEpochMillis: Long? = null,
+    val summary: FitRunSummary = FitRunSummary(startedAtEpochMillis = startedAtEpochMillis)
 )
 
 data class StravaPreferences(val autoUpload: Boolean = false)

@@ -1,5 +1,6 @@
 package com.runpro.core.sync.strava
 
+import com.runpro.core.sync.FitRunSummaryCache
 import com.runpro.core.sync.syncDirectory
 import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
@@ -45,14 +46,16 @@ data class StravaStores(
     val tokens: StravaTokenStore,
     val preferences: StravaPreferencesStore,
     val ledger: StravaUploadLedger,
-    val pendingAuth: StravaPendingAuthStore
+    val pendingAuth: StravaPendingAuthStore,
+    val summaryCache: FitRunSummaryCache = FitRunSummaryCache()
 ) {
     companion object {
         fun fileBacked(stateDir: Path): StravaStores = StravaStores(
             tokens = FileStravaTokenStore(stateDir),
             preferences = FileStravaPreferencesStore(stateDir),
             ledger = StravaUploadLedger(stateDir),
-            pendingAuth = FileStravaPendingAuthStore(stateDir)
+            pendingAuth = FileStravaPendingAuthStore(stateDir),
+            summaryCache = FitRunSummaryCache(stateDir = stateDir)
         )
     }
 }
