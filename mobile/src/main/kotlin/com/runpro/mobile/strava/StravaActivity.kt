@@ -3,6 +3,7 @@ package com.runpro.mobile.strava
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.LinearLayout
@@ -18,10 +19,6 @@ import com.runpro.core.sync.strava.StravaUploadStatus
 import com.runpro.core.sync.strava.StravaUploader
 import com.runpro.mobile.R
 import com.runpro.mobile.workouts.WorkoutShareActivity
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -173,17 +170,45 @@ class StravaActivity : ComponentActivity() {
             return
         }
         for (run in runs) {
-            val label = formatRunLabel(run)
-            runsList.addView(TextView(this).apply { text = formatRun(run, label) })
-            val url = run.activityUrl ?: continue
-            runsList.addView(
-                Button(this).apply {
-                    setText(R.string.strava_open_activity)
-                    contentDescription = getString(R.string.strava_open_activity_for, label)
-                    setOnClickListener { openUrl(url) }
-                }
-            )
+            runsList.addView(buildRunRow(run))
         }
+    }
+
+    private fun buildRunRow(run: StravaRunStatus): View {
+        val row = layoutInflater.inflate(R.layout.item_strava_run, runsList, false)
+        val title = formatRunTitle(run)
+        val workoutName = run.summary.workoutName
+        val metrics = formatRunMetrics(run.summary)
+
+        row.findViewById<TextView>(R.id.run_title).text = title
+        row.findViewById<TextView>(R.id.run_workout_name).apply {
+            if (workoutName != null) {
+                text = workoutName
+                visibility = View.VISIBLE
+            }
+        }
+        row.findViewById<TextView>(R.id.run_metrics).apply {
+            if (metrics != null) {
+                text = metrics
+                visibility = View.VISIBLE
+            }
+        }
+        row.findViewById<TextView>(R.id.run_status).text = formatRunStatus(run)
+        row.findViewById<TextView>(R.id.run_file_name).text = run.fileName
+
+        val url = run.activityUrl
+        if (url != null) {
+            val accessibilityLabel = listOfNotNull(title, workoutName).joinToString(" — ")
+            row.findViewById<Button>(R.id.run_open_strava_button).apply {
+                visibility = View.VISIBLE
+                contentDescription = getString(
+                    R.string.strava_open_activity_for,
+                    accessibilityLabel
+                )
+                setOnClickListener { openUrl(url) }
+            }
+        }
+        return row
     }
 
     private fun openUrl(url: String) {
@@ -198,20 +223,19 @@ class StravaActivity : ComponentActivity() {
         messageText.text = message
     }
 
-    private fun formatRunLabel(run: StravaRunStatus): String {
-        val startedAt = run.startedAtEpochMillis ?: return run.fileName
-        return getString(R.string.strava_run_label, formatRunDate(startedAt), run.fileName)
-    }
+    private fun formatRunTitle(run: StravaRunStatus): String =
+        run.startedAtEpochMillis?.let { formatRunDate(it) }
+            ?: getString(R.string.strava_run_unknown_date)
 
-    private fun formatRun(run: StravaRunStatus, label: String): String = when (run.status) {
-        StravaUploadStatus.PENDING -> getString(R.string.strava_run_pending, label)
+    private fun formatRunStatus(run: StravaRunStatus): String = when (run.status) {
+        StravaUploadStatus.PENDING -> getString(R.string.strava_run_pending)
 
-        StravaUploadStatus.PROCESSING -> getString(R.string.strava_run_processing, label)
+        StravaUploadStatus.PROCESSING -> getString(R.string.strava_run_processing)
 
-        StravaUploadStatus.UPLOADED -> getString(R.string.strava_run_uploaded, label)
+        StravaUploadStatus.UPLOADED -> getString(R.string.strava_run_uploaded)
 
         StravaUploadStatus.FAILED ->
-            getString(R.string.strava_run_failed, label, run.error.orEmpty())
+            getString(R.string.strava_run_failed, run.error.orEmpty())
     }
 
     private fun formatOAuth(outcome: StravaAccount.OAuthCompletionOutcome): String =
@@ -269,11 +293,3 @@ class StravaActivity : ComponentActivity() {
         }
     }
 }
-
-internal fun formatRunDate(
-    epochMillis: Long,
-    zone: ZoneId = ZoneId.systemDefault(),
-    locale: Locale = Locale.getDefault()
-): String = Instant.ofEpochMilli(epochMillis)
-    .atZone(zone)
-    .format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", locale))

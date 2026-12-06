@@ -33,9 +33,10 @@ object FitDecoder {
     }
 
     /**
-     * Only the file id, session, laps and activity of a FIT file, for lists such as the watch history
-     * (#172): records, events, devices and workout steps stay empty, so a long run costs one pass over the
-     * bytes and no per-second objects. The decoder still checks the header and the file CRC.
+     * Only the file id, session, laps, activity and workout header of a FIT file, for lists such as
+     * the watch history (#172) and the phone run list (#205): records, events, devices and workout
+     * steps stay empty, so a long run costs one pass over the bytes and no per-second objects. The
+     * decoder still checks the header and the file CRC.
      */
     fun decodeSummary(bytes: ByteArray): FitActivity =
         activity(read(bytes) { it in SUMMARY_MESSAGES })
@@ -51,7 +52,7 @@ object FitDecoder {
     }
 
     private val SUMMARY_MESSAGES =
-        setOf(MesgNum.FILE_ID, MesgNum.SESSION, MesgNum.LAP, MesgNum.ACTIVITY)
+        setOf(MesgNum.FILE_ID, MesgNum.SESSION, MesgNum.LAP, MesgNum.ACTIVITY, MesgNum.WORKOUT)
 
     private fun hasIntegrity(bytes: ByteArray): Boolean = try {
         Decode().checkFileIntegrity(ByteArrayInputStream(bytes))

@@ -1,7 +1,6 @@
 package com.runpro.core.sync.strava
 
-import com.runpro.core.fit.FitDecoder
-import com.runpro.core.fit.FitFormatException
+import com.runpro.core.sync.FitRunSummary
 import com.runpro.core.sync.sha256
 import java.io.IOException
 import java.nio.file.Files
@@ -83,11 +82,19 @@ class StravaUploader(
     /** Connection, OAuth and preferences sharing this uploader's stores. */
     val account: StravaAccount = StravaAccount(config, client, stores)
 
-    /** All received `.fit` files, newest first by run timestamp (FIT start/creation time or mtime). */
+    /**
+     * All received `.fit` files, newest first by run timestamp (FIT start/creation time or mtime),
+     * with cached FIT summaries (#205).
+     */
     fun listRuns(): List<StravaRunStatus> {
         val ledgerEntries = stores.ledger.readAll()
-        return listFitFiles(runsDir)
-            .map { file -> runStatusFor(file, ledgerEntries[file.name]) }
+        val files = listFitFiles(runsDir)
+        val summaries = stores.summaryCache.resolveAll(files)
+        return files
+            .map { file ->
+                val summary = summaries[file.name] ?: FitRunSummary()
+                runStatusFor(file, ledgerEntries[file.name], summary)
+            }
             .sortedWith(
                 compareByDescending<StravaRunStatus> { it.startedAtEpochMillis ?: Long.MIN_VALUE }
                     .thenByDescending { it.fileName }
@@ -394,15 +401,18 @@ private class StravaFileUploadExecutor(
     }
 }
 
-private fun runStatusFor(file: Path, entry: StravaLedgerEntry?): StravaRunStatus {
-    val hash = readFileHash(file).getOrNull()
-    val startedAtEpochMillis = resolveRunTimestampMillis(file)
-    val matching = if (hash != null && entry != null && entry.sha256 == hash) entry else null
+private fun runStatusFor(
+    file: Path,
+    entry: StravaLedgerEntry?,
+    summary: FitRunSummary
+): StravaRunStatus {
+    val matching = entry?.takeIf { readFileHash(file).getOrNull() == it.sha256 }
     return if (matching == null) {
         StravaRunStatus(
             fileName = file.name,
             status = StravaUploadStatus.PENDING,
-            startedAtEpochMillis = startedAtEpochMillis
+            startedAtEpochMillis = summary.startedAtEpochMillis,
+            summary = summary
         )
     } else {
         StravaRunStatus(
@@ -412,29 +422,10 @@ private fun runStatusFor(file: Path, entry: StravaLedgerEntry?): StravaRunStatus
             activityId = matching.activityId,
             activityUrl = matching.activityUrl,
             error = matching.error,
-            startedAtEpochMillis = startedAtEpochMillis
+            startedAtEpochMillis = summary.startedAtEpochMillis,
+            summary = summary
         )
     }
-}
-
-private fun resolveRunTimestampMillis(file: Path): Long? =
-    decodeFitTimestampMillis(file) ?: fileLastModifiedMillis(file)
-
-@Suppress("SwallowedException")
-private fun decodeFitTimestampMillis(file: Path): Long? = try {
-    val activity = FitDecoder.decode(Files.readAllBytes(file))
-    activity.session?.startMillis ?: activity.timeCreatedMillis
-} catch (e: IOException) {
-    null
-} catch (e: FitFormatException) {
-    null
-}
-
-@Suppress("SwallowedException")
-private fun fileLastModifiedMillis(file: Path): Long? = try {
-    Files.getLastModifiedTime(file).toMillis().takeIf { it > 0L }
-} catch (e: IOException) {
-    null
 }
 
 private fun readFileHash(fitFile: Path): Result<String> = try {

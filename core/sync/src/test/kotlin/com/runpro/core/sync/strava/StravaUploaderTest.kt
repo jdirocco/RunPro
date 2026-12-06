@@ -577,6 +577,59 @@ class StravaUploaderTest {
         assertEquals(olderMtimeMillis, listed[2].startedAtEpochMillis)
     }
 
+    @Test
+    fun `listRuns exposes FIT metrics and caches summaries across uploader instances`(
+        @TempDir temp: Path
+    ) {
+        val journals = temp.resolve("journals").also(Files::createDirectories)
+        val runs = temp.resolve("runs").also(Files::createDirectories)
+        val stateDir = temp.resolve("strava")
+        val fit = exportRun(journals, runs, run = 1, seconds = 120)
+
+        var firstDecodes = 0
+        val config = StravaConfig(clientId = "205420", clientSecret = "test-secret")
+        val firstUploader = StravaUploader(
+            runsDir = runs,
+            config = config,
+            client = StravaApiClient(config, FakeStravaTransport()),
+            stores = StravaStores.fileBacked(stateDir).copy(
+                summaryCache = com.runpro.core.sync.FitRunSummaryCache(stateDir = stateDir) {
+                    firstDecodes++
+                    com.runpro.core.sync.FitRunSummaryExtractor.extract(it)
+                }
+            )
+        )
+
+        val listed = firstUploader.listRuns()
+        assertEquals(1, listed.size)
+        assertEquals(1, firstDecodes)
+        val summary = listed.single().summary
+        assertNotNull(summary.startedAtEpochMillis)
+        assertNotNull(summary.distance)
+        assertNotNull(summary.duration)
+        assertNotNull(summary.averagePace)
+        assertNotNull(summary.averageHeartRate)
+        assertEquals(summary.startedAtEpochMillis, listed.single().startedAtEpochMillis)
+
+        // A second StravaUploader backed by the same stateDir reuses the persisted cache.
+        var secondDecodes = 0
+        val secondUploader = StravaUploader(
+            runsDir = runs,
+            config = config,
+            client = StravaApiClient(config, FakeStravaTransport()),
+            stores = StravaStores.fileBacked(stateDir).copy(
+                summaryCache = com.runpro.core.sync.FitRunSummaryCache(stateDir = stateDir) {
+                    secondDecodes++
+                    com.runpro.core.sync.FitRunSummaryExtractor.extract(it)
+                }
+            )
+        )
+        val cached = secondUploader.listRuns()
+        assertEquals(0, secondDecodes)
+        assertEquals(listed, cached)
+        assertTrue(Files.isRegularFile(fit))
+    }
+
     private val twoPolls = StravaUploader.PollPolicy(
         maxAttempts = 2,
         initialDelayMillis = 10L,
