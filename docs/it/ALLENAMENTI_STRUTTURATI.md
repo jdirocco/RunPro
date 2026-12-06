@@ -48,6 +48,9 @@ Defaticamento
   secondi dei passi a tempo e a 45, 30 e 15 m dalla fine dei passi a distanza. Finiti i passi la corsa
   continua a registrare finché premi **Stop**. I giri del file FIT hanno l'intensità del passo e il
   file contiene anche l'allenamento (passi, ripetute e obiettivi calcolati all'avvio).
+  Nel pannello dei comandi **Disattiva avvisi** silenzia gli avvisi FC/passo/sensori/GPS senza fermare
+  l'allenamento; **Attiva avvisi** li riattiva senza ripetere quelli vecchi. Le vibrazioni 3-2-1 e di
+  cambio passo restano attive. **Annulla** al centro chiude solo il pannello, senza interrompere la corsa.
 - **Non supportati** (errore con numero di riga): rampe, obiettivi di potenza, `freeride`, prompt a tempo
   `<!>`, ripetute annidate. Con un errore qualsiasi l'allenamento non viene caricato.
 

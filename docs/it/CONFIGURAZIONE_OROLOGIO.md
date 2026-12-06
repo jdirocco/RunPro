@@ -203,10 +203,12 @@ il GPS pronto e tocca **Avvia** (puoi avviare anche prima: la distanza parte qua
 **Indietro** per rinunciare. Se durante la preparazione non tocchi **Avvia** entro 10 minuti, RunPro
 rinuncia da solo: spegne GPS e notifica per non scaricare la batteria (una corsa avviata non viene mai
 interrotta). Durante la corsa vedi tempo, distanza, passo e battito; uno swipe dal basso su qualsiasi
-pagina (o un tocco sulla maniglia in basso) apre il cerchio dei comandi in tre spicchi (richiudibile
-con uno swipe dall'alto verso il basso o con Indietro):
-**Pausa**/**Riprendi** in alto, **Stop** in basso a destra, **Giro** in basso a sinistra (spento in pausa),
-e al centro **Diagnostica**. Stop chiede conferma in un cerchio diviso a metà: **Continua a correre**
+pagina (o un tocco sulla maniglia in basso) apre il cerchio dei comandi in quattro spicchi fissi:
+**Pausa**/**Riprendi** in alto, **Stop** a destra, **Giro**/**Avanti** in basso (spento in pausa)
+e **Disattiva avvisi** a sinistra. Al centro **Annulla** chiude soltanto il pannello e torna alla stessa
+pagina: non ferma né elimina mai la corsa. Puoi chiuderlo anche con uno swipe verso il basso,
+toccando la maniglia in alto o con Indietro. **Diagnostica** resta raggiungibile dal pulsante tondo a
+destra della maniglia in alto. Stop chiede conferma in un cerchio diviso a metà: **Continua a correre**
 sopra, **Ferma e salva** sotto; la corsa si ferma solo con **Ferma e salva**. Alla fine il riepilogo mostra i totali e **Salvata**; se mostra
 **Non salvata**, apri una issue **Field report**.
 
@@ -345,6 +347,15 @@ imposti gli avvisi con vibrazioni distinte: **FC alta/bassa**, **Passo veloce/le
 (rate limit in secondi). Gli avvisi vibrano solo mentre la corsa è attiva (mai in pausa) e non fermano
 mai la registrazione. La prova fisica è *Zones and alerts check (#25)* in `docs/FIELD_TESTING.md`.
 
+Durante la corsa lo spicchio **Disattiva avvisi** silenzia tutti gli avvisi FC, passo, sensori e GPS
+(vibrazioni e riquadri): diventa **Attiva avvisi**, con la campanella barrata, finché non li riattivi.
+La scelta resta anche chiudendo il pannello o l'app e spegnendo lo schermo. Non cambia i dati registrati,
+il collegamento dei sensori o il file FIT. Riattivando non vengono ripetuti avvisi vecchi; solo nuove
+misure o nuovi cambi di stato possono avvisare. Restano le vibrazioni di giro e del conto alla rovescia
+dell'allenamento e gli avvisi di batteria/spazio. Una nuova corsa riparte con gli avvisi abilitati secondo
+le impostazioni salvate. Anche dopo un arresto del processo e il recupero della corsa gli avvisi tornano
+abilitati: la scelta di silenziarli non viene salvata nel giornale.
+
 La **pausa automatica** è disattivata all'inizio. Se attiva, richiede velocità sotto 0,5 m/s per almeno
 5 secondi di misure recenti e consecutive; riparte a 1 m/s. Una pausa manuale richiede **Riprendi**.
 Le misure possono arrivare con un ritardo fino a 3 secondi: quelle più vecchie non attivano né la pausa
@@ -374,8 +385,8 @@ La prova fisica è la sezione *Settings check (#27)* in `docs/FIELD_TESTING.md`.
 (letto ogni 5 secondi; più vicino a 0 è più forte, sotto circa −90 dBm il collegamento è debole), quante
 volte è caduto e quante si è ricollegato; per ogni fonte quanto tempo fa è arrivato l'ultimo dato
 (**Silenzioso** dopo 5 secondi senza dati) e l'ultimo evento (per esempio `gps_lost`). Si apre da
-**Impostazioni**, durante la preparazione dal pulsante **Diagnostica** e durante la corsa dal centro del
-cerchio dei comandi:
+**Impostazioni**, durante la preparazione dal pulsante **Diagnostica** e durante la corsa dal pulsante
+tondo a destra della maniglia in alto nel pannello dei comandi:
 guardarla non cambia la registrazione.
 
 RunPro tiene sempre un **log dei sensori** sull'orologio (`files/sensor-log`, al massimo circa 2 MB, i file
@@ -410,8 +421,9 @@ Durante la corsa, la ghiera, uno scorrimento orizzontale o le frecce cambiano pa
 Dopo l'ultima pagina si torna alla prima. I numeri usano cifre a larghezza fissa (così tempo e passo
 non saltano da un secondo all'altro) e, quando le zone sono impostate, una sottile barra colorata
 sotto FC o passo indica subito la zona attiva. Da qualsiasi pagina, uno swipe dal basso apre il cerchio dei
-comandi **Pausa**/**Riprendi**, **Stop** (con conferma) e **Giro** (si chiude scorrendo verso il basso o
-con Indietro); in pausa compare un riquadro evidente in alto. Avvisi e riepiloghi di giro compaiono a pieno
+comandi **Pausa**/**Riprendi**, **Stop** (con conferma), **Giro** e **Disattiva avvisi** (si chiude con
+**Annulla** al centro, la maniglia in alto, scorrendo verso il basso o con Indietro); in pausa compare un
+riquadro evidente in alto. Avvisi e riepiloghi di giro compaiono a pieno
 schermo ad alto contrasto
 e si chiudono con un tocco.
 Il tempo e il tempo giro escludono le pause; passo medio e passo giro usano tempo e distanza relativi.

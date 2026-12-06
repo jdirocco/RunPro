@@ -7,6 +7,20 @@ import kotlin.test.assertEquals
 
 class ServiceStartPolicyTest {
     @Test
+    fun `alert mute commands only reach an active run`() {
+        for (command in listOf(ServiceCommand.MUTE_ALERTS, ServiceCommand.UNMUTE_ALERTS)) {
+            for (phase in RunPhase.entries) {
+                val expected = when (phase) {
+                    RunPhase.RUNNING, RunPhase.PAUSED -> Decision.FORWARD
+                    RunPhase.PREPARING -> Decision.KEEP_RUNNING
+                    RunPhase.IDLE, RunPhase.STOPPED -> Decision.STOP_SERVICE
+                }
+                assertEquals(expected, ServiceStartPolicy.decide(command, phase))
+            }
+        }
+    }
+
+    @Test
     fun `a start command starts a run when none is active`() {
         for (phase in listOf(RunPhase.IDLE, RunPhase.STOPPED)) {
             assertEquals(Decision.START_RUN, ServiceStartPolicy.decide(ServiceCommand.START, phase))

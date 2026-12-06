@@ -17,6 +17,10 @@ enum class ServiceCommand {
     LAP,
     STOP,
 
+    /** Idempotent output controls, accepted only while running or paused. */
+    MUTE_ALERTS,
+    UNMUTE_ALERTS,
+
     /** `START_STICKY` restart: the system recreated the service after killing the process (null intent). */
     RESTART
 }
@@ -56,6 +60,14 @@ object ServiceStartPolicy {
 
         ServiceCommand.RESTART ->
             byPhase(phase, idle = Decision.RECOVER, preparing = Decision.KEEP_RUNNING)
+
+        ServiceCommand.MUTE_ALERTS, ServiceCommand.UNMUTE_ALERTS ->
+            byPhase(
+                phase,
+                idle = Decision.STOP_SERVICE,
+                preparing = Decision.KEEP_RUNNING,
+                recording = Decision.FORWARD
+            )
 
         // The warm-up has no run to pause, lap or stop.
         ServiceCommand.PAUSE, ServiceCommand.RESUME, ServiceCommand.LAP, ServiceCommand.STOP ->

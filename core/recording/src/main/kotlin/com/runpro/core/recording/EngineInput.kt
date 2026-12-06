@@ -15,6 +15,9 @@ sealed interface EngineInput {
     /** Settings are accepted only while idle or preparing, before the durable start. */
     data class ConfigureWorkout(val settings: WorkoutSettings) : EngineInput
 
+    /** Transient alert output preference for an active run; never changes recorded data or settings. */
+    data class SetAlertsMuted(val muted: Boolean) : EngineInput
+
     /** Idle → Preparing: the runner opened the start screen; sensors and GPS warm up. */
     data class Prepare(val time: Timestamp) : EngineInput
 

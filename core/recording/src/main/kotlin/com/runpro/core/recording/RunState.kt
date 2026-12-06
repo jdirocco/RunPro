@@ -52,6 +52,8 @@ data class RunState(
     val journalFailed: Boolean = false,
     val activeSources: Map<Metric, SourceId> = emptyMap(),
     val alerts: List<RunAlert> = emptyList(),
+    /** Service-owned output state, reset for each run and deliberately not journaled (ADR 0035). */
+    val alertsMuted: Boolean = false,
     val split: Totals? = null,
     val smoothing: SmoothedValues = SmoothedValues()
 )

@@ -28,6 +28,27 @@ import org.junit.jupiter.api.io.TempDir
 
 class AlertsReplayTest {
     @Test
+    fun `muted chaos replay stays quiet with identical recording and saved totals`(
+        @TempDir dir: Path
+    ) {
+        val trace = readTrace(SyntheticTraces.EASY_RUN)
+        val chaos = ChaosPlan(
+            ReplayFault.BleDisconnect(60.seconds, 20.seconds, SyntheticTraces.STRAP, 133),
+            ReplayFault.SilentStall(180.seconds, 20.seconds, SyntheticTraces.STRAP),
+            ReplayFault.GpsLoss(300.seconds, 30.seconds)
+        )
+        val settings = RunSettings(alerts = AlertSettings(hrHighBpm = 120, paceSlow = Pace(300.0)))
+        val audible = replay(trace, chaos, dir.resolve("audible.journal"), settings)
+        val mutedFile = dir.resolve("muted.journal")
+        val muted = replay(trace, chaos, mutedFile, settings, muted = true)
+        assertTrue(audible.alerts.isNotEmpty())
+        assertTrue(muted.alerts.isEmpty())
+        assertEquals(audible.run!!.events, muted.run!!.events)
+        assertEquals(audible.totals, muted.totals)
+        assertEquals(muted.totals, RecordedRun.from(JournalReader.read(mutedFile)).state.totals)
+    }
+
+    @Test
     fun `strap dropout trace fires sensor lost and back for silence disconnect and lost contact`(
         @TempDir dir: Path
     ) {
@@ -136,7 +157,8 @@ class AlertsReplayTest {
         trace: Trace,
         chaos: ChaosPlan,
         file: Path,
-        settings: RunSettings
+        settings: RunSettings,
+        muted: Boolean = false
     ): RunState {
         val start = trace.records.first().time
         RecordingSession(journal = JournalWriter.create(file)).use { session ->
@@ -145,6 +167,7 @@ class AlertsReplayTest {
             )
             session.handle(EngineInput.Prepare(start))
             session.handle(EngineInput.Start(start))
+            session.handle(EngineInput.SetAlertsMuted(muted))
             val listener = object : SensorListener {
                 override fun onSample(sample: Sample) {
                     session.handle(EngineInput.SampleReceived(sample))
