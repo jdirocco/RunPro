@@ -385,6 +385,18 @@ Every real failure seen in the field gets a row here, a recorded trace in `testd
   and pace-zone formatting, and pre-run UI editing. Watch vibration feel and readability are the
   owner *Zones and alerts check (#25)* in `FIELD_TESTING.md`; no field result is claimed.
 
+## Run controls and mute evidence (#204, ADR 0035)
+
+Run controls and mute (#204, ADR 0035): `AlertsMuteTest` compares all journal records, events and totals
+with an unmuted baseline, verifies quiet tracking/unmute without historical output and the deliberate
+reset to enabled on recovery (R2/R4/R5). `AlertsReplayTest` repeats the committed easy-run trace with
+BLE disconnect/stall and GPS-loss chaos while muted, with identical recording and saved totals.
+`RunControlsTest` checks Cancel sends no service command (R1/R3), fixed positions, 48 dp wedge/centre
+targets, English/Italian labels in both themes and paused lap behavior on a 192 dp round screen.
+`RecordingServiceTest` checks the flag survives unbind/rebind and pause, and resets on the next run;
+`WorkoutFeedbackTest` verifies quiet alerts with workout cues preserved. Mute uses the existing engine
+queue with no new I/O (R6); R7/R8 policies are unchanged. Physical watch results are not claimed.
+
 ## Diagnostics and sensor log evidence (#20, ADR 0021)
 
 Diagnostics only observe; none of it is an engine input or a recording command.

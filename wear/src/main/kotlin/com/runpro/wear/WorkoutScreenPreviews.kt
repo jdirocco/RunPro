@@ -152,11 +152,12 @@ internal fun PreviewWorkoutPage(theme: DisplayTheme, state: RunState) {
 internal fun PreviewNextStepControls(theme: DisplayTheme) {
     RunProTheme(theme) {
         RunProScaffold {
-            RunControls(
+            RunControlsOverlay(
                 paused = false,
                 actions = SetupActions({}, {}, {}, {}, {}),
                 askToStop = {},
-                nextStep = true
+                nextStep = true,
+                close = {}
             )
         }
     }

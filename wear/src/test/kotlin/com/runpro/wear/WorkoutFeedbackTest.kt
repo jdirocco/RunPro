@@ -122,6 +122,34 @@ class WorkoutFeedbackTest {
     }
 
     @Test
+    fun `muted run suppresses alert vibrations and popups without suppressing workout cues`() {
+        val machine = running()
+        feedback.update(machine.state)
+        machine.handle(EngineInput.SetAlertsMuted(true))
+        machine.handle(
+            EngineInput.SensorReceived(
+                com.runpro.core.model.SensorEvent.GpsAcquired(at(1), SourceId.HEALTH_SERVICES)
+            )
+        )
+        machine.handle(
+            EngineInput.SensorReceived(
+                com.runpro.core.model.SensorEvent.GpsLost(at(2), SourceId.HEALTH_SERVICES)
+            )
+        )
+        feedback.update(machine.state)
+        assertFalse(shadowOf(vibrator).isVibrating)
+        assertEquals(null, alertToShow(machine.state))
+        machine.handle(EngineInput.SetAlertsMuted(false))
+        feedback.update(machine.state)
+        assertFalse(shadowOf(vibrator).isVibrating)
+        assertEquals(null, alertToShow(machine.state))
+        machine.handle(EngineInput.SetAlertsMuted(true))
+        machine.handle(EngineInput.Tick(at(7)))
+        feedback.update(machine.state)
+        assertTrue(shadowOf(vibrator).isVibrating) // Workout countdown remains useful.
+    }
+
+    @Test
     fun `every alert kind has a distinct vibration pattern and vibrates once when running`() {
         val waveforms = AlertKind.entries.map { AlertFeedback.waveform(it).toList() }
         assertEquals(AlertKind.entries.size, waveforms.toSet().size)

@@ -71,6 +71,7 @@ class RecordingStateMachine(
                 workout = workout.progress(metrics.totals(now), current),
                 activeSources = gate.activeSources,
                 alerts = alerts.alerts,
+                alertsMuted = alerts.muted,
                 split = metrics.split(now),
                 smoothing = metrics.sensors.smoothing(now, current)
             )
@@ -86,17 +87,11 @@ class RecordingStateMachine(
         }
         val accepted = when (input) {
             // Workout settings can change only before the run starts.
-            is EngineInput.ConfigureWorkout ->
-                (phase in CONFIGURABLE_PHASES).also { allowed ->
-                    if (allowed) {
-                        settings = input.settings
-                        workout = WorkoutController(settings)
-                        alerts.configure(settings.runSettings.alerts)
-                        gate.policy = effectiveSourcePolicy()
-                    }
-                }
+            is EngineInput.ConfigureWorkout -> configureWorkout(input.settings)
 
             is EngineInput.SampleReceived -> onSample(input.sample)
+
+            is EngineInput.SetAlertsMuted -> setAlertsMuted(input.muted)
 
             is EngineInput.SensorReceived -> onSensor(input.event)
 
@@ -114,6 +109,21 @@ class RecordingStateMachine(
         }
         if (accepted) markAutomaticLaps()
         return accepted
+    }
+
+    private fun configureWorkout(settings: WorkoutSettings): Boolean {
+        if (phase !in CONFIGURABLE_PHASES) return false
+        this.settings = settings
+        workout = WorkoutController(settings)
+        alerts.configure(settings.runSettings.alerts)
+        gate.policy = effectiveSourcePolicy()
+        return true
+    }
+
+    private fun setAlertsMuted(muted: Boolean): Boolean {
+        if (phase != RunPhase.RUNNING && phase != RunPhase.PAUSED) return false
+        alerts.muted = muted
+        return true
     }
 
     /** Marks every automatic lap due at [commandTime] (or the current engine time) while running. */

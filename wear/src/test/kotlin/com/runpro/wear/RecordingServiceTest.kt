@@ -76,6 +76,37 @@ class RecordingServiceTest {
     }
 
     @Test
+    fun `mute survives activity unbind screen-off ticks and pause then resets on next start`() {
+        grantAll()
+        val service = service().get()
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        service.awaitPhase(RunPhase.RUNNING)
+        val first = service.onBind(null) as RecordingService.LocalBinder
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.MUTE_ALERTS), 0, 2)
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!first.state.value.alertsMuted && System.nanoTime() < deadline) Thread.sleep(10)
+        assertTrue(first.state.value.alertsMuted)
+        service.onUnbind(null)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.PAUSE), 0, 3)
+        service.awaitPhase(RunPhase.PAUSED)
+        val rebound = service.onBind(null) as RecordingService.LocalBinder
+        assertTrue(rebound.state.value.alertsMuted)
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.UNMUTE_ALERTS), 0, 4)
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.RESUME), 0, 5)
+        service.awaitPhase(RunPhase.RUNNING)
+        assertFalse(rebound.state.value.alertsMuted)
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.MUTE_ALERTS), 0, 6)
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.STOP), 0, 7)
+        service.awaitPhase(RunPhase.STOPPED)
+        assertTrue(rebound.state.value.alertsMuted)
+        assertTrue(rebound.state.value.journalSaved)
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 8)
+        service.awaitPhase(RunPhase.RUNNING)
+        assertFalse(rebound.state.value.alertsMuted)
+    }
+
+    @Test
     fun `saved settings apply to the next run and never mutate the active snapshot`() {
         grantAll()
         val selected =

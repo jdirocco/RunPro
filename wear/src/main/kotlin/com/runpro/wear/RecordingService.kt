@@ -321,6 +321,10 @@ class RecordingService : Service() {
 
             ServiceCommand.STOP -> EngineInput.Stop(now)
 
+            ServiceCommand.MUTE_ALERTS -> EngineInput.SetAlertsMuted(true)
+
+            ServiceCommand.UNMUTE_ALERTS -> EngineInput.SetAlertsMuted(false)
+
             else -> return
         }
         engine.submit(input)

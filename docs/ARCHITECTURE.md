@@ -414,10 +414,10 @@ ADR 0023.
 No run-phase screen scrolls: Home, warm-up, run, stop confirmation and summary each fit the round
 display. `RadialButtons` draws 2–4 equal wedges on one canvas (first wedge centred on top, then
 clockwise) with an optional centre hole; `wedgeAt` maps a tap to its wedge and is unit tested. Home is
-four wedges (Workouts, Sensors, History, Settings) around **Free run** (#153); the run controls are three
-wedges (Pause/Resume, Stop, Lap, labelled **Next step** while a structured workout has steps left) with
-Diagnostics in the centre, opened from any run page as a swipe-up overlay (dismissed by swipe down or
-Back); the
+four wedges (Workouts, Sensors, History, Settings) around **Free run** (#153); the run controls are four
+fixed wedges (Pause/Resume top, Stop right, Lap/Next step bottom, Mute alerts left) around **Cancel**
+(#204). Cancel only dismisses the overlay; Diagnostics is beside the top dismiss handle. Open controls
+from any run page by swiping up; dismiss by Cancel, handle, swipe down or Back. The
 stop confirmation is two halves. `MainActivity` turns off system swipe-to-dismiss
 (`Theme.RunPro.Pager`), so horizontal page swipes never close the app; the back button closes the open
 screen. Settings, history/detail/laps/delete, sensors/scan/rename/source priorities and data-screen
@@ -443,6 +443,13 @@ Alerts are rate-limited on monotonic time, never pause/stop recording (R4), and 
 from journals on crash recovery. `WorkoutFeedback` vibrates eight distinct waveforms on the main
 thread (R6); `AlertPopup` shows the latest alert for 4 s (tap to dismiss). Pre-run configuration
 lives under **Settings → Zones and alerts**. Decisions: ADR 0020.
+
+During a run, Mute alerts toggles the service-owned `RunState.alertsMuted` through the engine queue.
+The monitor keeps tracking sensor/GPS state while suppressing output and clears existing alert banners,
+so unmuting never replays historical alerts. Lap/countdown cues and resource warnings remain available.
+This transient flag is not journaled: a new run or crash recovery starts with alerts enabled according
+to the saved alert settings. Workout samples, events, recovery totals and FIT content are unchanged.
+Decision and tests: ADR 0035.
 
 ## Structured workouts (`:core:model`, #149)
 

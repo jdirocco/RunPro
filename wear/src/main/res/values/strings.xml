@@ -231,6 +231,9 @@
     <string name="data_next_page">Next page</string>
     <string name="run_controls_open">Run controls</string>
     <string name="run_controls_close">Close controls</string>
+    <string name="run_controls_cancel">Cancel</string>
+    <string name="run_mute_alerts">Mute alerts</string>
+    <string name="run_unmute_alerts">Enable alerts</string>
 
     <string name="settings_lthr">LTHR: %1$s</string>
     <string name="settings_threshold_pace">Threshold pace: %1$s</string>

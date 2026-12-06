@@ -398,6 +398,16 @@ report. JVM/Robolectric coverage does not claim physical acceptance or bezel tim
      and **GPS back** vibrations/popups (when no fused location backup remains).
    - Pause the run and verify no alert vibrates while paused.
 4. Close and reopen the watch app mid-run: confirm old alerts do not re-vibrate.
+5. Open run controls from a data page (#204). Check the four fixed wedges in running and paused states:
+   Pause/Resume top, Stop right, Lap/Next step bottom, Mute alerts left. Tap **Cancel** in the centre:
+   confirm the panel closes to the same data page and the run continues. Open **Diagnostics** beside
+   the top handle and return; recording must continue. Check English/Italian readability in both themes.
+6. Tap **Mute alerts** and repeat HR/pace excursions and sensor/GPS loss/return: no alert vibration or
+   popup, while time, samples and source fallback continue. Close/reopen controls and turn the screen
+   off/on: the wedge must still say **Enable alerts**. Tap it: no historical alert should fire; a new
+   live excursion/transition should alert. Lap and workout countdown cues remain active while muted.
+   Start a new run and confirm alerts are enabled. After deliberate process-death recovery (F3),
+   confirm the recovered workout is intact and alerts are enabled again (mute is not journaled).
 
 Report actual vibration distinguishability, screen-off behaviour and alert timing in a field report.
 JVM/Robolectric and replay tests do not claim physical watch results.

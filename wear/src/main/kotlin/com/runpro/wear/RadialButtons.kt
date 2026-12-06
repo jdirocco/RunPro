@@ -64,6 +64,7 @@ internal class RadialAction(
     val contentColor: Color,
     val tag: String,
     val enabled: Boolean = true,
+    val maxLabelLines: Int = 1,
     val onClick: () -> Unit
 )
 
@@ -202,6 +203,7 @@ private fun BoxScope.RadialLabel(
             label = action.label,
             count = count,
             compactLabels = compactLabels,
+            maxLabelLines = action.maxLabelLines,
             ringMaxWidth = if (holeFraction > 0f) {
                 ringLabelMaxWidth(side, holeFraction, middle)
             } else {
@@ -251,6 +253,7 @@ private fun RadialLabelText(
     label: String,
     count: Int,
     compactLabels: Boolean,
+    maxLabelLines: Int,
     ringMaxWidth: Dp?,
     tint: Color
 ) {
@@ -264,8 +267,8 @@ private fun RadialLabelText(
                 letterSpacing = 0.sp,
                 lineHeight = TextUnit.Unspecified
             ),
-            maxLines = 1,
-            softWrap = false,
+            maxLines = maxLabelLines,
+            softWrap = maxLabelLines > 1,
             overflow = TextOverflow.Clip,
             autoSize = TextAutoSize.StepBased(
                 minFontSize = RING_MIN_FONT_SP.sp,

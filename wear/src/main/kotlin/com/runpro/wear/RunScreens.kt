@@ -175,8 +175,7 @@ internal fun RunScreen(
     askToStop: () -> Unit
 ) {
     val paused = state.phase == RunPhase.PAUSED
-    val runKey = state.run?.id?.value.orEmpty()
-    var controlsOpen by rememberSaveable(runKey) { mutableStateOf(false) }
+    var controlsOpen by rememberSaveable(state.run?.id?.value.orEmpty()) { mutableStateOf(false) }
     BackHandler(enabled = controlsOpen) { controlsOpen = false }
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -228,6 +227,7 @@ internal fun RunScreen(
                     askToStop()
                 },
                 nextStep = state.workout?.completed == false,
+                alertsMuted = state.alertsMuted,
                 close = { controlsOpen = false }
             )
         }

@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -34,14 +34,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.Text
 import com.runpro.core.recording.service.ServiceCommand
-import com.runpro.wear.theme.RunProSpacing
 import com.runpro.wear.theme.RunProTheme
 import kotlin.math.abs
 
 /**
  * Full-screen overlay for [RunControls], opened from any run page by swiping up from the bottom
- * and dismissed by swiping down, tapping the top handle, or pressing Back.
+ * and dismissed by Cancel, swiping down, tapping the top handle, or pressing Back.
  */
 @Composable
 internal fun RunControlsOverlay(
@@ -49,6 +49,7 @@ internal fun RunControlsOverlay(
     actions: SetupActions,
     askToStop: () -> Unit,
     nextStep: Boolean = false,
+    alertsMuted: Boolean = false,
     close: () -> Unit
 ) {
     val focus = remember { FocusRequester() }
@@ -84,41 +85,25 @@ internal fun RunControlsOverlay(
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(CLOSE_HANDLE_AREA.dp)
-                .clickable(role = Role.Button, onClick = close)
-                .semantics { contentDescription = closeLabel }
-                .testTag("close-controls"),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                Modifier
-                    .width(CLOSE_HANDLE_WIDTH.dp)
-                    .height(CLOSE_HANDLE_HEIGHT.dp)
-                    .background(
-                        RunProTheme.palette.labelMuted,
-                        RoundedCornerShape(CLOSE_HANDLE_RADIUS.dp)
-                    )
-            )
-        }
+        ControlsHeader(closeLabel, close, actions.openDiagnostics)
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            RunControls(paused, actions, askToStop, nextStep)
+            RunControls(paused, actions, askToStop, nextStep, alertsMuted, close)
         }
     }
 }
 
 /**
- * One circle in three equal wedges: Pause or Resume on top, Stop bottom right, Lap bottom left. While steps of
- * a structured workout remain ([nextStep]) the lap wedge says **Next step**: a lap ends the step (ADR 0025).
+ * Four fixed equal wedges: Pause/Resume top, Stop right, Lap bottom, Mute alerts left; Cancel in the centre.
+ * While steps remain ([nextStep]), the lap wedge says **Next step**: a lap ends the step (ADR 0025).
  */
 @Composable
 internal fun RunControls(
     paused: Boolean,
     actions: SetupActions,
     askToStop: () -> Unit,
-    nextStep: Boolean = false
+    nextStep: Boolean = false,
+    alertsMuted: Boolean = false,
+    close: () -> Unit
 ) {
     val palette = RunProTheme.palette
     val colors = MaterialTheme.colorScheme
@@ -153,26 +138,98 @@ internal fun RunControls(
         containerColor = colors.surfaceContainerHigh,
         contentColor = colors.onSurface,
         tag = "control-lap",
-        enabled = !paused
+        enabled = !paused,
+        maxLabelLines = 2
     ) { actions.command(ServiceCommand.LAP) }
+    val mute = RadialAction(
+        label = stringResource(
+            if (alertsMuted) R.string.run_unmute_alerts else R.string.run_mute_alerts
+        ),
+        iconRes = if (alertsMuted) R.drawable.ic_alerts_off else R.drawable.ic_alerts_on,
+        containerColor = if (alertsMuted) palette.infoContainer else colors.surfaceContainerHigh,
+        contentColor = if (alertsMuted) palette.onInfoContainer else colors.onSurface,
+        tag = "control-mute-alerts",
+        maxLabelLines = 2
+    ) {
+        actions.command(
+            if (alertsMuted) ServiceCommand.UNMUTE_ALERTS else ServiceCommand.MUTE_ALERTS
+        )
+    }
     // The wedges never move: a paused run has no lap, so that wedge is dimmed and does nothing.
     RadialButtons(
-        actions = listOf(main, stop, lap),
-        modifier = Modifier.fillMaxSize().padding(RunProSpacing.xs),
-        holeFraction = CONTROLS_HOLE
+        actions = listOf(main, stop, lap, mute),
+        modifier = Modifier.fillMaxSize(),
+        holeFraction = CONTROLS_HOLE,
+        compactLabels = true
     ) {
-        DiagnosticsDot(actions.openDiagnostics)
+        CancelControl(close)
+    }
+}
+
+@Composable
+private fun ControlsHeader(closeLabel: String, close: () -> Unit, openDiagnostics: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(CONTROLS_HEADER_HEIGHT.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .size(CLOSE_HANDLE_TARGET.dp, CONTROLS_HEADER_HEIGHT.dp)
+                .clickable(role = Role.Button, onClick = close)
+                .semantics { contentDescription = closeLabel }
+                .testTag("close-controls"),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier
+                    .width(CLOSE_HANDLE_WIDTH.dp)
+                    .height(CLOSE_HANDLE_HEIGHT.dp)
+                    .background(
+                        RunProTheme.palette.labelMuted,
+                        RoundedCornerShape(CLOSE_HANDLE_RADIUS.dp)
+                    )
+            )
+        }
+        DiagnosticsDot(
+            open = openDiagnostics,
+            modifier = Modifier.offset(
+                x = DIAGNOSTICS_OFFSET.dp,
+                y = DIAGNOSTICS_TOP_INSET.dp
+            ).size(CONTROLS_HEADER_HEIGHT.dp)
+        )
+    }
+}
+
+@Composable
+private fun CancelControl(close: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clip(CircleShape)
+            .background(colors.surfaceContainer)
+            .clickable(role = Role.Button, onClick = close)
+            .testTag("control-cancel"),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            stringResource(R.string.run_controls_cancel),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurface,
+            maxLines = 1
+        )
     }
 }
 
 /** The live sensor view stays one tap away during the run (#20); opening it never touches the recording. */
 @Composable
-private fun DiagnosticsDot(open: () -> Unit) {
+private fun DiagnosticsDot(open: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val label = stringResource(R.string.diagnostics_title)
     Box(
-        Modifier
-            .fillMaxSize()
+        modifier
             .clip(CircleShape)
             .background(colors.surfaceContainer)
             .clickable(role = Role.Button, onClick = open)
@@ -189,9 +246,12 @@ private fun DiagnosticsDot(open: () -> Unit) {
     }
 }
 
-private const val CONTROLS_HOLE = 0.3f
+private const val CONTROLS_HOLE = 0.34f
 private const val DIAGNOSTICS_ICON_SIZE = 22
-private const val CLOSE_HANDLE_AREA = 14
+private const val CONTROLS_HEADER_HEIGHT = 40
+private const val CLOSE_HANDLE_TARGET = 48
+private const val DIAGNOSTICS_OFFSET = 48
+private const val DIAGNOSTICS_TOP_INSET = 8
 private const val CLOSE_HANDLE_WIDTH = 20
 private const val CLOSE_HANDLE_HEIGHT = 2
 private const val CLOSE_HANDLE_RADIUS = 1

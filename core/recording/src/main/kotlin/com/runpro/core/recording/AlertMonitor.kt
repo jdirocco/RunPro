@@ -30,6 +30,13 @@ internal class AlertMonitor(private var settings: AlertSettings = AlertSettings(
 
     val alerts: List<RunAlert> get() = emitted.toList()
 
+    /** Keep tracking transitions while muted, and retire any banner already on screen. */
+    var muted: Boolean = false
+        set(value) {
+            field = value
+            if (value) emitted.clear()
+        }
+
     /** Bounds of the active structured workout step; they replace the global HR and pace bounds (ADR 0025). */
     var stepBounds: AlertBounds? = null
 
@@ -39,6 +46,7 @@ internal class AlertMonitor(private var settings: AlertSettings = AlertSettings(
 
     fun reset(settings: AlertSettings) {
         this.settings = settings
+        muted = false
         nextId = 1L
         emitted.clear()
         lastFired.clear()
@@ -151,6 +159,7 @@ internal class AlertMonitor(private var settings: AlertSettings = AlertSettings(
         heartRate: HeartRate? = null,
         pace: Pace? = null
     ) {
+        if (muted) return
         val key = AlertKey(
             kind,
             source = source.takeIf {
