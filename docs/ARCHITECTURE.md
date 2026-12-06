@@ -508,7 +508,8 @@ WatchSensorLog (runpro-sensor-log) ─► files/sensor-log    DiagnosticsExport 
 - Observing only: nothing here is an engine input; every hook is non-blocking on its caller's thread (R6)
   and its failures stay inside it (R4). Journals, FIT files and IMU streams are never touched.
 - `SensorLog` (pure, blocking, one thread) writes `<UTC wall clock> +<monotonic s> <message>` lines into
-  `sensor-<n>.log`, a new file per process and per 256 KiB, the newest 8 kept. `WatchSensorLog` queues
+  `sensor-<n>.log`, reusing the newest file on open while under 256 KiB, rolling per 256 KiB, and
+  pruning oldest segments only once total bytes exceed 2 MiB (#206). `WatchSensorLog` queues
   lines to its bounded thread; a full queue drops lines (counted), an I/O error disables it.
 - `SensorDiagnostics.snapshot` lists paired sensors first (name, link state, RSSI, drops, reconnects),
   then every other source; each row has the age of its newest sample, its count, its last sensor event
