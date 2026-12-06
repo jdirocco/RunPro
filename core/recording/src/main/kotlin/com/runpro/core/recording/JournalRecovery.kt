@@ -8,6 +8,8 @@ import com.runpro.core.journal.MonotonicClock
 import com.runpro.core.model.StopReason
 import com.runpro.core.model.WorkoutSettings
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.nio.channels.ClosedByInterruptException
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -23,7 +25,15 @@ data class RecoveryScan(val pending: List<Path>, val unreadable: Map<Path, Strin
 
 /** Startup/recovery disk work; invoke on a worker, e.g. RecordingEngine's sessionFactory. Never deletes files. */
 object JournalRecovery {
-    /** Finds .journal files with a start and no stop, isolating invalid/newer files for diagnostics. */
+    private fun interrupted(cause: Throwable?) =
+        InterruptedIOException("Journal scan interrupted").apply { initCause(cause) }
+
+    /**
+     * Finds .journal files with a start and no stop, isolating invalid/newer files for diagnostics.
+     *
+     * @throws InterruptedIOException when the calling thread is interrupted: no file is reported unreadable
+     *   because its read was cut short.
+     */
     fun scan(directory: Path): RecoveryScan {
         if (!Files.exists(directory)) return RecoveryScan(emptyList(), emptyMap())
         val pending = mutableListOf<Path>()
@@ -31,9 +41,15 @@ object JournalRecovery {
         Files.list(directory).use { files ->
             files.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".journal") }
                 .sorted().forEach { file ->
+                    if (Thread.currentThread().isInterrupted) throw interrupted(null)
                     try {
-                        val contents = JournalReader.read(file)
-                        if (contents.runId != null && !contents.isStopped) pending.add(file)
+                        // Only the start and stop are decoded: a stopped long run waiting for the phone is
+                        // scanned on every start (#202).
+                        val status = JournalReader.status(file)
+                        if (status.runId != null && !status.isStopped) pending.add(file)
+                    } catch (e: ClosedByInterruptException) {
+                        // The caller is shutting down (#202): the file was not read, so it is not unreadable.
+                        throw interrupted(e)
                     } catch (e: IOException) {
                         unreadable[file] = e.message ?: e.javaClass.simpleName
                     }

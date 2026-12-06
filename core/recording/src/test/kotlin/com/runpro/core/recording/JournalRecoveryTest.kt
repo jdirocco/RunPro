@@ -15,6 +15,7 @@ import com.runpro.core.model.SourceId
 import com.runpro.core.model.StopReason
 import com.runpro.core.recording.TestTime.at
 import java.io.ByteArrayOutputStream
+import java.io.InterruptedIOException
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.random.Random
@@ -249,5 +250,43 @@ class JournalRecoveryTest {
         assertEquals(setOf(bad), result.unreadable.keys)
         assertContentEquals(bytes, Files.readAllBytes(bad))
         assertTrue(JournalRecovery.scan(dir.resolve("missing")).pending.isEmpty())
+    }
+
+    @Test
+    fun `an interrupted scan fails instead of reporting a stopped journal as unreadable`(
+        @TempDir dir: Path
+    ) {
+        // #202: the service was destroyed mid-scan, shutdownNow() interrupted the read and the long run's
+        // journal was logged as unreadable on every start, so the recovery check never ended.
+        JournalWriter.create(dir.resolve("stopped.journal")).use {
+            it.append(JournalRecord.RunStarted(RunId("done"), at(0)))
+            it.append(JournalRecord.Event(RunEvent.Stopped(at(1), StopReason.USER)))
+        }
+        Thread.currentThread().interrupt()
+        try {
+            assertFailsWith<InterruptedIOException> { JournalRecovery.scan(dir) }
+        } finally {
+            Thread.interrupted()
+        }
+        assertTrue(
+            JournalRecovery.scan(dir).let {
+                it.pending.isEmpty() && it.unreadable.isEmpty()
+            }
+        )
+    }
+
+    @Test
+    fun `a stopped two hour run is neither pending nor unreadable`(@TempDir dir: Path) {
+        JournalWriter.create(dir.resolve("long.journal")).use {
+            it.append(JournalRecord.RunStarted(RunId("long"), at(0)))
+            for (second in 1..7_200) {
+                it.append(JournalRecord.Samples(listOf(hr(second, 140).sample)))
+                if (second % 5 == 0) it.append(JournalRecord.Checkpoint(at(second)))
+            }
+            it.append(JournalRecord.Event(RunEvent.Stopped(at(7_201), StopReason.USER)))
+        }
+        val result = JournalRecovery.scan(dir)
+        assertTrue(result.pending.isEmpty())
+        assertTrue(result.unreadable.isEmpty())
     }
 }

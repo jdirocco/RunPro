@@ -132,8 +132,8 @@ class FitOutbox(
     }
 
     private fun stoppedRunId(journal: Path): String? {
-        val contents = JournalReader.read(journal)
-        return contents.runId?.value?.takeIf { contents.isStopped }
+        val status = JournalReader.status(journal)
+        return status.runId?.value?.takeIf { status.isStopped }
     }
 
     /** Reuses an earlier file so its hash stays the same; a file that no longer verifies is written again. */
