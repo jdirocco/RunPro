@@ -12,11 +12,13 @@ import androidx.compose.ui.test.onNodeWithText
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.Distance
 import com.runpro.core.model.HeartRate
+import com.runpro.core.model.Metric
 import com.runpro.core.model.RunSettings
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.recording.CurrentValues
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
+import com.runpro.core.recording.SensorStatistics
 import com.runpro.core.recording.Totals
 import com.runpro.wear.theme.RunProTheme
 import java.util.concurrent.atomic.AtomicLong
@@ -59,6 +61,28 @@ class AmbientRunScreenTest {
         compose.onNodeWithText("152 bpm").assertIsDisplayed()
         compose.onNodeWithText("-- min/km").assertIsDisplayed()
         // Nothing to tap: a tap only wakes the watch into the normal run screen.
+        compose.onAllNodes(hasClickAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a stopped run shows its summary dimmed - averages, not the last live values (#213)`() {
+        val stopped = running(50 * 60, 10_000.0, 171).copy(
+            phase = RunPhase.STOPPED,
+            totals = Totals(
+                elapsed = 50.minutes,
+                timer = 50.minutes,
+                distance = Distance(10_000.0),
+                statistics = mapOf(Metric.HEART_RATE to SensorStatistics(average = 148.0))
+            )
+        )
+        compose.setContent { AmbientRunScreen(stopped, AmbientDisplay()) }
+
+        compose.onNodeWithText("Stopped").assertIsDisplayed()
+        compose.onNodeWithText("0:50").assertIsDisplayed()
+        compose.onNodeWithText("10.00 km").assertIsDisplayed()
+        compose.onNodeWithText("5:00 min/km").assertIsDisplayed()
+        compose.onNodeWithText("148 bpm").assertIsDisplayed()
+        compose.onNodeWithText("171 bpm").assertDoesNotExist()
         compose.onAllNodes(hasClickAction()).assertCountEquals(0)
     }
 

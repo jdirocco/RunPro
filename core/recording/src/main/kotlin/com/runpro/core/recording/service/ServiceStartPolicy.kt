@@ -21,6 +21,12 @@ enum class ServiceCommand {
     MUTE_ALERTS,
     UNMUTE_ALERTS,
 
+    /**
+     * The runner left the post-run summary (Done, or a confirmed Discard, #213): the stopped run is reset and the
+     * service stops. Never touches a warm-up or a run that records (R1).
+     */
+    DISMISS,
+
     /** `START_STICKY` restart: the system recreated the service after killing the process (null intent). */
     RESTART
 }
@@ -77,6 +83,12 @@ object ServiceStartPolicy {
                 preparing = Decision.KEEP_RUNNING,
                 recording = Decision.FORWARD
             )
+
+        ServiceCommand.DISMISS -> when (phase) {
+            RunPhase.STOPPED -> Decision.FORWARD
+            RunPhase.IDLE -> Decision.STOP_SERVICE
+            RunPhase.PREPARING, RunPhase.RUNNING, RunPhase.PAUSED -> Decision.KEEP_RUNNING
+        }
 
         null -> byPhase(phase, idle = Decision.STOP_SERVICE, preparing = Decision.KEEP_RUNNING)
     }

@@ -138,6 +138,22 @@ class ServiceStartPolicyTest {
     }
 
     @Test
+    fun `leaving the post-run summary resets only a stopped run`() {
+        for (phase in RunPhase.entries) {
+            val expected = when (phase) {
+                RunPhase.STOPPED -> Decision.FORWARD
+
+                RunPhase.IDLE -> Decision.STOP_SERVICE
+
+                // R1: a summary left late never touches a warm-up or a run that records.
+                RunPhase.PREPARING, RunPhase.RUNNING, RunPhase.PAUSED -> Decision.KEEP_RUNNING
+            }
+            val decision = ServiceStartPolicy.decide(ServiceCommand.DISMISS, phase)
+            assertEquals(expected, decision, "$phase")
+        }
+    }
+
+    @Test
     fun `an unknown action is ignored`() {
         assertEquals(Decision.KEEP_RUNNING, ServiceStartPolicy.decide(null, RunPhase.RUNNING))
         assertEquals(Decision.STOP_SERVICE, ServiceStartPolicy.decide(null, RunPhase.IDLE))

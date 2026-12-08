@@ -53,9 +53,11 @@ class AmbientRefresh(val interval: Duration = DEFAULT_INTERVAL) {
         val DEFAULT_INTERVAL: Duration = 10.seconds
 
         /**
-         * Only a warm-up or a run keeps RunPro on the always-on screen; otherwise the watch face (with the
-         * Ongoing Activity chip during a run) is the cheaper ambient screen.
+         * A warm-up, a run or its post-run summary keeps RunPro on the always-on screen; otherwise the watch face
+         * is the cheaper ambient screen. A stopped run is the summary the runner has not left yet (#213): the
+         * service resets it when the runner leaves it or after `SummaryHold.limit`, so it cannot stay forever.
          */
-        fun staysInAmbient(phase: RunPhase): Boolean = ServiceStartPolicy.needsForeground(phase)
+        fun staysInAmbient(phase: RunPhase): Boolean =
+            ServiceStartPolicy.needsForeground(phase) || phase == RunPhase.STOPPED
     }
 }

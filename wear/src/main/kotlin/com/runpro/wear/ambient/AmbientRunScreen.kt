@@ -89,7 +89,9 @@ fun AmbientRunScreen(state: RunState, display: AmbientDisplay) {
                 )
                 Text(stringResource(R.string.ambient_time_unit), color = dim)
                 val imperial = state.workoutSettings.runSettings.units == DisplayUnits.IMPERIAL
-                AMBIENT_FIELDS.forEach { field ->
+                // The stopped run is its summary (#213): averages, not the last live values.
+                val fields = if (state.phase == RunPhase.STOPPED) SUMMARY_FIELDS else AMBIENT_FIELDS
+                fields.forEach { field ->
                     Text(
                         "${fieldValue(field, state)} ${stringResource(unitOf(field, imperial))}",
                         color = Color.White,
@@ -137,7 +139,10 @@ internal fun burnInShift(display: AmbientDisplay): Pair<Int, Int> = if (display.
 
 private fun unitOf(field: DataField, imperial: Boolean): Int = when (field) {
     DataField.DISTANCE -> if (imperial) R.string.unit_mi else R.string.unit_km
-    DataField.CURRENT_PACE -> if (imperial) R.string.unit_pace_mi else R.string.unit_pace
+
+    DataField.CURRENT_PACE, DataField.AVERAGE_PACE ->
+        if (imperial) R.string.unit_pace_mi else R.string.unit_pace
+
     else -> R.string.unit_bpm
 }
 
@@ -153,4 +158,6 @@ private const val MINUTES_PER_HOUR = 60L
 private const val DIM_GREY = 0xFFB0B0B0
 private val AMBIENT_FIELDS =
     listOf(DataField.DISTANCE, DataField.CURRENT_PACE, DataField.HEART_RATE)
+private val SUMMARY_FIELDS =
+    listOf(DataField.DISTANCE, DataField.AVERAGE_PACE, DataField.AVERAGE_HEART_RATE)
 private val BURN_IN_SHIFTS = listOf(0 to 0, 4 to 4, -4 to 4, -4 to -4, 4 to -4)

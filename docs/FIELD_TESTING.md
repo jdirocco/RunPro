@@ -433,6 +433,22 @@ JVM/Robolectric and replay tests do not claim physical watch results.
 Report observed battery/RSSI values, conflict warning behaviour and priority switches in a field report.
 JVM/Robolectric tests do not claim physical watch results.
 
+## Post-run summary check (#213)
+
+1. With **Always On Display** on, run a few minutes, Stop with **Stop run**, and leave the wrist down on
+   **Save this run?** until the screen dims. The always-on screen must show **Stopped**, h:min, distance,
+   average pace and average HR (not the watch face). Raise the wrist: **Save this run?** comes back with the
+   same totals; **Discard** still asks for the confirmation.
+2. Repeat, tap **Save**, lower the wrist on **Run done**, wait one minute, raise it: the summary is still there.
+   Tap **Done**: Home. Lower the wrist: the watch face takes over.
+3. Repeat and leave the summary alone for more than 10 minutes: the watch face takes over, the run is in
+   History and reaches the phone. It is never discarded without the confirmation.
+4. With **Always On Display** off, Stop and let the screen go off; wake it within a minute: the summary
+   should still be there (Android may stop the background service later; the run is never lost).
+
+Report the build, Always On Display on/off and what each step showed, with the exported logs (the sensor
+log has `service destroyed` only after Done, Discard or the 10 minutes).
+
 ## Always-on and battery budget check (#26)
 
 Done when a 1 h run with watch GPS and the HR strap uses less than 8 % of the battery.

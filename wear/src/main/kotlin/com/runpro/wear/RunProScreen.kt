@@ -133,14 +133,16 @@ private fun StoppedHost(
     decision: StopDecision,
     onDecision: (StopDecision) -> Unit
 ) {
+    // Leaving the summary lets the service reset the stopped run and stop (#213); until then it keeps it.
+    val dismiss = {
+        onDecision(StopDecision.DISMISSED)
+        actions.command(ServiceCommand.DISMISS)
+    }
     when {
         decision == StopDecision.DISMISSED -> HomeHost(setup, actions)
 
-        state.journalFailed || isAutomaticStop(state) -> SummaryScreen(
-            state,
-            batteryUse,
-            done = { onDecision(StopDecision.DISMISSED) }
-        )
+        state.journalFailed || isAutomaticStop(state) ->
+            SummaryScreen(state, batteryUse, done = dismiss)
 
         decision == StopDecision.ASK -> SaveOrDiscardScreen(
             state = state,
@@ -157,16 +159,12 @@ private fun StoppedHost(
                 keep = { onDecision(StopDecision.ASK) },
                 discard = {
                     state.run?.id?.let(actions.discardRun)
-                    onDecision(StopDecision.DISMISSED)
+                    dismiss()
                 }
             )
         }
 
-        decision == StopDecision.SAVED -> SummaryScreen(
-            state,
-            batteryUse,
-            done = { onDecision(StopDecision.DISMISSED) }
-        )
+        decision == StopDecision.SAVED -> SummaryScreen(state, batteryUse, done = dismiss)
     }
 }
 
