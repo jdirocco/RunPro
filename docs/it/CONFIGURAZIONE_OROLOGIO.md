@@ -216,6 +216,13 @@ destra della maniglia in alto. Stop chiede conferma in un cerchio diviso a metà
 sopra, **Ferma e salva** sotto; la corsa si ferma solo con **Ferma e salva**. Alla fine il riepilogo mostra i totali e **Salvata**; se mostra
 **Non salvata**, apri una issue **Field report**.
 
+Dopo lo stop la domanda **Salvare questa corsa?** (**Salva** / **Scarta**) e il riepilogo **Corsa finita**
+restano finché non tocchi **Fatto** o confermi **Scarta**, anche se lo schermo si spegne: con l'Always On
+Display attivo il riepilogo resta visibile attenuato (Terminata, h:min, distanza, passo medio, battito
+medio), e alzando il polso ritrovi la stessa scelta con gli stessi totali. Se non scegli nulla per
+10 minuti RunPro chiude il riepilogo e torna al quadrante: la corsa resta salvata (non viene mai eliminata
+senza la tua conferma) e va al telefono alla prossima apertura dell'app.
+
 **Durante una corsa** RunPro mostra un'icona sul quadrante (Ongoing Activity) con il tempo che scorre:
 toccala per tornare all'app. La notifica fissa esiste ma il Galaxy Watch non la mostra nel pannello
 notifiche (scorrendo da sinistra): la mostra come quell'icona. Se l'icona sparisce a corsa in corso,

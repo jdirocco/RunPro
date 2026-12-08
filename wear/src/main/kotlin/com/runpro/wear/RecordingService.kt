@@ -39,6 +39,7 @@ import com.runpro.core.recording.service.BatteryUse
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.core.recording.service.ServiceStartPolicy
 import com.runpro.core.recording.service.ServiceStartPolicy.Decision
+import com.runpro.core.recording.service.SummaryHold
 import com.runpro.core.recording.service.WarmUpTimeout
 import com.runpro.wear.ble.BleObserver
 import com.runpro.wear.ble.WatchBle
@@ -79,6 +80,9 @@ import kotlinx.coroutines.flow.StateFlow
  *   the journal; it never affects the run (ADR 0012).
  * - A warm-up left alone ends after [WarmUpTimeout.DEFAULT_LIMIT] (#82): the service resets the engine and
  *   leaves the foreground, so GPS and the notification do not stay on. A recording run is never affected (R1).
+ * - After Stop the service leaves the foreground but stays started (#213, ADR 0036): the stopped run is the
+ *   post-run summary, which must outlive screen-off, ambient and the activity's unbind. The runner leaving it
+ *   ([ServiceCommand.DISMISS]) or [SummaryHold.DEFAULT_LIMIT] resets the engine, and only then the service stops.
  * - Diagnostics (#20) only observe: every sample and sensor event updates [SensorDiagnostics] (atomics),
  *   BLE transitions, sensor events, phases and source hand-overs are queued to the rolling sensor log
  *   ([WatchSensorLog], its own thread), and the ticker publishes the live view once a second. None of it
@@ -141,6 +145,9 @@ class RecordingService : Service() {
 
     /** Read and used only on the ticker thread; tests shorten the limit. */
     @Volatile internal var warmUpTimeout = WarmUpTimeout()
+
+    /** Read and used only on the ticker thread; tests shorten the limit. */
+    @Volatile internal var summaryHold = SummaryHold()
 
     /** The IMU setting of the current run, read when it starts (or is restored). */
     @Volatile private var imuMode = ImuMode.OFF
@@ -329,6 +336,9 @@ class RecordingService : Service() {
 
             ServiceCommand.UNMUTE_ALERTS -> EngineInput.SetAlertsMuted(false)
 
+            // The policy forwards it only for a stopped run with no new run requested: the reset ends the summary.
+            ServiceCommand.DISMISS -> EngineInput.Reset
+
             else -> return
         }
         engine.submit(input)
@@ -392,9 +402,26 @@ class RecordingService : Service() {
             engine.submit(EngineInput.Reset)
             return
         }
+        if (summaryHold.shouldRelease(phase, time)) {
+            Log.i(TAG, "summary left alone for ${summaryHold.limit}: released")
+            main.post(::releaseSummary)
+            return
+        }
         if (ServiceStartPolicy.needsForeground(phase)) {
             engine.submit(EngineInput.Resources(time, battery.percent, readAvailableBytes()))
             engine.submit(EngineInput.Tick(time))
+        }
+    }
+
+    /**
+     * Main thread, like every start: a run requested meanwhile resets the stopped run itself, so this reset can
+     * never land after its Prepare or Start (R1).
+     */
+    private fun releaseSummary() {
+        if (!requestedRun &&
+            engine.state.value.phase == RunPhase.STOPPED
+        ) {
+            engine.submit(EngineInput.Reset)
         }
     }
 
@@ -436,14 +463,24 @@ class RecordingService : Service() {
                 // The warm-up was cancelled: no run, so no foreground and no notification.
                 state.phase == RunPhase.IDLE && previous == RunPhase.PREPARING -> leave()
 
+                // The summary was left or timed out (#213); a new run resets it too, and keeps the service.
+                state.phase == RunPhase.IDLE &&
+                    previous == RunPhase.STOPPED &&
+                    !requestedRun -> leave()
+
                 else -> Unit
             }
         }
     }
 
-    /** Main thread: a successfully closed journal can be exported; a failed one stays recoverable. */
+    /**
+     * Main thread: a successfully closed journal can be exported; a failed one stays recoverable. The service
+     * leaves the foreground but stays started for the summary (#213) until [ServiceCommand.DISMISS] or
+     * [summaryHold] resets the stopped run.
+     */
     private fun onStopped(state: RunState) {
-        leave()
+        requestedRun = false
+        foreground.leave()
         val stopReason = (state.run?.events?.lastOrNull() as? RunEvent.Stopped)?.reason
         if (state.journalSaved &&
             stopReason == StopReason.RECOVERY

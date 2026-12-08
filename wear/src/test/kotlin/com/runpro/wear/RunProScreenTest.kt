@@ -323,7 +323,10 @@ class RunProScreenTest {
         shows("148")
         shows("2 laps")
         shows("Saved")
+        assertEquals(emptyList<ServiceCommand>(), commands)
         click("Done")
+        // #213: only leaving the summary lets the service reset the stopped run.
+        assertEquals(listOf(ServiceCommand.DISMISS), commands)
         shows("Free run")
         click("History")
         assertEquals(1, historyOpened)
@@ -350,6 +353,7 @@ class RunProScreenTest {
         click("Keep")
         shows("Save this run?")
         assertEquals(emptyList<RunId>(), discardedRuns)
+        assertEquals(emptyList<ServiceCommand>(), commands)
     }
 
     @Test
@@ -368,6 +372,7 @@ class RunProScreenTest {
         click("Discard")
 
         assertEquals(listOf(id), discardedRuns)
+        assertEquals(listOf(ServiceCommand.DISMISS), commands)
         assertEquals(0, savedCount)
         shows("Free run")
         compose.onNodeWithText("Run done").assertDoesNotExist()

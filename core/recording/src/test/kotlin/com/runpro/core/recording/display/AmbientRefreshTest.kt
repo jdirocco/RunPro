@@ -110,12 +110,13 @@ class AmbientRefreshTest {
     }
 
     @Test
-    fun `only a warm-up or a run stays on screen in ambient`() {
+    fun `a warm-up, a run or its summary stays on screen in ambient`() {
         assertTrue(AmbientRefresh.staysInAmbient(RunPhase.PREPARING))
         assertTrue(AmbientRefresh.staysInAmbient(RunPhase.RUNNING))
         assertTrue(AmbientRefresh.staysInAmbient(RunPhase.PAUSED))
+        // #213: the stopped run is the summary the runner has not left yet; the watch face would lose it.
+        assertTrue(AmbientRefresh.staysInAmbient(RunPhase.STOPPED))
         assertFalse(AmbientRefresh.staysInAmbient(RunPhase.IDLE))
-        assertFalse(AmbientRefresh.staysInAmbient(RunPhase.STOPPED))
     }
 
     private fun RecordingStateMachine.at(second: Int): RunState = feed(tick(second))

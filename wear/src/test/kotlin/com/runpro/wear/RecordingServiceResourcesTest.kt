@@ -163,7 +163,8 @@ class RecordingServiceResourcesTest {
     private fun assertSavedStop(reason: StopReason, count: Int) {
         phase(RunPhase.STOPPED)
         await { ends.get() == count && shadowOf(service).isForegroundStopped }
-        assertTrue(shadowOf(service).isStoppedBySelf)
+        // The summary keeps the service (#213) until the runner leaves it.
+        assertFalse(shadowOf(service).isStoppedBySelf)
         assertTrue(endObservedSaved)
         assertTrue(endObservedForeground)
         assertTrue(binder.state.value.journalSaved)
@@ -211,7 +212,8 @@ class RecordingServiceResourcesTest {
         failWrites.set(true)
         sendBattery(3)
         phase(RunPhase.STOPPED)
-        await { shadowOf(service).isStoppedBySelf }
+        await { shadowOf(service).isForegroundStopped }
+        assertFalse(shadowOf(service).isStoppedBySelf)
         assertNotNull(binder.failure.value)
         assertTrue(binder.state.value.journalFailed)
         assertFalse(binder.state.value.journalSaved)

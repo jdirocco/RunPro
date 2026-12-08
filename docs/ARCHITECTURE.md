@@ -70,7 +70,11 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   time, distance, pace, heart rate, lap, pause/resume; **Stop** asks for a confirmation whose first choice
   keeps running. Stopped: a manual stop asks whether to **Save** or **Discard** (with a second confirmation
   before deleting the stopped run, deferring `PhoneSync` until Save); automatic stops and failed journals go
-  straight to the summary that says whether the journal was saved.
+  straight to the summary that says whether the journal was saved. The service leaves the foreground at Stop
+  but stays started while the summary is pending (#213, ADR 0036): screen-off, ambient (which shows the
+  summary dimmed) and an unbind keep it. **Done** or the confirmed **Discard** sends `DISMISS` (engine
+  `Reset` in `STOPPED` only), and `SummaryHold` releases a summary left alone after 10 minutes; then the
+  service stops and ambient goes back to the watch face.
 - Source arbitration: per metric a priority list (e.g. HR: strap → wrist; location: Health Services →
   fused location, ADR 0019). A source is *stale* after a
   timeout; the engine switches to the next one and writes a source-switch event (R5). `SourcePolicy`

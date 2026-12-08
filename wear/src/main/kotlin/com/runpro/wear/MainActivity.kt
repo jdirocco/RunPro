@@ -61,13 +61,15 @@ import com.runpro.wear.workouts.WatchWorkouts
 import com.runpro.wear.workouts.WorkoutLibraryState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * Binds to [RecordingService] and shows [RunProScreen], [RunHistoryHost] and diagnostics (#20).
  *
- * Always-on (#26): during a warm-up or a run the always-on screen shows [AmbientRunHost] with fewer redraws;
- * otherwise RunPro gives the screen back to the watch face. The start tile opens this activity and asks for
- * **Get ready**, which is sent only once bound, with the permissions granted and no run in progress.
+ * Always-on (#26): during a warm-up, a run or its post-run summary (#213) the always-on screen shows
+ * [AmbientRunHost] with fewer redraws; otherwise RunPro gives the screen back to the watch face, also when the
+ * summary ends (left or timed out) while the screen is already always-on. The start tile opens this activity
+ * and asks for **Get ready**, which is sent only once bound, with the permissions granted and no run in progress.
  */
 @Suppress("TooManyFunctions") // one thin host per screen over the service state
 class MainActivity : ComponentActivity() {
@@ -218,7 +220,10 @@ class MainActivity : ComponentActivity() {
                     save = { chooseRecovery(RecoveryMode.SAVE) }
                 )
 
-                display != null -> AmbientRunHost(runState, display)
+                display != null -> {
+                    AmbientRunHost(runState, display)
+                    LeaveAmbientWithoutRun(runState)
+                }
 
                 showingDiagnostics -> saved.SaveableStateProvider("diagnostics") {
                     DiagnosticsContent()
@@ -267,6 +272,15 @@ class MainActivity : ComponentActivity() {
             // Like the Free run button of Home: a workout is started from its preview only (#153).
             selectWorkout(null)
             send(ServiceCommand.PREPARE)
+        }
+    }
+
+    /** The summary was reset (left or timed out, #213) while always-on: the watch face takes the screen back. */
+    @Composable
+    private fun LeaveAmbientWithoutRun(stateFlow: StateFlow<RunState>) {
+        LaunchedEffect(stateFlow) {
+            stateFlow.first { !AmbientRefresh.staysInAmbient(it.phase) }
+            moveToBack()
         }
     }
 

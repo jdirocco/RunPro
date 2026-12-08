@@ -12,6 +12,7 @@ import com.runpro.core.model.UserProfile
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.service.ServiceCommand
+import com.runpro.core.recording.service.SummaryHold
 import com.runpro.core.recording.service.WarmUpTimeout
 import com.runpro.wear.sync.WatchStorage
 import java.time.Duration
@@ -73,6 +74,15 @@ class RecordingServiceTest {
         assertEquals(phase, binder.state.value.phase)
         Thread.sleep(50)
         ShadowLooper.idleMainLooper()
+    }
+
+    private fun awaitMain(condition: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!condition() && System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(10)
+        }
+        assertTrue(condition())
     }
 
     @Test
@@ -177,7 +187,7 @@ class RecordingServiceTest {
     }
 
     @Test
-    fun `stop ends the run and leaves the foreground`() {
+    fun `stop ends the run and leaves the foreground, but keeps the summary until it is left`() {
         grantAll()
         val service = service().get()
         service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
@@ -186,8 +196,80 @@ class RecordingServiceTest {
         service.onStartCommand(RecordingService.intent(app, ServiceCommand.STOP), 0, 2)
 
         service.awaitPhase(RunPhase.STOPPED)
-        assertTrue(shadowOf(service).isForegroundStopped)
-        assertTrue(shadowOf(service).isStoppedBySelf)
+        awaitMain { shadowOf(service).isForegroundStopped }
+        // #213: an unbind (screen-off, ambient) must not take the summary with the service.
+        assertFalse(shadowOf(service).isStoppedBySelf)
+        val binder = service.onBind(null) as RecordingService.LocalBinder
+        val file = WatchStorage.journals(app).resolve("${binder.state.value.run!!.id}.journal")
+
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.DISMISS), 0, 3)
+
+        service.awaitPhase(RunPhase.IDLE)
+        awaitMain { shadowOf(service).isStoppedBySelf }
+        // R3: leaving the summary deletes nothing; only the runner's confirmed Discard does.
+        assertTrue(JournalReader.read(file.toPath()).isStopped)
+    }
+
+    @Test
+    fun `a summary left alone is released after the limit and its journal is kept`() {
+        grantAll()
+        val service = service().get()
+        service.summaryHold = SummaryHold(limit = 1.seconds)
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        service.awaitPhase(RunPhase.RUNNING)
+        val binder = service.onBind(null) as RecordingService.LocalBinder
+        val file = WatchStorage.journals(app).resolve("${binder.state.value.run!!.id}.journal")
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.STOP), 0, 2)
+        service.awaitPhase(RunPhase.STOPPED)
+
+        // Robolectric's boot clock stands still: move it on while the real ticker runs once a second.
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (binder.state.value.phase == RunPhase.STOPPED && System.nanoTime() < deadline) {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(100))
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(50)
+        }
+        service.awaitPhase(RunPhase.IDLE)
+
+        awaitMain { shadowOf(service).isStoppedBySelf }
+        assertTrue(JournalReader.read(file.toPath()).isStopped)
+    }
+
+    @Test
+    fun `a new run started from the summary keeps the service and the foreground`() {
+        grantAll()
+        val service = service().get()
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        service.awaitPhase(RunPhase.RUNNING)
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.STOP), 0, 2)
+        service.awaitPhase(RunPhase.STOPPED)
+        awaitMain { shadowOf(service).isForegroundStopped }
+
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.PREPARE), 0, 3)
+
+        service.awaitPhase(RunPhase.PREPARING)
+        // The reset before the warm-up may publish IDLE when the engine wakes between inputs; it must not
+        // end the new warm-up's service (RecordingService keeps it while a run is requested).
+        repeat(5) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        assertFalse(shadowOf(service).isStoppedBySelf)
+        assertFalse(shadowOf(service).isForegroundStopped)
+        service.awaitPhase(RunPhase.PREPARING)
+    }
+
+    @Test
+    fun `R1 - leaving a summary late never touches a recording run`() {
+        grantAll()
+        val service = service().get()
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        service.awaitPhase(RunPhase.RUNNING)
+
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.DISMISS), 0, 2)
+
+        service.awaitPhase(RunPhase.RUNNING)
+        assertFalse(shadowOf(service).isStoppedBySelf)
     }
 
     @Test
