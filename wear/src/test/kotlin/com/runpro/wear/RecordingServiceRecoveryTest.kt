@@ -25,7 +25,9 @@ import com.runpro.tools.replay.Trace
 import com.runpro.wear.sync.WatchStorage
 import java.nio.file.Path
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -257,6 +259,83 @@ class RecordingServiceRecoveryTest {
         verifySaved(id, revision)
     }
 
+    @Test
+    fun `an unbind during the scan keeps its result for the next bind without a second scan`() {
+        val (id, prefix) = interruptedRun()
+        val scanner = RecoveryScanner.of(app)
+        val gate = CountDownLatch(1)
+        val interrupted = AtomicBoolean()
+        scanner.beforeScan = {
+            try {
+                gate.await()
+            } catch (e: InterruptedException) {
+                interrupted.set(true)
+                throw e
+            }
+        }
+        val scans = scanner.scans.get()
+        // Screen off after a run: the bound-only service lives a few seconds, and the scan outlives it.
+        val first = service()
+        val checking = first.get().binder()
+        assertTrue(checking.recovery.value.checking)
+        first.destroy()
+        services.remove(first)
+        gate.countDown()
+        awaitRecovery("scan finished") { scanner.known() != null }
+        val binder = service().get().binder()
+        assertTrue(binder.recovery.value.pending)
+        assertEquals(scans + 1, scanner.scans.get())
+        assertFalse(interrupted.get())
+        val file = WatchStorage.journals(app).resolve("$id.journal")
+        assertFalse(JournalReader.read(file.toPath()).isStopped)
+        assertArrayEquals(prefix, file.readBytes().copyOf(prefix.size))
+    }
+
+    @Test
+    fun `a run stopped by the user needs no scan and Start is accepted on the next bind`() {
+        val first = service()
+        first.get().onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        val running = first.get().binder()
+        awaitRecovery("running") { running.state.value.phase == RunPhase.RUNNING }
+        first.get().onStartCommand(RecordingService.intent(app, ServiceCommand.STOP), 0, 2)
+        awaitRecovery("stopped") { running.state.value.journalSaved }
+        first.destroy()
+        services.remove(first)
+        val scans = RecoveryScanner.of(app).scans.get()
+        val service = service().get()
+        val binder = service.binder()
+        assertFalse(binder.recovery.value.blocked)
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        awaitRecovery("second run") { binder.state.value.phase == RunPhase.RUNNING }
+        assertEquals(scans, RecoveryScanner.of(app).scans.get())
+        assertEquals(
+            2,
+            WatchStorage.journals(app).listFiles()!!.count { it.extension == "journal" }
+        )
+    }
+
+    @Test
+    fun `an unstopped same-boot journal is offered after any number of bind cycles`() {
+        val (id, _) = interruptedRun(paused = true)
+        val scans = RecoveryScanner.of(app).scans.get()
+        repeat(BIND_CYCLES) {
+            val controller = service()
+            val binder = controller.get().binder()
+            awaitRecovery("offered") { binder.recovery.value.pending }
+            controller.destroy()
+            services.remove(controller)
+        }
+        assertEquals(scans + 1, RecoveryScanner.of(app).scans.get())
+        val service = service().get()
+        val binder = service.binder()
+        assertTrue(binder.recovery.value.pending)
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        assertEquals(RunPhase.IDLE, binder.state.value.phase) // R1: no competing run.
+        binder.recoverRun(RecoveryMode.RESUME_SAME_BOOT)
+        awaitRecovery("resumed") { binder.state.value.phase == RunPhase.PAUSED }
+        assertEquals(id, binder.state.value.run!!.id)
+    }
+
     private fun verifySaved(id: RunId, revision: Int) {
         val journal = WatchStorage.journals(app).resolve("$id.journal").toPath()
         val fit = WatchStorage.exports(app).resolve("$id.fit").toPath()
@@ -274,5 +353,6 @@ class RecordingServiceRecoveryTest {
 
     companion object {
         private const val TRACE = "2026-12-05-force-stop-recovery.jsonl.gz"
+        private const val BIND_CYCLES = 5
     }
 }

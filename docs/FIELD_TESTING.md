@@ -60,6 +60,10 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
 4. Separately exercise system process death (without force-stop) during a run. A `START_STICKY` restart
    in the same boot must resume automatically without a new start tap, using only the foreground types
    allowed from the background. Inspect `RecordingService` / `RunRecovery` and sensor logs for errors.
+5. After a long run (#202, #212), Stop it with the phone out of range, then let the screen go off and on
+   several times over a few minutes. Every wake must show Home with Start usable, never **Interrupted
+   run**; at most a short **Checking saved runs…** without a title. The sensor log must not show a
+   `RunRecovery` unreadable journal.
 
 These are owner procedures awaiting physical results. The committed #199 trace is a synthetic
 reconstruction, not evidence that these device checks have passed.

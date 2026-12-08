@@ -293,7 +293,10 @@ class RecordingService : Service() {
         engine.submit(EngineInput.Resources(now, batteryPercent = battery.percent))
         engine.submit(EngineInput.ConfigureWorkout(WorkoutPreferences.load(this)))
         engine.submit(EngineInput.Prepare(now))
-        if (!warmUp) engine.submit(EngineInput.Start(now))
+        if (!warmUp) {
+            recovery.starting()
+            engine.submit(EngineInput.Start(now))
+        }
     }
 
     private fun forward(command: ServiceCommand?) {
@@ -306,6 +309,7 @@ class RecordingService : Service() {
         val now = now()
         val input = when (command) {
             ServiceCommand.START -> {
+                recovery.starting()
                 engine.submit(EngineInput.Resources(now, batteryPercent = battery.percent))
                 engine.submit(EngineInput.ConfigureWorkout(WorkoutPreferences.load(this)))
                 EngineInput.Start(now)
@@ -404,6 +408,8 @@ class RecordingService : Service() {
         lastJournalFailed = state.journalFailed
         runLog.follow(state)
         runBattery.follow(state, changed)
+        // Lock-free: a run left unstopped by this process makes the next recovery check scan again (#212).
+        recovery.follow(state)
         if (changed) {
             RunTileState.phase = state.phase
             // Non-blocking: the controller only queues requests to Health Services.

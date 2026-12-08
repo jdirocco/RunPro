@@ -15,6 +15,7 @@ journal reconstruction; Android must supply boot continuity, exclusive ownership
 - `WatchRunRecovery` scans on the first idle bind, sticky restart or new-run request. Scanning and
   automatic finalization use a dedicated worker. New-run commands wait for this scan and cannot bypass
   an outstanding recovery choice. Repeated binds and duplicate taps never reopen a live writer.
+  Amended by #212: the scan, its worker and its result are process-scoped (`RecoveryScanner`), see below.
 - Before its session can write `RunStarted`, the engine factory commits the journal's unique run id
   and `Settings.Global.BOOT_COUNT` in private `journal-boots` preferences. `RecordingSession.create`
   accepts that id. Failed marker persistence fails the factory before the run starts. Missing boot
@@ -43,6 +44,25 @@ journal reconstruction; Android must supply boot continuity, exclusive ownership
 - No new dependencies or journal schema changes. The synchronous `RunRecovery.NONE` placeholder is
   retired. The foreground service and sensor/reconnect policies are otherwise unchanged.
 
+## Amendment 2026-12-08 (#212): one scan per process
+
+After Stop the service is bound-only, so every screen-off destroyed it, and with it the per-service scan
+worker (`shutdownNow`) and its result: the field log shows 11 interrupted scans in 3 minutes while the
+screen said "Interrupted run". Now:
+
+- `RecoveryScanner` (one per application object) owns the worker, the boot markers and the last result.
+  A service teardown only drops its `WatchRunRecovery` callbacks; the scan finishes and the next bind
+  reuses its result. Side effects of a scan (phone sync after an automatic SAVE, ending an orphaned
+  exercise) run once, on the first live service that takes the result.
+- The result stays valid until this process leaves a journal unstopped. The engine's published states
+  (`WatchRunRecovery.follow`) record every run journal of this process until `journalSaved`; a submitted
+  Start counts until its run is published; a recovery choice claims its file. A run stopped with a saved
+  journal therefore needs no scan, while an engine failure, a destroyed service mid-run or an unfinished
+  recovery makes the next check scan again (R1, R2). A failed scan is not cached.
+- The check itself never claims an interruption: the screen shows nothing for 500 ms, then a neutral
+  "Checking saved runs…". **Interrupted run** appears only with a pending journal (or its restore), and
+  ambient may leave a check for the watch face, since leaving no longer cuts it.
+
 ## Evidence
 
 - `EngineRecoveryTest`: worker isolation, nonblocking submission during a blocked restore, stable state
@@ -55,7 +75,11 @@ journal reconstruction; Android must supply boot continuity, exclusive ownership
 - `RecoveredExerciseTest`: SAVE cleanup ends only our surviving exercise, without registering sensors;
   another/no owner, a live recording and an inspection failure never trigger an end/retry.
 - `MainActivityRecoveryTest`: both choices on a 192 dp non-scrolling screen, no ambient dismissal of
-  recovery, continuation of the same run and saving without a second journal.
+  recovery, continuation of the same run and saving without a second journal. Since #212 also: a check
+  never shows **Interrupted run** and ends on Home; after a stopped run a new bind shows Home at once.
+- `RecordingServiceRecoveryTest` (#212): a scan outlives the service that started it and the next bind
+  takes its result without a second scan; a user-stopped run needs no scan and Start is accepted; a real
+  unstopped same-boot journal is offered after five bind/unbind cycles with one scan and then resumes.
 - The trace reconstructs the report; the original watch journal was not attached. Existing seeded
   `CrashRecoveryReplayTest` and `JournalRecoveryTest` prove the five-second loss bound and damaged-tail
   policy. Physical kill/force-stop/reboot behavior remains F3/F4 in `FIELD_TESTING.md`; no field result
