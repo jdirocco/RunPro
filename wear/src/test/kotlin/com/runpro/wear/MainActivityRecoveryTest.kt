@@ -19,6 +19,7 @@ import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.wear.sync.WatchStorage
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
@@ -128,6 +130,51 @@ class MainActivityRecoveryTest {
     }
 
     @Test
+    fun `a check never claims an interrupted run and shows Home when nothing is pending`() {
+        val gate = CountDownLatch(1)
+        RecoveryScanner.of(app).beforeScan = { gate.await() }
+        val binder = bind(service().get())
+        assertTrue(binder.recovery.value.checking)
+        compose.mainClock.autoAdvance = false
+        ActivityScenario.launch(MainActivity::class.java).use {
+            // The activity binds on the main looper; a few frames stay well inside the notice delay.
+            repeat(SETTLE_FRAMES) {
+                ShadowLooper.idleMainLooper()
+                compose.mainClock.advanceTimeByFrame()
+            }
+            compose.onNodeWithTag("run-recovery").assertExists()
+            compose.onNodeWithText("Interrupted run").assertDoesNotExist()
+            compose.onNodeWithText("Checking saved runs…").assertDoesNotExist()
+            compose.mainClock.advanceTimeBy(CHECKING_NOTICE_DELAY_MS)
+            compose.onNodeWithText("Checking saved runs…").assertIsDisplayed()
+            compose.onNodeWithText("Interrupted run").assertDoesNotExist()
+            gate.countDown()
+            awaitRecovery("checked") { !binder.recovery.value.blocked }
+            compose.mainClock.autoAdvance = true
+            compose.onNodeWithTag("run-recovery").assertDoesNotExist()
+            compose.onNodeWithTag("home").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `after a stopped run a new bind shows Home at once`() {
+        val first = service()
+        first.get().onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        val running = first.get().onBind(null) as RecordingService.LocalBinder
+        awaitRecovery("running") { running.state.value.phase == RunPhase.RUNNING }
+        first.get().onStartCommand(RecordingService.intent(app, ServiceCommand.STOP), 0, 2)
+        awaitRecovery("stopped") { running.state.value.journalSaved }
+        first.destroy()
+        services.remove(first)
+        val binder = bind(service().get())
+        assertFalse(binder.recovery.value.blocked)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithTag("run-recovery").assertDoesNotExist()
+            compose.onNodeWithTag("home").assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun `Save and finish syncs the retained run and does not start a second journal`() {
         val id = interruptedRun()
         val binder = bind(service().get())
@@ -146,5 +193,9 @@ class MainActivityRecoveryTest {
                 }
             )
         }
+    }
+
+    companion object {
+        private const val SETTLE_FRAMES = 5
     }
 }

@@ -116,6 +116,10 @@ dell'orologio, o per i vecchi giornali senza identificatore di avvio, RunPro sal
 la corsa compare in **Cronologia** senza aggiungere il tempo passato a orologio spento. Se il sistema
 chiude soltanto il processo e riavvia il servizio nello stesso avvio dell'orologio, RunPro riprende
 automaticamente. Un errore di recupero conserva il giornale e viene mostrato: riapri l'app per riprovare.
+All'apertura RunPro controlla i giornali una sola volta per processo (#212): se il controllo dura più di
+mezzo secondo compare soltanto **Checking saved runs…**, senza titolo; **Interrupted run** compare solo
+se esiste davvero una corsa non terminata. Dopo una corsa fermata con Stop, riaccendere lo schermo
+porta subito alla Home.
 Le verifiche sull'orologio sono F3/F4 in `docs/FIELD_TESTING.md`; i test automatici non sono risultati
 misurati sul dispositivo.
 

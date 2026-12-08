@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -16,22 +21,36 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
+import kotlinx.coroutines.delay
 
-/** A fixed round-watch choice; Back cannot silently discard or replace the interrupted run. */
+/** How long a check may take before the screen says it is checking (#212); usually it ends well before. */
+internal const val CHECKING_NOTICE_DELAY_MS = 500L
+
+/**
+ * A fixed round-watch choice; Back cannot silently discard or replace the interrupted run. While only checking
+ * the screen stays neutral: it says "Interrupted run" only once a pending (unstopped) journal was found (#212).
+ */
 @Composable
 internal fun RecoveryScreen(state: RunRecoveryState, resume: () -> Unit, save: () -> Unit) {
     BackHandler { }
+    var noticeDue by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(CHECKING_NOTICE_DELAY_MS)
+        noticeDue = true
+    }
     RunProTheme {
         RunProScaffold {
             Column(
                 Modifier.fillMaxSize().padding(top = 12.dp).testTag("run-recovery"),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    stringResource(R.string.recovery_title),
-                    style = MaterialTheme.typography.labelMedium,
-                    textAlign = TextAlign.Center
-                )
+                if (state.interrupted) {
+                    Text(
+                        stringResource(R.string.recovery_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center
+                    )
+                }
                 if (state.pending) {
                     Notice(stringResource(R.string.recovery_retained))
                     RadialButtons(
@@ -41,7 +60,7 @@ internal fun RecoveryScreen(state: RunRecoveryState, resume: () -> Unit, save: (
                         ),
                         modifier = Modifier.weight(1f).fillMaxWidth()
                     )
-                } else {
+                } else if (!state.checking || noticeDue) {
                     Text(
                         stringResource(
                             when {

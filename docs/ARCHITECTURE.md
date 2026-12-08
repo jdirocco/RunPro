@@ -53,7 +53,8 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   It owns the engine. The UI binds to it and only reads `StateFlow`s. The decisions are pure Kotlin in
   `:core:recording` (`service` package, ADR 0030): `ServicePermissions` picks only the service types whose
   permissions are granted (fewer from the background), `ServiceStartPolicy` maps start commands, and a
-  `START_STICKY` restart (null intent) and idle startup bind scan through `WatchRunRecovery` (ADR 0034). The service supplies the journal
+  `START_STICKY` restart (null intent) and idle startup bind scan through `WatchRunRecovery` (ADR 0034); the scan and its result are
+  process-scoped (`RecoveryScanner`, #212), so a service teardown never cuts it. The service supplies the journal
   directory (`files/journals`) and Android boot clock; the core creates one file per run on Start.
   `BatteryGuidance` lists the battery
   settings the setup screen asks the runner to change (battery optimisation, exempted with adb because the

@@ -164,7 +164,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
-        if (recovery.value.blocked) return
+        // A found run waits on screen for the choice. A check alone does not: leaving no longer cuts it (#212).
+        if (recovery.value.blocked && !recovery.value.checking) return
         if (!AmbientRefresh.staysInAmbient(runState.value.phase)) {
             // No run: the watch face is the cheaper always-on screen.
             moveToBack()
