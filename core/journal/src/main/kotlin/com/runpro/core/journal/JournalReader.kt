@@ -57,6 +57,11 @@ data class JournalContents(
 }
 
 /**
+ * What startup needs to know about a journal (#202): the same [runId] and [isStopped] as [JournalContents].
+ */
+data class JournalStatus(val runId: RunId?, val isStopped: Boolean)
+
+/**
  * Reads journals written by [JournalWriter]. It keeps every record before the first damaged one: a cut tail
  * (the writer died mid-write) or a damaged record never makes reading fail, it only ends it.
  *
@@ -64,6 +69,11 @@ data class JournalContents(
  */
 object JournalReader {
     private const val BUFFER_SIZE = 64 * 1024
+
+    // A record payload is a protobuf `Record` with exactly one field set, so its first byte is that field's
+    // key: (field number << 3) | wire type 2 (see RecordProto).
+    private const val RUN_STARTED_TAG: Byte = 0x0a
+    private const val RUN_STOPPED_TAG: Byte = 0x42
 
     fun read(file: Path): JournalContents = Files.newInputStream(file).use(::read)
 
@@ -73,19 +83,55 @@ object JournalReader {
     /** Reads a file of the journal layout whose header starts with [magic] (journal or IMU stream). */
     internal fun read(input: InputStream, magic: ByteArray): JournalContents {
         val stream = BufferedInputStream(input, BUFFER_SIZE)
-        val header = stream.readNBytes(JournalFormat.HEADER_SIZE)
-        if (header.size < JournalFormat.HEADER_SIZE) {
-            checkMagic(header, magic)
+        if (!readHeader(stream, magic)) {
             return JournalContents(emptyList(), JournalEnd.Truncated, validLength = 0)
         }
+        return readRecords(stream)
+    }
+
+    fun status(file: Path): JournalStatus = Files.newInputStream(file).use(::status)
+
+    /**
+     * The run id and stop that [read] would report, for startup scans (#202): every record is still framed
+     * and CRC-checked in one reused buffer, but only run start and run stop payloads are decoded, so the
+     * samples of a long run cost no allocation. Does not close [input].
+     */
+    fun status(input: InputStream): JournalStatus {
+        val stream = BufferedInputStream(input, BUFFER_SIZE)
+        if (!readHeader(stream, JournalFormat.MAGIC)) return JournalStatus(null, isStopped = false)
+        val records = IntactPayloads(stream)
+        var runId: RunId? = null
+        var stopped = false
+        var length = records.next()
+        while (length > 0) {
+            val payload = records.buffer
+            when (payload[0]) {
+                RUN_STARTED_TAG -> if (runId == null) {
+                    runId = (decode(payload.copyOf(length)) as? JournalRecord.RunStarted)?.runId
+                }
+
+                RUN_STOPPED_TAG -> if (!stopped) {
+                    val record = decode(payload.copyOf(length)) as? JournalRecord.Event
+                    stopped = record?.event is RunEvent.Stopped
+                }
+            }
+            length = records.next()
+        }
+        return JournalStatus(runId, stopped)
+    }
+
+    /** False when the input ends inside the header; throws when it is not a readable file of [magic]. */
+    private fun readHeader(stream: InputStream, magic: ByteArray): Boolean {
+        val header = stream.readNBytes(JournalFormat.HEADER_SIZE)
         checkMagic(header, magic)
+        if (header.size < JournalFormat.HEADER_SIZE) return false
         val version = ByteBuffer.wrap(header).getInt(JournalFormat.MAGIC.size)
         if (version !in 1..JournalFormat.VERSION) {
             throw JournalFormatException(
                 "Unsupported journal version $version (this reader supports up to ${JournalFormat.VERSION})"
             )
         }
-        return readRecords(stream)
+        return true
     }
 
     private fun checkMagic(header: ByteArray, magic: ByteArray) {
@@ -151,6 +197,26 @@ object JournalReader {
         null
     } catch (e: IllegalStateException) {
         null
+    }
+
+    /** Reads intact record payloads into one reused [buffer]; [next] is 0 at the first cut or damaged record. */
+    private class IntactPayloads(private val stream: InputStream) {
+        private val header = ByteArray(JournalFormat.RECORD_HEADER_SIZE)
+        var buffer = ByteArray(BUFFER_SIZE)
+            private set
+
+        fun next(): Int {
+            if (stream.readNBytes(header, 0, header.size) < header.size) return 0
+            val frame = ByteBuffer.wrap(header)
+            val length = frame.getInt()
+            val crc = frame.getInt()
+            val valid = length in 1..JournalFormat.MAX_PAYLOAD_SIZE
+            if (valid && length > buffer.size) buffer = ByteArray(length)
+            val intact = valid &&
+                stream.readNBytes(buffer, 0, length) == length &&
+                JournalFormat.crc(buffer, 0, length) == crc
+            return if (intact) length else 0
+        }
     }
 
     private sealed interface Next {
