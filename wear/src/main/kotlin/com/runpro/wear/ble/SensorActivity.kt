@@ -23,6 +23,7 @@ import com.runpro.core.ble.ScannedSensor
 import com.runpro.core.ble.SensorCheckResult
 import com.runpro.core.ble.SensorWarning
 import com.runpro.core.ble.SourceDiagnostic
+import com.runpro.core.model.DistanceCalibration
 import com.runpro.core.model.SourcePriorities
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.service.RunPermission
@@ -113,6 +114,7 @@ class SensorActivity : ComponentActivity() {
                     check = ::checkSensor,
                     forget = ::forget,
                     updatePriorities = ::updatePriorities,
+                    updateCalibration = ::updateCalibration,
                     close = ::finish
                 )
             )
@@ -153,6 +155,7 @@ class SensorActivity : ComponentActivity() {
             bluetoothAllowed = allowed,
             priorities = savedSettings.sourcePriorities,
             theme = savedSettings.theme,
+            calibration = savedSettings.calibration,
             statuses = inspected
         )
     }
@@ -272,6 +275,11 @@ class SensorActivity : ComponentActivity() {
         val removedAddresses = removed.map { it.address }.toSet()
         val remaining = PairedSensors.forget(state.paired, kind)
         BlePreferences.save(this, remaining)
+        // A forgotten sensor's calibration goes with it (#219).
+        val calibration = removed.fold(state.calibration) { factors, sensor ->
+            factors.reset(sensor.source)
+        }
+        if (calibration != state.calibration) updateCalibration(calibration)
         state = state.copy(
             paired = remaining,
             searching = null,
@@ -280,6 +288,16 @@ class SensorActivity : ComponentActivity() {
             statuses = state.statuses - removedAddresses,
             message = null
         )
+    }
+
+    /** Saved for the next runs (#219); a run keeps the factors it started with. */
+    private fun updateCalibration(calibration: DistanceCalibration) {
+        val current = WorkoutPreferences.load(this)
+        WorkoutPreferences.save(
+            this,
+            current.copy(runSettings = current.runSettings.copy(calibration = calibration))
+        )
+        state = state.copy(calibration = calibration)
     }
 
     private fun updatePriorities(priorities: SourcePriorities) {

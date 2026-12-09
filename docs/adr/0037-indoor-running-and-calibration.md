@@ -16,7 +16,7 @@ and without `LOCATION`, `PACE` or elevation types. Its live behaviour during a t
 speed are estimated with `gpsEnabled = false`) is still to be observed on the watch.
 
 This ADR covers the indoor mode MVP (#218). Calibration of the wrist (step-based) distance against the
-treadmill or a footpod is future work and not decided here.
+treadmill or a footpod is decided in ADR 0039 (#219).
 
 ## Decision
 
@@ -72,8 +72,8 @@ every phase change and on every mode change.
 - R6: the toggle is a service command and an engine input; the controllers only queue work.
 - An app version older than #218 cannot read a journal that has `runMode` (its workout JSON parser rejects
   unknown keys). Journals are never shared between versions except through an update, which is forward only.
-- Indoor distance and pace depend on Health Services' step-based estimate (or a footpod) and are not
-  calibrated yet; that, and re-warming up on the real watch, are for the owner's field check.
+- Indoor distance and pace depend on Health Services' step-based estimate (or a footpod); their calibration
+  is ADR 0039. Re-warming up on the real watch is for the owner's field check.
 
 ## Evidence
 

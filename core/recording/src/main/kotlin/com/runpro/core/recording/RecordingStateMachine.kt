@@ -8,6 +8,8 @@ import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunId
 import com.runpro.core.model.Sample
 import com.runpro.core.model.SensorEvent
+import com.runpro.core.model.SourceId
+import com.runpro.core.model.Speed
 import com.runpro.core.model.SpeedSample
 import com.runpro.core.model.StopReason
 import com.runpro.core.model.Timestamp
@@ -20,6 +22,11 @@ import com.runpro.core.model.WorkoutSettings
  * Inputs that do not apply to the current phase are rejected ([handle] returns false) and change nothing;
  * standby or invalid-contact samples may update source availability without admitting a measurement;
  * the engine never throws for a valid input in the wrong phase.
+ *
+ * Distance and speed count with the calibration factor of their source (#219, ADR 0039) from the run's settings
+ * snapshot; the journal keeps the raw samples, so a rebuild applies the same factors. [distanceScale] is a stopped
+ * run's post-run correction ([com.runpro.core.journal.JournalRecord.DistanceCalibrated]), applied on top by the
+ * export's rebuild only.
  */
 // One serialized transition owner, including explicit journal restoration of those transitions.
 @Suppress("TooManyFunctions")
@@ -27,6 +34,7 @@ class RecordingStateMachine(
     private val config: EngineConfig = EngineConfig(),
     private val requireStorageCheck: Boolean = false,
     internal var automaticLaps: Boolean = true,
+    private val distanceScale: Double = 1.0,
     private val runIds: () -> RunId = RunId::random
 ) {
     private var settings = WorkoutSettings()
@@ -175,7 +183,7 @@ class RecordingStateMachine(
             gate = SampleGate(effectiveSourcePolicy())
             current = CurrentValues()
             run = Run(runIds(), listOf(RunEvent.Started(time)))
-            metrics = RunMetrics(config, time, settings.runSettings.units.distance)
+            metrics = RunMetrics(config, time, settings.runSettings.units.distance, ::factorOf)
             workout = WorkoutController(settings)
             autoPause.reset()
             alerts.reset(settings.runSettings.alerts)
@@ -195,6 +203,22 @@ class RecordingStateMachine(
             alerts.reset(settings.runSettings.alerts)
         }
         return reset
+    }
+
+    /** The distance and speed factor of [source] in this run: its saved calibration and the post-run scale. */
+    internal fun factorOf(source: SourceId): Double = settings.runSettings.let {
+        it.calibration.activeFactor(source, it.runMode)
+    } * distanceScale
+
+    /** [sample] as the run counts it: a speed with its source's factor; other samples as they are. */
+    internal fun calibrated(sample: Sample): Sample {
+        if (sample !is SpeedSample) return sample
+        val factor = factorOf(sample.source)
+        return if (factor == 1.0) {
+            sample
+        } else {
+            sample.copy(speed = Speed(sample.speed.metersPerSecond * factor))
+        }
     }
 
     private fun effectiveSourcePolicy(): SourcePolicy =
@@ -313,13 +337,14 @@ class RecordingStateMachine(
         // A late sample of a still silent source counts but is too old to show.
         if (accepted) {
             val live = gate.isLive(sample.metric)
-            applySample(sample, display = live)
+            val counted = calibrated(sample)
+            applySample(counted, display = live)
             if (run != null) {
                 alerts.stepBounds = workout.alertBounds()
-                alerts.onAdmittedSample(sample, time, live, emit = phase == RunPhase.RUNNING)
+                alerts.onAdmittedSample(counted, time, live, emit = phase == RunPhase.RUNNING)
             }
-            if (settings.runSettings.autoPause && sample is SpeedSample) {
-                autoPause.command(sample, state, time)?.let { command ->
+            if (settings.runSettings.autoPause && counted is SpeedSample) {
+                autoPause.command(counted, state, time)?.let { command ->
                     markAutomaticLaps(command.time)
                     record(command)
                 }
@@ -392,7 +417,7 @@ class RecordingStateMachine(
     /** The stale window's backup samples count but are too old to show or to drive auto-pause and alerts. */
     private fun admitBackfill(samples: List<Sample>) {
         val admitted = samples.filter(gate::admit)
-        admitted.forEach { applySample(it, display = false) }
+        admitted.forEach { applySample(calibrated(it), display = false) }
         backfilled = backfilled + admitted
     }
 
@@ -401,8 +426,9 @@ class RecordingStateMachine(
         gate.restoreSample(sample).let { restored ->
             val admitted = restored == SampleGate.Restored.ADMITTED
             if (admitted) {
-                applySample(sample)
-                alerts.onAdmittedSample(sample, sample.time, live = true, emit = false)
+                val counted = calibrated(sample)
+                applySample(counted)
+                alerts.onAdmittedSample(counted, sample.time, live = true, emit = false)
             } else if (restored == SampleGate.Restored.OBSERVED) {
                 keepBackup(sample)
             }

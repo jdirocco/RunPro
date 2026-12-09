@@ -121,6 +121,21 @@ delivery, warning readability and platform shutdown are the owner scenario F11; 
 - Physical treadmill behaviour, Health Services' indoor distance and the exports seen by Strava and Health
   Connect are the owner scenario F15; no field result is claimed.
 
+## Distance calibration evidence (#219, ADR 0039)
+
+- `DistanceCalibrationRecordingTest`: per-source factors scale only counted distance steps and admitted speeds;
+  the journal keeps the raw samples, and recovery and the export's rebuild reach the same calibrated totals
+  (R2). Across footpod ↔ watch switches each segment uses its own source's factor and the switch events are
+  unchanged (R5). A post-run calibration scales distances, laps and speeds of the rebuilt run only.
+- `JournalCalibrationTest`: `DistanceCalibrated` is appended and fsynced after the stop, the closed prefix
+  stays byte for byte; an unfinished, already calibrated or unknown journal is refused unchanged (R3).
+- `CalibratedExportTest`: the verified FIT file carries the calibrated session, laps and records and the
+  runner's target; a file without the calibration, or exported before it, does not verify (R3).
+  `FitOutboxTest`: a journal calibrated after its export is not deleted on that export's ack and is sent
+  again calibrated (R3). `WatchCalibrationTest`: the watch appends before requesting the sync.
+- Physical accuracy of the factors and the post-run flow on the watch are the owner check *Indoor calibration
+  check (#219)*; no field result is claimed.
+
 ## Phone sync evidence
 
 - `PhoneSyncTest` sends 20 runs through an in-process link that fails half of the exchanges (phone out of

@@ -3,12 +3,14 @@ package com.runpro.wear
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -68,6 +70,7 @@ class RunProScreenTest {
     private var strapPaired = false
     private var footpodPaired = false
     private val selectedModes = mutableListOf<RunMode>()
+    private val calibrations = mutableListOf<Pair<RunId, Distance>>()
     private val location = MutableStateFlow(LocationStatus())
 
     private fun show() {
@@ -89,7 +92,8 @@ class RunProScreenTest {
             openDiagnostics = { diagnosticsOpened++ },
             saveRun = { savedCount++ },
             discardRun = discardedRuns::add,
-            selectRunMode = selectedModes::add
+            selectRunMode = selectedModes::add,
+            calibrateRun = { id, target -> calibrations += id to target }
         )
         compose.setContent { RunProScreen(setup, runState, exercise, actions, location) }
     }
@@ -400,6 +404,85 @@ class RunProScreenTest {
     }
 
     @Test
+    fun `only a saved indoor run of at least 500 m offers Calibrate and save (#219)`() {
+        runState.value = stoppedIndoor(meters = 499.0)
+        show()
+        shows("Save this run?")
+        compose.onNodeWithText("Calibrate & save").assertDoesNotExist()
+        runState.value = stoppedIndoor(mode = RunMode.OUTDOOR)
+        compose.onNodeWithText("Calibrate & save").assertDoesNotExist()
+        runState.value = stoppedIndoor().copy(journalSaved = false)
+        compose.onNodeWithText("Calibrate & save").assertDoesNotExist()
+        runState.value = stoppedIndoor()
+        shows("Calibrate & save")
+    }
+
+    @Test
+    fun `Calibrate and save sets the treadmill distance with buttons and crown (#219)`() {
+        runState.value = stoppedIndoor()
+        show()
+        click("Calibrate & save")
+        shows("Treadmill distance")
+        compose.onNodeWithTag("calibrate-target").assertTextEquals("5.00")
+        repeat(3) { compose.onNodeWithTag("calibrate-plus").performClick() }
+        compose.onNodeWithTag("calibrate-minus").performClick()
+        compose.onNodeWithTag("calibrate-target").assertTextEquals("5.02")
+        // The crown: 24 px a step.
+        compose.onNodeWithTag("calibrate-run").performRotaryScrollInput {
+            rotateToScrollVertically(24f * 10)
+        }
+        compose.onNodeWithTag("calibrate-target").assertTextEquals("5.12")
+        compose.onNodeWithTag("calibrate-warning").assertDoesNotExist()
+        compose.onNodeWithTag("calibrate-save").performClick()
+
+        assertEquals(listOf(RunId("indoor-run") to Distance(5_120.0)), calibrations)
+        // The calibration sends the run itself, after it is in the journal.
+        assertEquals(0, savedCount)
+        shows("Run done")
+        shows("5.12")
+    }
+
+    @Test
+    fun `a change over 20 percent warns, and Cancel goes back to the choice (#219)`() {
+        runState.value = stoppedIndoor()
+        show()
+        click("Calibrate & save")
+        compose.onNodeWithTag("calibrate-run").performRotaryScrollInput {
+            rotateToScrollVertically(24f * 101)
+        }
+        compose.onNodeWithTag("calibrate-target").assertTextEquals("6.01")
+        compose.onNodeWithTag("calibrate-warning").assertIsDisplayed()
+        // Never beyond one and a half times the recorded distance.
+        compose.onNodeWithTag("calibrate-run").performRotaryScrollInput {
+            rotateToScrollVertically(24f * 1000)
+        }
+        compose.onNodeWithTag("calibrate-target").assertTextEquals("7.50")
+        click("Cancel")
+        shows("Save this run?")
+        assertEquals(emptyList<Pair<RunId, Distance>>(), calibrations)
+    }
+
+    @Test
+    @Config(qualifiers = "w192dp-h192dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the calibration choice and picker fit the round screen without scrolling (#219)`() {
+        runState.value = stoppedIndoor()
+        show()
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        compose.onNodeWithText("Calibrate & save")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        compose.onNodeWithTag("calibrate-run").performRotaryScrollInput {
+            rotateToScrollVertically(24f * 150)
+        }
+        compose.onNodeWithTag("calibrate-warning").assertIsDisplayed()
+        compose.onNodeWithTag("calibrate-plus").assertIsDisplayed()
+        compose.onNodeWithTag("calibrate-minus").assertIsDisplayed()
+        compose.onNodeWithTag("calibrate-save").assertIsDisplayed()
+        shows("Cancel")
+    }
+
+    @Test
     fun `the summary shows the totals and whether the run was saved`() {
         runState.value = running().copy(phase = RunPhase.STOPPED, journalSaved = true)
         show()
@@ -543,6 +626,21 @@ class RunProScreenTest {
         shows("Run stopped automatically: battery at 3% or less.")
         shows("Not saved: the run could not be written to the watch storage.")
         compose.onNodeWithText("Saved").assertDoesNotExist()
+    }
+
+    private fun stoppedIndoor(meters: Double = 5_000.0, mode: RunMode = RunMode.INDOOR): RunState {
+        val time = Timestamp(0, 0)
+        val base = running()
+        return base.copy(
+            phase = RunPhase.STOPPED,
+            run = Run(
+                RunId("indoor-run"),
+                listOf(RunEvent.Started(time), RunEvent.Stopped(time, StopReason.USER))
+            ),
+            totals = base.totals.copy(distance = Distance(meters)),
+            workoutSettings = WorkoutSettings(runSettings = RunSettings(runMode = mode)),
+            journalSaved = true
+        )
     }
 
     private fun running(): RunState {

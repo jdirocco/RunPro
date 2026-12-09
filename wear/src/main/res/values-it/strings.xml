@@ -420,4 +420,15 @@
     <string name="recovery_checking">Controllo corse salvate…</string>
     <string name="recovery_restoring">Recupero della corsa…</string>
     <string name="recovery_failed">Recupero fallito. Il giornale è conservato. Riapri RunPro per riprovare.</string>
+    <!-- Calibrazione indoor (#219) -->
+    <string name="stop_calibrate">Calibra e salva</string>
+    <string name="calibrate_title">Distanza del tapis roulant</string>
+    <string name="calibrate_recorded">Registrati %1$s %2$s</string>
+    <string name="calibrate_warning" formatted="false">Oltre il 20% dalla distanza registrata</string>
+    <string name="calibrate_save">Salva</string>
+    <string name="calibration_reset">Azzera ×1.000</string>
+    <string name="settings_indoor_calibration">Calibrazione indoor: %1$s</string>
+    <string name="settings_indoor_calibration_note">La calibrazione indoor moltiplica distanza e passo dell\'orologio nelle corse sul tapis roulant; \"Calibra e salva\" dopo una corsa sul tapis roulant la imposta per te.</string>
+    <string name="sensors_calibration">Calibrazione: %1$s</string>
+    <string name="sensors_calibration_note">La calibrazione moltiplica distanza e passo di questo sensore in ogni corsa.</string>
 </resources>

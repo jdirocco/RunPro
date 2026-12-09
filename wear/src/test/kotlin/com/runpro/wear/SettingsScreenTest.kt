@@ -19,8 +19,10 @@ import androidx.compose.ui.test.swipeUp
 import androidx.wear.compose.material3.MaterialTheme
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
+import com.runpro.core.model.DistanceCalibration
 import com.runpro.core.model.RunMode
 import com.runpro.core.model.RunSettings
+import com.runpro.core.model.SourceId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -44,6 +46,23 @@ class SettingsScreenTest {
         assertEquals(RunMode.INDOOR, settings.runMode)
         compose.browseTo("Run mode: Indoor (treadmill)").performClick()
         assertEquals(RunMode.OUTDOOR, settings.runMode)
+    }
+
+    @Test
+    fun `the watch's indoor calibration can be viewed, edited and reset (#219)`() {
+        var settings by mutableStateOf(RunSettings())
+        compose.setContent { SettingsScreen(settings, { settings = it }, {}) }
+        compose.browseTo("Indoor calibration: ×1.000").performClick()
+        compose.browseTo("Decrease −").performClick()
+        compose.browseTo("Save").performClick()
+        assertEquals(0.995, settings.calibration.factorOf(SourceId.HEALTH_SERVICES), 1e-9)
+        compose.browseTo("Indoor calibration: ×0.995").performClick()
+        compose.browseTo("Increase +").performClick()
+        compose.browseTo("Cancel").performClick()
+        assertEquals(0.995, settings.calibration.factorOf(SourceId.HEALTH_SERVICES), 1e-9)
+        compose.browseTo("Indoor calibration: ×0.995").performClick()
+        compose.browseTo("Reset ×1.000").performClick()
+        assertEquals(DistanceCalibration(), settings.calibration)
     }
 
     @Test

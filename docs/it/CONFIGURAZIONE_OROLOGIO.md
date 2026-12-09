@@ -313,6 +313,15 @@ e Health Connect come *corsa su tapis roulant*. La distanza senza footpod è la 
 dai passi: confrontala con il display del tapis roulant. La prova fisica è *Indoor run check (#218, F15)*
 in `docs/FIELD_TESTING.md`.
 
+**Calibrazione (#219).** Dopo una corsa indoor di almeno 500 m, alla domanda «Salvare questa corsa?»
+compare anche **Calibra e salva**: imposta la distanza mostrata dal tapis roulant con la corona o con − / +
+(passi da 0,01) e tocca **Salva**. Se la differenza supera il 20 % vedi un avviso prima di salvare. La corsa
+viene corretta (file FIT, Strava, Health Connect) e la fonte che ha misurato la distanza (l’orologio o il
+footpod) impara la correzione per le corse successive. Puoi vedere, modificare (±0,005) o azzerare a ×1.000 la
+calibrazione dell’orologio in **Impostazioni → Calibrazione indoor** (vale solo per le corse indoor) e quella
+del footpod o dello Stryd in **Sensori → il sensore → Calibrazione** (vale per ogni corsa). Le modifiche valgono
+dalla corsa successiva. La prova fisica è *Indoor calibration check (#219)* in `docs/FIELD_TESTING.md`.
+
 ### Giri automatici e allenamenti strutturati
 
 **Corsa libera.** Apri **Allenamenti** dalla Home: in fondo all'elenco, sotto **Opzioni di ogni corsa**,

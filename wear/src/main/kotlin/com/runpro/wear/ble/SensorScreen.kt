@@ -15,10 +15,13 @@ import com.runpro.core.ble.SensorWarning
 import com.runpro.core.ble.SignalStrength
 import com.runpro.core.ble.signalStrength
 import com.runpro.core.model.DisplayTheme
+import com.runpro.core.model.DistanceCalibration
 import com.runpro.core.model.SourcePriorities
+import com.runpro.wear.CalibrationFactorEditor
 import com.runpro.wear.ListScreen
 import com.runpro.wear.MenuChoice
 import com.runpro.wear.R
+import com.runpro.wear.calibrationFactorLabel
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
 
@@ -36,7 +39,9 @@ data class SensorScreenState(
     val checkingAddress: String? = null,
     val runActive: Boolean = false,
     val priorities: SourcePriorities = SourcePriorities(),
-    val theme: DisplayTheme = DisplayTheme.DARK
+    val theme: DisplayTheme = DisplayTheme.DARK,
+    /** Distance and speed factors of the next runs (#219): a footpod or Stryd has its own. */
+    val calibration: DistanceCalibration = DistanceCalibration()
 )
 
 class SensorActions(
@@ -48,23 +53,28 @@ class SensorActions(
     val check: (PairedSensor) -> Unit = {},
     val forget: (BleSensorKind) -> Unit = {},
     val updatePriorities: (SourcePriorities) -> Unit = {},
+    val updateCalibration: (DistanceCalibration) -> Unit = {},
     val close: () -> Unit = {}
 )
 
 /**
  * Scan, pair, rename, inspect (battery, signal, conflict warnings) and forget one HR strap and one
- * foot sensor (footpod or Stryd), and configure per-metric source priorities (#18).
+ * foot sensor (footpod or Stryd), view, edit or reset the foot sensor's calibration (#219), and configure
+ * per-metric source priorities (#18).
  */
 @Composable
 fun SensorScreen(state: SensorScreenState, actions: SensorActions) {
     var renaming by remember { mutableStateOf<PairedSensor?>(null) }
     var inspecting by remember { mutableStateOf<String?>(null) }
     var showingPriorities by remember { mutableStateOf(false) }
+    var calibrating by remember { mutableStateOf<PairedSensor?>(null) }
     val activeRename = renaming
+    val activeCalibration = calibrating
     val sensor = state.paired.firstOrNull { it.address == inspecting }
     val back = {
         when {
             activeRename != null -> renaming = null
+            activeCalibration != null -> calibrating = null
             state.searching != null -> actions.stopSearch()
             showingPriorities -> showingPriorities = false
             sensor != null -> inspecting = null
@@ -84,6 +94,12 @@ fun SensorScreen(state: SensorScreenState, actions: SensorActions) {
                     onCancel = { renaming = null }
                 )
 
+                activeCalibration != null -> SensorCalibrationEditor(
+                    activeCalibration,
+                    state,
+                    actions
+                ) { calibrating = null }
+
                 state.searching != null -> SearchScreen(state, actions)
 
                 showingPriorities -> SourcePrioritiesScreen(
@@ -93,7 +109,14 @@ fun SensorScreen(state: SensorScreenState, actions: SensorActions) {
                     { showingPriorities = false }
                 )
 
-                sensor != null -> SensorDetail(sensor, state, actions, { renaming = sensor }, back)
+                sensor != null -> SensorDetail(
+                    sensor,
+                    state,
+                    actions,
+                    { renaming = sensor },
+                    { calibrating = sensor },
+                    back
+                )
 
                 else -> MainSensorMenu(state, actions, { inspecting = it.address }, {
                     showingPriorities = true
@@ -101,6 +124,21 @@ fun SensorScreen(state: SensorScreenState, actions: SensorActions) {
             }
         }
     }
+}
+
+@Composable
+private fun SensorCalibrationEditor(
+    sensor: PairedSensor,
+    state: SensorScreenState,
+    actions: SensorActions,
+    close: () -> Unit
+) {
+    CalibrationFactorEditor(
+        title = { stringResource(R.string.sensors_calibration, it) },
+        factor = state.calibration.factorOf(sensor.source),
+        save = { actions.updateCalibration(state.calibration.with(sensor.source, it)) },
+        close = close
+    )
 }
 
 @Composable
@@ -159,6 +197,7 @@ private fun SensorDetail(
     state: SensorScreenState,
     actions: SensorActions,
     rename: () -> Unit,
+    calibrate: () -> Unit,
     back: () -> Unit
 ) {
     val status = state.statuses[sensor.address]
@@ -168,7 +207,7 @@ private fun SensorDetail(
             state.checkingAddress == null
     ListScreen(
         title = stringResource(kindLabel(sensor.kind), sensor.name ?: sensor.address),
-        choices = listOf(
+        choices = listOfNotNull(
             MenuChoice(
                 stringResource(
                     if (state.checkingAddress ==
@@ -184,6 +223,14 @@ private fun SensorDetail(
                 actions.check(sensor)
             },
             MenuChoice(stringResource(R.string.sensors_rename), click = rename),
+            // A foot sensor measures distance and pace: it has its own calibration (#219).
+            MenuChoice(
+                stringResource(
+                    R.string.sensors_calibration,
+                    calibrationFactorLabel(state.calibration.factorOf(sensor.source))
+                ),
+                click = calibrate
+            ).takeIf { sensor.kind != BleSensorKind.HEART_RATE },
             MenuChoice(stringResource(R.string.sensors_forget)) { actions.forget(sensor.kind) }
         ),
         close = back,
@@ -191,7 +238,10 @@ private fun SensorDetail(
             metrics?.takeIf {
                 it.isNotEmpty()
             },
-            status?.warning?.let { stringResource(warningLabel(it)) }
+            status?.warning?.let { stringResource(warningLabel(it)) },
+            stringResource(R.string.sensors_calibration_note).takeIf {
+                sensor.kind != BleSensorKind.HEART_RATE
+            }
         )
     )
 }

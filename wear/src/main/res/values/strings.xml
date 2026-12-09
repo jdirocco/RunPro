@@ -417,4 +417,15 @@
     <string name="recovery_checking">Checking saved runs…</string>
     <string name="recovery_restoring">Restoring your run…</string>
     <string name="recovery_failed">Recovery failed. Your journal is retained. Reopen RunPro to retry.</string>
+    <!-- Indoor calibration (#219) -->
+    <string name="stop_calibrate">Calibrate &amp; save</string>
+    <string name="calibrate_title">Treadmill distance</string>
+    <string name="calibrate_recorded">Recorded %1$s %2$s</string>
+    <string name="calibrate_warning" formatted="false">More than 20% off the recorded distance</string>
+    <string name="calibrate_save">Save</string>
+    <string name="calibration_reset">Reset ×1.000</string>
+    <string name="settings_indoor_calibration">Indoor calibration: %1$s</string>
+    <string name="settings_indoor_calibration_note">Indoor calibration multiplies the watch distance and pace of treadmill runs; \"Calibrate &amp; save\" after a treadmill run sets it for you.</string>
+    <string name="sensors_calibration">Calibration: %1$s</string>
+    <string name="sensors_calibration_note">The calibration multiplies this sensor\'s distance and pace in every run.</string>
 </resources>

@@ -16,9 +16,17 @@ import com.runpro.core.model.DisplayUnits
 import com.runpro.core.recording.RunState
 import com.runpro.wear.theme.RunProSpacing
 
-/** Post-stop choice: save and view the summary, or discard (which asks once more). */
+/**
+ * Post-stop choice: save and view the summary, or discard (which asks once more). A treadmill run that can be
+ * calibrated ([calibrate] not null, #219) also offers "Calibrate & save" before the run goes to the phone.
+ */
 @Composable
-internal fun SaveOrDiscardScreen(state: RunState, save: () -> Unit, discard: () -> Unit) {
+internal fun SaveOrDiscardScreen(
+    state: RunState,
+    save: () -> Unit,
+    discard: () -> Unit,
+    calibrate: (() -> Unit)? = null
+) {
     val colors = MaterialTheme.colorScheme
     val totals = state.totals
     val units = state.workoutSettings.runSettings.units
@@ -37,7 +45,7 @@ internal fun SaveOrDiscardScreen(state: RunState, save: () -> Unit, discard: () 
         val distance = displayDistance(totals.distance, units.distance)
         Notice("${clock(totals.timer)} · $distance $unitLabel")
         RadialButtons(
-            actions = listOf(
+            actions = listOfNotNull(
                 RadialAction(
                     label = stringResource(R.string.stop_save),
                     iconRes = null,
@@ -46,6 +54,16 @@ internal fun SaveOrDiscardScreen(state: RunState, save: () -> Unit, discard: () 
                     tag = "stop-save",
                     onClick = save
                 ),
+                calibrate?.let {
+                    RadialAction(
+                        label = stringResource(R.string.stop_calibrate),
+                        iconRes = null,
+                        containerColor = colors.secondaryContainer,
+                        contentColor = colors.onSecondaryContainer,
+                        tag = "stop-calibrate",
+                        onClick = it
+                    )
+                },
                 RadialAction(
                     label = stringResource(R.string.stop_discard),
                     iconRes = null,
@@ -55,7 +73,8 @@ internal fun SaveOrDiscardScreen(state: RunState, save: () -> Unit, discard: () 
                     onClick = discard
                 )
             ),
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(RunProSpacing.xs)
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(RunProSpacing.xs),
+            compactLabels = calibrate != null
         )
     }
 }

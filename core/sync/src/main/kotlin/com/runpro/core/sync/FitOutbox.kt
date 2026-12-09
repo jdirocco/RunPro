@@ -73,9 +73,11 @@ class FitOutbox(
         for (export in ready) {
             val result = deliver(export, link)
             when (result) {
-                Delivery.Acknowledged -> {
-                    deleteJournal(export.journal)
+                Delivery.Acknowledged -> if (deleteJournal(export)) {
                     delivered += export.runId.value
+                } else {
+                    problems +=
+                        "${export.runId}: journal changed after its export (calibrated), sent again"
                 }
 
                 Delivery.Unreachable -> reachable = false
@@ -93,7 +95,9 @@ class FitOutbox(
 
     /** A verified export of [journal], or null when it is not a stopped run that can be sent. */
     private fun prepare(journal: Path, problems: MutableList<String>): VerifiedExport? =
-        verified[journal]?.takeIf(FitExporter::isUnchanged) ?: try {
+        verified[journal]?.takeIf {
+            FitExporter.isUnchanged(it) && FitExporter.journalUnchanged(it)
+        } ?: try {
             // Null while still recording or awaiting recovery.
             stoppedRunId(journal)?.let { runId ->
                 exportOf(journal, exports.resolve(RunFiles.fitName(runId)))
@@ -191,12 +195,24 @@ class FitOutbox(
             SyncProtocol.readAck(channel.input)
         }
 
-    private fun deleteJournal(journal: Path) = synchronized(storageLock) {
+    /**
+     * Deletes the journal of the acknowledged [export], unless a post-run calibration (#219, appended under
+     * [storageLock]) changed it since the export: then the phone has the uncalibrated run and gets it again.
+     */
+    private fun deleteJournal(export: VerifiedExport): Boolean = synchronized(storageLock) {
+        val journal = export.journal
         verified.remove(journal)
+        // A journal deleted on the watch meanwhile (history) has nothing left to keep.
+        if (journal.isRegularFile() &&
+            !FitExporter.journalUnchanged(export)
+        ) {
+            return@synchronized false
+        }
         // The storage reserve of the recording (ADR 0008) first: a journal without it is still a valid run.
         Files.deleteIfExists(journal.resolveSibling(journal.name + RESERVE_SUFFIX))
         Files.deleteIfExists(journal)
         syncDirectory(journals)
+        true
     }
 
     companion object {

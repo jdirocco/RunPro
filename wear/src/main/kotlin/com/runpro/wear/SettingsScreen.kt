@@ -11,6 +11,7 @@ import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.RunMode
 import com.runpro.core.model.RunSettings
+import com.runpro.core.model.SourceId
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
 
@@ -24,11 +25,13 @@ internal fun SettingsScreen(
 ) {
     var editing by remember { mutableStateOf<ProfileField?>(null) }
     var showingZonesAlerts by remember { mutableStateOf(false) }
+    var editingCalibration by remember { mutableStateOf(false) }
     val field = editing
     BackHandler {
         when {
             field != null -> editing = null
             showingZonesAlerts -> showingZonesAlerts = false
+            editingCalibration -> editingCalibration = false
             else -> close()
         }
     }
@@ -38,16 +41,34 @@ internal fun SettingsScreen(
                 ProfileEditor(settings, field, update) { editing = null }
             } else if (showingZonesAlerts) {
                 ZonesAndAlertsScreen(settings, update) { showingZonesAlerts = false }
+            } else if (editingCalibration) {
+                // The watch's own (step-based) distance, applied only to indoor runs (#219).
+                CalibrationFactorEditor(
+                    title = { stringResource(R.string.settings_indoor_calibration, it) },
+                    factor = settings.calibration.factorOf(SourceId.HEALTH_SERVICES),
+                    save = {
+                        update(
+                            settings.copy(
+                                calibration = settings.calibration.with(
+                                    SourceId.HEALTH_SERVICES,
+                                    it
+                                )
+                            )
+                        )
+                    },
+                    close = { editingCalibration = false }
+                )
             } else {
                 ListScreen(
                     title = stringResource(R.string.settings_title),
                     choices = settingsChoices(settings, update, { editing = it }, {
                         showingZonesAlerts = true
-                    }, openDiagnostics),
+                    }, { editingCalibration = true }, openDiagnostics),
                     close = close,
                     notes = listOf(
                         stringResource(R.string.settings_next_run),
                         stringResource(R.string.settings_run_mode_note),
+                        stringResource(R.string.settings_indoor_calibration_note),
                         stringResource(R.string.settings_keep_screen_on_note),
                         stringResource(R.string.settings_auto_pause_note),
                         stringResource(R.string.settings_trace_note)
@@ -64,6 +85,7 @@ private fun settingsChoices(
     update: (RunSettings) -> Unit,
     edit: (ProfileField) -> Unit,
     zones: () -> Unit,
+    calibration: () -> Unit,
     diagnostics: () -> Unit
 ): List<MenuChoice> = buildList {
     val dark = settings.theme == DisplayTheme.DARK
@@ -82,16 +104,8 @@ private fun settingsChoices(
         }
     )
     add(runModeChoice(settings, update))
-    val metric = settings.units == DisplayUnits.METRIC
-    val unitName =
-        stringResource(if (metric) R.string.settings_metric else R.string.settings_imperial)
-    add(
-        MenuChoice(stringResource(R.string.settings_units, unitName)) {
-            update(
-                settings.copy(units = if (metric) DisplayUnits.IMPERIAL else DisplayUnits.METRIC)
-            )
-        }
-    )
+    add(indoorCalibrationChoice(settings, calibration))
+    add(unitsChoice(settings, update))
     ProfileField.entries.forEach { field ->
         add(MenuChoice(stringResource(field.label, profileValue(settings, field))) { edit(field) })
     }
@@ -101,26 +115,38 @@ private fun settingsChoices(
             update(settings.copy(autoPause = !settings.autoPause))
         }
     )
-    val countdown = if (settings.countdownSeconds == 0) {
-        stringResource(R.string.workout_off)
-    } else {
-        stringResource(R.string.settings_seconds, settings.countdownSeconds)
-    }
-    add(
-        MenuChoice(stringResource(R.string.settings_countdown, countdown)) {
-            val next = COUNTDOWNS[
-                (COUNTDOWNS.indexOf(settings.countdownSeconds) + 1) %
-                    COUNTDOWNS.size
-            ]
-            update(settings.copy(countdownSeconds = next))
-        }
-    )
+    add(countdownChoice(settings, update))
     add(
         MenuChoice(stringResource(R.string.settings_debug_trace, onOff(settings.debugTrace))) {
             update(settings.copy(debugTrace = !settings.debugTrace))
         }
     )
     add(MenuChoice(stringResource(R.string.diagnostics_title), click = diagnostics))
+}
+
+@Composable
+private fun unitsChoice(settings: RunSettings, update: (RunSettings) -> Unit): MenuChoice {
+    val metric = settings.units == DisplayUnits.METRIC
+    val unitName =
+        stringResource(if (metric) R.string.settings_metric else R.string.settings_imperial)
+    return MenuChoice(stringResource(R.string.settings_units, unitName)) {
+        update(
+            settings.copy(units = if (metric) DisplayUnits.IMPERIAL else DisplayUnits.METRIC)
+        )
+    }
+}
+
+@Composable
+private fun countdownChoice(settings: RunSettings, update: (RunSettings) -> Unit): MenuChoice {
+    val countdown = if (settings.countdownSeconds == 0) {
+        stringResource(R.string.workout_off)
+    } else {
+        stringResource(R.string.settings_seconds, settings.countdownSeconds)
+    }
+    return MenuChoice(stringResource(R.string.settings_countdown, countdown)) {
+        val next = COUNTDOWNS[(COUNTDOWNS.indexOf(settings.countdownSeconds) + 1) % COUNTDOWNS.size]
+        update(settings.copy(countdownSeconds = next))
+    }
 }
 
 /** The default mode of the next run (#218); the warm-up toggle saves its last choice here too. */
@@ -133,6 +159,16 @@ private fun runModeChoice(settings: RunSettings, update: (RunSettings) -> Unit):
     return MenuChoice(stringResource(R.string.settings_run_mode, modeName)) {
         update(settings.copy(runMode = if (indoor) RunMode.OUTDOOR else RunMode.INDOOR))
     }
+}
+
+/** The watch's own distance factor for indoor runs (#219, ADR 0039). */
+@Composable
+private fun indoorCalibrationChoice(settings: RunSettings, edit: () -> Unit): MenuChoice {
+    val factor = settings.calibration.factorOf(SourceId.HEALTH_SERVICES)
+    return MenuChoice(
+        stringResource(R.string.settings_indoor_calibration, calibrationFactorLabel(factor)),
+        click = edit
+    )
 }
 
 @Composable

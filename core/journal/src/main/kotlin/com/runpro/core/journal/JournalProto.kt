@@ -26,7 +26,15 @@ internal class RecordProto(
     @ProtoNumber(8) val runStopped: RunStoppedProto? = null,
     @ProtoNumber(9) val sensorStatus: SensorStatusProto? = null,
     @ProtoNumber(10) val checkpoint: TimeProto? = null,
-    @ProtoNumber(11) val imu: ImuBatchProto? = null
+    @ProtoNumber(11) val imu: ImuBatchProto? = null,
+    @ProtoNumber(12) val distanceCalibrated: DistanceCalibratedProto? = null
+)
+
+/** The post-run distance calibration (#219): appended once after the run stop. */
+@Serializable
+internal class DistanceCalibratedProto(
+    @ProtoNumber(1) val targetMeters: Double = 0.0,
+    @ProtoNumber(2) val factor: Double = 0.0
 )
 
 @Serializable
