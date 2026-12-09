@@ -1,5 +1,6 @@
 package com.runpro.core.recording.exercise
 
+import com.runpro.core.model.RunMode
 import com.runpro.core.recording.service.RunPermission
 
 /**
@@ -27,8 +28,25 @@ enum class ExerciseData(val permission: RunPermission) {
     ELEVATION(RunPermission.LOCATION)
 }
 
-/** What Health Services on this watch supports for `ExerciseType.RUNNING`. */
-data class ExerciseCapabilities(val runningSupported: Boolean, val supported: Set<ExerciseData>)
+/** The Health Services `ExerciseType` of a run. */
+enum class ExerciseKind {
+    /** `RUNNING`: outdoor runs, and indoor runs (without GPS) when the treadmill type is missing. */
+    RUNNING,
+
+    /** `RUNNING_TREADMILL`: indoor runs (ADR 0037). */
+    RUNNING_TREADMILL
+}
+
+/**
+ * What Health Services on this watch supports for `ExerciseType.RUNNING` ([supported]) and
+ * `ExerciseType.RUNNING_TREADMILL` ([treadmillData]).
+ */
+data class ExerciseCapabilities(
+    val runningSupported: Boolean,
+    val supported: Set<ExerciseData>,
+    val treadmillSupported: Boolean = false,
+    val treadmillData: Set<ExerciseData> = emptySet()
+)
 
 /** Who owns the Health Services exercise right now (`ExerciseInfo.exerciseTrackedStatus`). */
 enum class ExerciseOwnership {
@@ -49,35 +67,56 @@ data class ExerciseInspection(
 )
 
 /**
- * The exercise RunPro asks Health Services for: every [ExerciseData] that is both supported and permitted.
+ * The exercise RunPro asks Health Services for: every wanted [ExerciseData] that is both supported and
+ * permitted. An outdoor run wants every data type; an indoor run (ADR 0037) never wants location or
+ * elevation, so it turns no GPS on and needs no location permission.
  *
  * @property dataTypes requested data types.
  * @property missing data types RunPro wants but cannot have (unsupported or not permitted).
  * @property gpsEnabled request GPS (only with [ExerciseData.LOCATION]).
- * @property usable running is supported and at least one data type can be requested.
+ * @property usable the exercise type is supported and at least one data type can be requested.
+ * @property kind the Health Services exercise type.
  */
 data class ExercisePlan(
     val dataTypes: Set<ExerciseData>,
     val missing: Set<ExerciseData>,
     val gpsEnabled: Boolean,
-    val usable: Boolean
+    val usable: Boolean,
+    val kind: ExerciseKind = ExerciseKind.RUNNING
 ) {
     /** The sensors warmed up by `prepareExercise`: GPS and heart rate, the ones with a visible fix. */
     val warmUpTypes: Set<ExerciseData> get() = dataTypes intersect WARM_UP
 
     companion object {
         private val WARM_UP = setOf(ExerciseData.HEART_RATE, ExerciseData.LOCATION)
+        private val INDOOR =
+            ExerciseData.entries.toSet() - ExerciseData.LOCATION - ExerciseData.ELEVATION
 
-        fun of(capabilities: ExerciseCapabilities, granted: Set<RunPermission>): ExercisePlan {
-            val dataTypes = ExerciseData.entries.filter {
-                capabilities.runningSupported && it in capabilities.supported &&
-                    it.permission in granted
+        /**
+         * An indoor run uses `RUNNING_TREADMILL` when the watch supports it, otherwise `RUNNING` without
+         * GPS (ADR 0037).
+         */
+        fun of(
+            capabilities: ExerciseCapabilities,
+            granted: Set<RunPermission>,
+            mode: RunMode = RunMode.OUTDOOR
+        ): ExercisePlan {
+            val treadmill = mode == RunMode.INDOOR && capabilities.treadmillSupported
+            val wanted = if (mode == RunMode.INDOOR) INDOOR else ExerciseData.entries.toSet()
+            val (supported, available) = if (treadmill) {
+                true to capabilities.treadmillData
+            } else {
+                capabilities.runningSupported to capabilities.supported
+            }
+            val dataTypes = wanted.filter {
+                supported && it in available && it.permission in granted
             }.toSet()
             return ExercisePlan(
                 dataTypes = dataTypes,
-                missing = ExerciseData.entries.toSet() - dataTypes,
+                missing = wanted - dataTypes,
                 gpsEnabled = ExerciseData.LOCATION in dataTypes,
-                usable = dataTypes.isNotEmpty()
+                usable = dataTypes.isNotEmpty(),
+                kind = if (treadmill) ExerciseKind.RUNNING_TREADMILL else ExerciseKind.RUNNING
             )
         }
     }

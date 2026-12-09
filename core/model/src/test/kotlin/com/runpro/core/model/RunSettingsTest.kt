@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
@@ -23,7 +24,8 @@ class RunSettingsTest {
             5,
             true,
             theme = DisplayTheme.LIGHT,
-            keepScreenOn = true
+            keepScreenOn = true,
+            runMode = RunMode.INDOOR
         )
         assertEquals(
             settings,
@@ -39,6 +41,16 @@ class RunSettingsTest {
         val decoded = WorkoutJson.json.decodeFromString<RunSettings>(legacy)
         assertEquals(DisplayTheme.DARK, decoded.theme)
         assertFalse(decoded.keepScreenOn)
+        assertEquals(RunMode.OUTDOOR, decoded.runMode)
+    }
+
+    @Test
+    fun `an indoor run mode survives the workout snapshot and defaults to outdoor`() {
+        assertEquals(RunMode.OUTDOOR, RunSettings().runMode)
+        val indoor = WorkoutSettings(runSettings = RunSettings(runMode = RunMode.INDOOR))
+        val json = WorkoutJson.json.encodeToString(indoor)
+        assertTrue(json.contains("\"runMode\":\"INDOOR\""))
+        assertEquals(indoor, WorkoutJson.json.decodeFromString<WorkoutSettings>(json))
     }
 
     @Test

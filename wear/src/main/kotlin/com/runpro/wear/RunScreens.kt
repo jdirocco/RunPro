@@ -1,12 +1,9 @@
 package com.runpro.wear
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,13 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -40,13 +32,13 @@ import androidx.wear.compose.material3.Text
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.Metric
 import com.runpro.core.model.RunEvent
+import com.runpro.core.model.RunMode
 import com.runpro.core.model.StopReason
 import com.runpro.core.recording.ResourceState
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.exercise.ExercisePhase
 import com.runpro.core.recording.exercise.ExerciseStatus
-import com.runpro.core.recording.exercise.Readiness
 import com.runpro.core.recording.service.BatteryUse
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.wear.theme.RunProSpacing
@@ -57,6 +49,10 @@ import com.runpro.wear.theme.RunProTheme
 /**
  * GPS and heart rate acquire; the runner starts when ready, or earlier, or goes back. The heart rate
  * source is the engine's, as during the run; a paired strap that is not the source yet is said so (#123).
+ * The GPS chip is the run mode toggle (#218, ADR 0037): one tap switches to indoor (treadmill, GPS off) and
+ * back; the service applies the choice and the chip shows the engine's mode. Indoors the chip says where the
+ * pace comes from (footpod, or the watch's steps) and when a paired footpod is still connecting: no extra
+ * line, so the busiest warm-up still fits the small display.
  */
 @Composable
 internal fun WarmUpScreen(
@@ -64,8 +60,10 @@ internal fun WarmUpScreen(
     state: RunState,
     actions: SetupActions,
     countdownSeconds: Int = 0,
-    strapPaired: Boolean = false
+    strapPaired: Boolean = false,
+    footpodPaired: Boolean = false
 ) {
+    val mode = state.workoutSettings.runSettings.runMode
     Column(
         modifier = Modifier.fillMaxSize().padding(
             horizontal = SCREEN_SIDE.dp,
@@ -80,7 +78,9 @@ internal fun WarmUpScreen(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SensorChip(R.drawable.ic_gps, stringResource(R.string.warmup_gps), status.gps)
+            RunModeChip(mode, status.gps, indoorPace(state, footpodPaired)) {
+                actions.selectRunMode(it)
+            }
             SensorChip(
                 R.drawable.ic_heart,
                 stringResource(R.string.warmup_heart_rate),
@@ -126,40 +126,6 @@ private fun warmUpNote(status: ExerciseStatus): Int? = when {
         R.string.warmup_no_health_services
 
     else -> null
-}
-
-/** A sensor as an icon in a ring coloured by its readiness, with the readiness in one word below. */
-@Composable
-private fun SensorChip(@DrawableRes icon: Int, name: String, readiness: Readiness) {
-    val palette = RunProTheme.palette
-    val (word, color) = when (readiness) {
-        Readiness.READY -> R.string.warmup_ready to palette.positive
-        Readiness.WAITING -> R.string.warmup_waiting to palette.warning
-        Readiness.UNAVAILABLE -> R.string.warmup_unavailable to palette.danger
-        Readiness.NOT_REQUESTED -> R.string.warmup_not_used to palette.labelMuted
-    }
-    val text = stringResource(word)
-    Column(
-        modifier = Modifier.semantics(mergeDescendants = true) {
-            contentDescription = "$name: $text"
-        },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier.size(
-                CHIP_SIZE.dp
-            ).border(RunProSpacing.accentBorder, color, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(icon),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(color),
-                modifier = Modifier.size(CHIP_ICON_SIZE.dp)
-            )
-        }
-        Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
-    }
 }
 
 /**
@@ -391,5 +357,3 @@ internal fun Notice(text: String) {
 
 private const val SCREEN_SIDE = 18
 private const val SCREEN_TOP = 8
-private const val CHIP_SIZE = 40
-private const val CHIP_ICON_SIZE = 22

@@ -297,6 +297,22 @@ mostra «Fascia: in collegamento» finché non arriva il primo dato (issue #123)
 riprova da solo (entro 10 secondi quando torna a portata). La verifica fisica di questi passaggi resta
 la prova F1/F2 dell’issue #22.
 
+### Corsa indoor (tapis roulant)
+
+Nel riscaldamento (dopo **Corsa libera** o **Avvia** di un allenamento) il cerchio del GPS è anche
+l’interruttore della modalità: un tocco passa a **indoor** (icona del tapis roulant, GPS spento), un altro torna
+a outdoor con il GPS. In indoor sotto l’icona leggi da dove arriva il passo: **passi** (stima dell’orologio),
+**footpod** quando un footpod o uno Stryd abbinato trasmette, **footpod…** mentre è ancora in collegamento.
+L’ultima scelta resta come predefinita per la corsa successiva; puoi cambiarla anche in
+**Impostazioni → Modalità**. Durante la corsa la modalità non cambia.
+
+Una corsa indoor usa l’esercizio *tapis roulant* di Health Services (o la corsa normale senza GPS se
+l’orologio non lo supporta), non accende mai il GPS né la posizione del telefono e non serve il permesso
+di posizione. Il file FIT è *running / treadmill* senza mappa, Strava la riceve come corsa su trainer
+e Health Connect come *corsa su tapis roulant*. La distanza senza footpod è la stima dell’orologio
+dai passi: confrontala con il display del tapis roulant. La prova fisica è *Indoor run check (#218, F15)*
+in `docs/FIELD_TESTING.md`.
+
 ### Giri automatici e allenamenti strutturati
 
 **Corsa libera.** Apri **Allenamenti** dalla Home: in fondo all'elenco, sotto **Opzioni di ogni corsa**,

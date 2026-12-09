@@ -1,5 +1,6 @@
 package com.runpro.core.recording.exercise
 
+import com.runpro.core.model.RunMode
 import com.runpro.core.recording.service.RunPermission
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,5 +74,79 @@ class ExercisePlanTest {
             ExerciseData.entries.toSet(),
             ExercisePlan.of(allSupported, emptySet()).missing
         )
+    }
+
+    @Test
+    fun `outdoor runs are RUNNING with GPS, as before`() {
+        val plan = ExercisePlan.of(allSupported, allGranted, RunMode.OUTDOOR)
+
+        assertEquals(ExerciseKind.RUNNING, plan.kind)
+        assertEquals(plan, ExercisePlan.of(allSupported, allGranted))
+    }
+
+    @Test
+    fun `indoor runs use RUNNING_TREADMILL without location, elevation or GPS`() {
+        val capabilities = allSupported.copy(
+            treadmillSupported = true,
+            treadmillData = setOf(
+                ExerciseData.HEART_RATE,
+                ExerciseData.DISTANCE,
+                ExerciseData.SPEED,
+                ExerciseData.STEPS_PER_MINUTE
+            )
+        )
+
+        val plan = ExercisePlan.of(capabilities, allGranted, RunMode.INDOOR)
+
+        assertEquals(ExerciseKind.RUNNING_TREADMILL, plan.kind)
+        assertEquals(
+            setOf(
+                ExerciseData.HEART_RATE,
+                ExerciseData.DISTANCE,
+                ExerciseData.SPEED,
+                ExerciseData.STEPS_PER_MINUTE
+            ),
+            plan.dataTypes
+        )
+        assertFalse(plan.gpsEnabled)
+        // Location and elevation are left out on purpose: not reported as missing.
+        assertTrue(plan.missing.isEmpty())
+        assertEquals(setOf(ExerciseData.HEART_RATE), plan.warmUpTypes)
+        assertTrue(plan.usable)
+    }
+
+    @Test
+    fun `indoor falls back to RUNNING without GPS when the treadmill type is not supported`() {
+        val plan = ExercisePlan.of(allSupported, allGranted, RunMode.INDOOR)
+
+        assertEquals(ExerciseKind.RUNNING, plan.kind)
+        assertFalse(ExerciseData.LOCATION in plan.dataTypes)
+        assertFalse(ExerciseData.ELEVATION in plan.dataTypes)
+        assertFalse(plan.gpsEnabled)
+        assertTrue(plan.usable)
+    }
+
+    @Test
+    fun `indoor needs no location permission and reports only its own missing data`() {
+        val capabilities = allSupported.copy(
+            treadmillSupported = true,
+            treadmillData = setOf(ExerciseData.HEART_RATE, ExerciseData.DISTANCE)
+        )
+
+        val plan = ExercisePlan.of(
+            capabilities,
+            allGranted - RunPermission.LOCATION,
+            RunMode.INDOOR
+        )
+
+        assertEquals(setOf(ExerciseData.HEART_RATE, ExerciseData.DISTANCE), plan.dataTypes)
+        assertEquals(setOf(ExerciseData.SPEED, ExerciseData.STEPS_PER_MINUTE), plan.missing)
+    }
+
+    @Test
+    fun `indoor without treadmill or running support is unusable`() {
+        val none = ExerciseCapabilities(runningSupported = false, supported = emptySet())
+
+        assertFalse(ExercisePlan.of(none, allGranted, RunMode.INDOOR).usable)
     }
 }

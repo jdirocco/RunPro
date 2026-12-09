@@ -10,6 +10,12 @@ enum class ServiceCommand {
     /** Start the run: the prepared one, or a new one without a warm-up. */
     START,
 
+    /**
+     * The pre-run selection changed during the warm-up (the run mode toggle, #218): the engine takes the
+     * saved settings again. A recording run keeps the snapshot it started with (R1, R2).
+     */
+    CONFIGURE,
+
     /** Leave the warm-up without starting; never ends a run that records. */
     CANCEL,
     PAUSE,
@@ -84,6 +90,8 @@ object ServiceStartPolicy {
                 recording = Decision.FORWARD
             )
 
+        ServiceCommand.CONFIGURE -> configure(phase)
+
         ServiceCommand.DISMISS -> when (phase) {
             RunPhase.STOPPED -> Decision.FORWARD
             RunPhase.IDLE -> Decision.STOP_SERVICE
@@ -91,6 +99,13 @@ object ServiceStartPolicy {
         }
 
         null -> byPhase(phase, idle = Decision.STOP_SERVICE, preparing = Decision.KEEP_RUNNING)
+    }
+
+    /** Only a warm-up takes new settings; a recording run or a summary keeps its snapshot (R1). */
+    private fun configure(phase: RunPhase): Decision = when (phase) {
+        RunPhase.PREPARING -> Decision.FORWARD
+        RunPhase.IDLE -> Decision.STOP_SERVICE
+        RunPhase.RUNNING, RunPhase.PAUSED, RunPhase.STOPPED -> Decision.KEEP_RUNNING
     }
 
     /** [idle] without a run (idle or stopped), [preparing] in the warm-up, [recording] while it records. */

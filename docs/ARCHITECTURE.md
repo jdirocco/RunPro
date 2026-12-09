@@ -61,7 +61,10 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   watch has no screen for it, and Samsung "Sleeping apps").
 - Run UI (`RunProScreen`, #12): one screen by phase. Idle: setup checks and **Get ready**, which sends
   `PREPARE` (foreground, engine `Prepare`, Health Services warm-up). Preparing: GPS and heart-rate
-  readiness from `ExerciseStatus`, **Start** (`START`, forwarded as engine `Start`) or **Back** (`CANCEL`,
+  readiness from `ExerciseStatus` (the GPS chip is the indoor/outdoor toggle: `RunSettings.runMode`, saved as
+  the next default and applied with `CONFIGURE`; indoor runs use Health Services `RUNNING_TREADMILL`, or
+  `RUNNING` without GPS, never fused location, and export as treadmill, ADR 0037),
+  **Start** (`START`, forwarded as engine `Start`) or **Back** (`CANCEL`,
   engine `Reset`; the service then leaves the foreground). `CANCEL` is ignored once the run records, and a
   journaled session accepts `Reset` only while it has no run, so a run is never discarded. A warm-up left
   alone ends after 10 minutes without Start (`WarmUpTimeout`, #82): the service ticker sends `Reset` and the

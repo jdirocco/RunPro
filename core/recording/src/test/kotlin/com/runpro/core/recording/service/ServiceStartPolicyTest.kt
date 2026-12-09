@@ -154,6 +154,25 @@ class ServiceStartPolicyTest {
     }
 
     @Test
+    fun `configure applies the saved selection only during the warm-up (#218)`() {
+        for (phase in RunPhase.entries) {
+            val expected = when (phase) {
+                RunPhase.PREPARING -> Decision.FORWARD
+
+                RunPhase.IDLE -> Decision.STOP_SERVICE
+
+                // R1: a recording run keeps its snapshot; a summary is not touched.
+                RunPhase.RUNNING, RunPhase.PAUSED, RunPhase.STOPPED -> Decision.KEEP_RUNNING
+            }
+            assertEquals(
+                expected,
+                ServiceStartPolicy.decide(ServiceCommand.CONFIGURE, phase),
+                "$phase"
+            )
+        }
+    }
+
+    @Test
     fun `an unknown action is ignored`() {
         assertEquals(Decision.KEEP_RUNNING, ServiceStartPolicy.decide(null, RunPhase.RUNNING))
         assertEquals(Decision.STOP_SERVICE, ServiceStartPolicy.decide(null, RunPhase.IDLE))

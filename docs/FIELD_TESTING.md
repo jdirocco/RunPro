@@ -42,6 +42,7 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
 | F11 | Low-resource warnings and automatic saving (see below) | Initial battery, running/paused warnings, saved automatic stop and exercise shutdown |
 | F12 | Screen off (#108): 10 min walk or run with watch GPS and wrist HR only, wrist down so the screen stays off for at least 3 min at a time | Continuous track, distance, HR and cadence in the FIT and on Strava, including the screen-off stretches |
 | F13 | Fused location near buildings (#96, see below) | GPS ready during warm-up where Health Services stays acquiring; no distance while standing; switch events; battery %/h |
+| F15 | Treadmill run in indoor mode (#218, see below) | No GPS, treadmill exercise type, distance vs treadmill display, FIT `treadmill`, Strava trainer, Health Connect treadmill |
 | F9 | Start a workout in Gear Tracker (or another Health Services app), then a RunPro run; during it start a workout in the other app again | RunPro takes over at its start; when the other app takes over, the run keeps recording (timer, strap) without wrist HR and GPS, and the log shows it |
 
 ## Crash and force-stop recovery (F3/F4, #199)
@@ -448,6 +449,30 @@ JVM/Robolectric tests do not claim physical watch results.
 
 Report the build, Always On Display on/off and what each step showed, with the exported logs (the sensor
 log has `service destroyed` only after Done, Discard or the 10 minutes).
+
+## Indoor run check (#218, F15)
+
+Treadmill with a distance display. Keep `adb logcat -s HealthServices RecordingService RunProLocation` and the
+debug trace on; pair a footpod for step 4 only.
+
+1. **Free run**: the warm-up GPS chip shows the GPS readiness. Tap it: it turns into a treadmill with
+   **steps**; the logcat shows a second `prepare` (or a refusal, which is fine) and `RunProLocation` removes its
+   updates. Tap again: GPS comes back and searches; tap once more for indoor. Leave the app and come back:
+   **Settings → Run mode** shows **Indoor (treadmill)**.
+2. Start and run 20 min at steady speeds (e.g. 10, 12 and 14 km/h, 5 min each, 2 min walking between). No
+   GPS icon or GPS alert should appear; note RunPro's distance and the treadmill's at each speed change.
+   `adb shell dumpsys activity service com.google.android.wearable.healthservices` should show
+   `RUNNING_TREADMILL` with GPS off (or `RUNNING` with GPS off if the watch lacked the treadmill type).
+3. Stop and save. On the phone: the FIT is `running / treadmill` with no map (Garmin FIT viewer or
+   `fitdump`), Strava shows a treadmill (trainer) run without a map, Health Connect shows *Treadmill running*.
+4. Repeat 10 min with a paired footpod: the chip shows **footpod…** until it streams, then **footpod**;
+   compare footpod, watch and treadmill distances.
+5. Start an indoor structured workout and check the chip and the mode behave the same; then switch back to
+   outdoor in the warm-up and make sure the next outdoor run uses GPS again.
+
+Report the build, the exercise type seen, distances per speed (RunPro vs treadmill, with and without footpod),
+whether the second warm-up was refused, and screenshots of Strava and Health Connect. No field result is
+claimed by #218.
 
 ## Always-on and battery budget check (#26)
 

@@ -31,6 +31,15 @@
     <string name="warmup_no_health_services">No GPS or wrist heart rate from the watch: the run records time only.</string>
     <string name="warmup_cancel">Back</string>
     <string name="warmup_strap_connecting">HR strap: connecting</string>
+    <string name="warmup_mode_indoor">Indoor, GPS off. %1$s</string>
+    <string name="warmup_switch_indoor">Switch to indoor (treadmill, GPS off)</string>
+    <string name="warmup_switch_outdoor">Switch to outdoor (GPS)</string>
+    <string name="warmup_word_steps">steps</string>
+    <string name="warmup_word_footpod">footpod</string>
+    <string name="warmup_word_footpod_connecting">footpod…</string>
+    <string name="warmup_footpod_connecting">Footpod: connecting</string>
+    <string name="warmup_pace_footpod">Pace: footpod</string>
+    <string name="warmup_pace_watch">Pace: watch steps</string>
 
     <string name="stop_question">Stop the run?</string>
     <string name="stop_keep_running">Keep running</string>
@@ -175,6 +184,10 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_keep_screen_on">Keep screen on: %1$s</string>
+    <string name="settings_run_mode">Run mode: %1$s</string>
+    <string name="settings_run_mode_outdoor">Outdoor (GPS)</string>
+    <string name="settings_run_mode_indoor">Indoor (treadmill)</string>
+    <string name="settings_run_mode_note">Run mode is the default for the next run; tapping the GPS chip in the warm-up switches it and is remembered.</string>
     <string name="settings_keep_screen_on_note">Keeps the screen awake during warm-up and active runs when Always On Display is off (uses more battery).</string>
     <string name="settings_max_hr">Max HR: %1$s</string>
     <string name="settings_resting_hr">Resting HR: %1$s</string>

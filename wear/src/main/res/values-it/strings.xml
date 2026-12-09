@@ -28,6 +28,15 @@
     <string name="warmup_other_app">Un\'altra app sta registrando un allenamento: avviando la corsa si chiude.</string>
     <string name="warmup_no_health_services">Niente GPS né battito dal polso: la corsa registra solo il tempo.</string>
     <string name="warmup_strap_connecting">Fascia: in collegamento</string>
+    <string name="warmup_mode_indoor">Indoor, GPS spento. %1$s</string>
+    <string name="warmup_switch_indoor">Passa a indoor (tapis roulant, GPS spento)</string>
+    <string name="warmup_switch_outdoor">Passa a outdoor (GPS)</string>
+    <string name="warmup_word_steps">passi</string>
+    <string name="warmup_word_footpod">footpod</string>
+    <string name="warmup_word_footpod_connecting">footpod…</string>
+    <string name="warmup_footpod_connecting">Footpod: in collegamento</string>
+    <string name="warmup_pace_footpod">Passo: footpod</string>
+    <string name="warmup_pace_watch">Passo: passi dell\'orologio</string>
     <string name="warmup_cancel">Indietro</string>
 
     <string name="stop_question">Fermare la corsa?</string>
@@ -177,6 +186,10 @@
     <string name="settings_theme_dark">Scuro</string>
     <string name="settings_theme_light">Chiaro</string>
     <string name="settings_keep_screen_on">Tieni schermo acceso: %1$s</string>
+    <string name="settings_run_mode">Modalità: %1$s</string>
+    <string name="settings_run_mode_outdoor">Outdoor (GPS)</string>
+    <string name="settings_run_mode_indoor">Indoor (tapis roulant)</string>
+    <string name="settings_run_mode_note">La modalità vale per la prossima corsa; toccare il GPS nel riscaldamento la cambia e viene ricordata.</string>
     <string name="settings_keep_screen_on_note">Mantiene lo schermo acceso durante la preparazione e la corsa quando Always On Display è spento (consuma più batteria).</string>
     <string name="settings_max_hr">FC massima: %1$s</string>
     <string name="settings_resting_hr">FC a riposo: %1$s</string>

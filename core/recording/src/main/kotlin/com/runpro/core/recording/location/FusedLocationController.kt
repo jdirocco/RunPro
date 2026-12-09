@@ -1,6 +1,7 @@
 package com.runpro.core.recording.location
 
 import com.runpro.core.model.Distance
+import com.runpro.core.model.RunMode
 import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SensorListener
 import com.runpro.core.model.SensorSource
@@ -62,10 +63,13 @@ class FusedLocationController(
         sink = null
     }
 
-    /** Updates run while [phase] is a warm-up or a run, and only with the location permission. */
-    fun follow(phase: RunPhase) = synchronized(lock) {
-        val active =
-            phase == RunPhase.PREPARING || phase == RunPhase.RUNNING || phase == RunPhase.PAUSED
+    /**
+     * Updates run while [phase] is a warm-up or a run, only with the location permission, and never in an
+     * indoor run (ADR 0037): switching to indoor during the warm-up removes them.
+     */
+    fun follow(phase: RunPhase, mode: RunMode = RunMode.OUTDOOR) = synchronized(lock) {
+        val active = mode == RunMode.OUTDOOR &&
+            (phase == RunPhase.PREPARING || phase == RunPhase.RUNNING || phase == RunPhase.PAUSED)
         val current = request
         when {
             active && current == null && locationAllowed() -> {

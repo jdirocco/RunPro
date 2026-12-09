@@ -93,7 +93,8 @@ fun RunProScreen(
                     state,
                     actions = actions,
                     countdownSeconds = setup.workoutSettings.runSettings.countdownSeconds,
-                    strapPaired = setup.strapPaired
+                    strapPaired = setup.strapPaired,
+                    footpodPaired = setup.footpodPaired
                 )
 
                 RunPhase.RUNNING, RunPhase.PAUSED -> if (confirmingStop) {

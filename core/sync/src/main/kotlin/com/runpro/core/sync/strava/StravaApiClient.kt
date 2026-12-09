@@ -55,22 +55,26 @@ class StravaApiClient(
         )
     )
 
+    /** [trainer] marks an indoor (treadmill) run, sent as Strava's `trainer=1` (#218, ADR 0037). */
     fun uploadFit(
         accessToken: String,
         fileName: String,
         fitBytes: ByteArray,
-        externalId: String
+        externalId: String,
+        trainer: Boolean = false
     ): UploadApiResult {
         val url = "${config.apiBaseUrl.trimEnd('/')}$UPLOADS_PATH"
+        val fields = buildMap {
+            put("data_type", DATA_TYPE_FIT)
+            put("activity_type", ACTIVITY_TYPE_RUN)
+            put("external_id", externalId)
+            if (trainer) put("trainer", TRAINER)
+        }
         return executeUploadRequest {
             transport.postMultipart(
                 url = url,
                 headers = mapOf("Authorization" to "Bearer $accessToken"),
-                fields = mapOf(
-                    "data_type" to DATA_TYPE_FIT,
-                    "activity_type" to ACTIVITY_TYPE_RUN,
-                    "external_id" to externalId
-                ),
+                fields = fields,
                 filePart = MultipartFilePart(
                     fieldName = "file",
                     fileName = fileName,
@@ -185,6 +189,7 @@ class StravaApiClient(
         private const val TOKEN_PATH = "/oauth/token"
         private const val UPLOADS_PATH = "/uploads"
         private const val DATA_TYPE_FIT = "fit"
+        private const val TRAINER = "1"
         private const val ACTIVITY_TYPE_RUN = "run"
         private const val FIT_CONTENT_TYPE = "application/octet-stream"
         private const val HTTP_OK_START = 200

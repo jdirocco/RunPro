@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
+import com.runpro.core.model.RunMode
 import com.runpro.core.model.RunSettings
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
@@ -46,6 +47,7 @@ internal fun SettingsScreen(
                     close = close,
                     notes = listOf(
                         stringResource(R.string.settings_next_run),
+                        stringResource(R.string.settings_run_mode_note),
                         stringResource(R.string.settings_keep_screen_on_note),
                         stringResource(R.string.settings_auto_pause_note),
                         stringResource(R.string.settings_trace_note)
@@ -79,6 +81,7 @@ private fun settingsChoices(
             update(settings.copy(keepScreenOn = !settings.keepScreenOn))
         }
     )
+    add(runModeChoice(settings, update))
     val metric = settings.units == DisplayUnits.METRIC
     val unitName =
         stringResource(if (metric) R.string.settings_metric else R.string.settings_imperial)
@@ -118,6 +121,18 @@ private fun settingsChoices(
         }
     )
     add(MenuChoice(stringResource(R.string.diagnostics_title), click = diagnostics))
+}
+
+/** The default mode of the next run (#218); the warm-up toggle saves its last choice here too. */
+@Composable
+private fun runModeChoice(settings: RunSettings, update: (RunSettings) -> Unit): MenuChoice {
+    val indoor = settings.runMode == RunMode.INDOOR
+    val modeName = stringResource(
+        if (indoor) R.string.settings_run_mode_indoor else R.string.settings_run_mode_outdoor
+    )
+    return MenuChoice(stringResource(R.string.settings_run_mode, modeName)) {
+        update(settings.copy(runMode = if (indoor) RunMode.OUTDOOR else RunMode.INDOOR))
+    }
 }
 
 @Composable

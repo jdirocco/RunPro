@@ -106,6 +106,21 @@ delivery, warning readability and platform shutdown are the owner scenario F11; 
   `VerifiedExport` hash still matches. Strava/Garmin validator acceptance is an owner check
   (`FIELD_TESTING.md`). Format and mapping: ADR 0009.
 
+## Indoor run evidence (#218, ADR 0037)
+
+- The run mode is part of `RunSettings` and so of the journal's run start (`RunSettingsTest`, `JournalCodecTest`:
+  round trip, and a pre-#218 workout JSON decodes as outdoor). `IndoorExportTest` restores a crashed indoor
+  run as indoor (R2) and exports it as treadmill.
+- `ExerciseControllerIndoorTest` and `FusedLocationControllerTest`: an indoor run never requests GPS or fused
+  location; the warm-up toggle re-plans only before the start, a refused second warm-up is not a failure, and
+  the mode never changes a recording exercise (R1, R4). `RecordingServiceIndoorTest` checks the same through
+  the real service with `CONFIGURE`; `ServiceStartPolicyTest` forwards it only in the warm-up.
+- `IndoorExportTest`: the easy-run replay without location, recorded indoor, exports a verified
+  `running / treadmill` FIT without coordinates; a FIT hiding the treadmill is not verified (R3).
+  Outdoor FIT bytes are unchanged (`StructuredWorkoutExportTest`).
+- Physical treadmill behaviour, Health Services' indoor distance and the exports seen by Strava and Health
+  Connect are the owner scenario F15; no field result is claimed.
+
 ## Phone sync evidence
 
 - `PhoneSyncTest` sends 20 runs through an in-process link that fails half of the exchanges (phone out of

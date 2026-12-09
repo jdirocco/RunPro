@@ -4,6 +4,7 @@ import com.runpro.core.model.Distance
 import com.runpro.core.model.DistanceSample
 import com.runpro.core.model.ImuBatch
 import com.runpro.core.model.LocationSample
+import com.runpro.core.model.RunMode
 import com.runpro.core.model.Sample
 import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SensorListener
@@ -44,6 +45,26 @@ class FusedLocationControllerTest {
         controller.follow(RunPhase.IDLE)
         assertEquals(1, port.removals)
         assertEquals(LocationStatus(), controller.status.value)
+    }
+
+    @Test
+    fun `an indoor run never turns fused location on, and switching to indoor turns it off`() {
+        controller.follow(RunPhase.PREPARING, RunMode.INDOOR)
+        controller.follow(RunPhase.RUNNING, RunMode.INDOOR)
+        assertTrue(port.requests.isEmpty())
+        assertEquals(Readiness.NOT_REQUESTED, controller.status.value.readiness)
+        controller.follow(RunPhase.STOPPED, RunMode.INDOOR)
+        controller.follow(RunPhase.IDLE, RunMode.INDOOR)
+
+        // The warm-up toggle (#218): outdoor, then indoor, then outdoor again before the start.
+        controller.follow(RunPhase.PREPARING, RunMode.OUTDOOR)
+        assertEquals(1, port.requests.size)
+        controller.follow(RunPhase.PREPARING, RunMode.INDOOR)
+        assertEquals(1, port.removals)
+        assertEquals(LocationStatus(), controller.status.value)
+        controller.follow(RunPhase.PREPARING, RunMode.OUTDOOR)
+        assertEquals(2, port.requests.size)
+        assertEquals(Readiness.WAITING, controller.status.value.readiness)
     }
 
     @Test

@@ -29,6 +29,8 @@ import com.runpro.core.model.StopReason
 import com.runpro.core.model.Timestamp
 import com.runpro.core.sync.healthconnect.FitToHealthConnectMapper
 import com.runpro.core.sync.healthconnect.HealthConnectRun
+import com.runpro.core.sync.healthconnect.HealthConnectSegment
+import com.runpro.core.sync.healthconnect.HealthConnectSegmentType
 import java.nio.file.Files
 import java.time.Instant
 import java.time.ZoneOffset
@@ -134,6 +136,58 @@ class HealthConnectRecordMapperTest {
             setOf(HealthConnectPermissions.WRITE_EXERCISE),
             HealthConnectPermissions.requiredFor(indoor)
         )
+    }
+
+    @Test
+    fun `maps a treadmill run with pauses to a valid treadmill session (#218)`() {
+        val start = Instant.ofEpochMilli(1_764_064_800_000L)
+        val treadmill = HealthConnectRun(
+            runKey = "treadmill-1",
+            clientRecordVersion = 1L,
+            startTime = start,
+            endTime = start.plusSeconds(600),
+            startZoneOffset = ZoneOffset.UTC,
+            endZoneOffset = ZoneOffset.UTC,
+            title = "RunPro Run",
+            laps = emptyList(),
+            segments = listOf(
+                HealthConnectSegment(
+                    start,
+                    start.plusSeconds(200),
+                    HealthConnectSegmentType.RUNNING
+                ),
+                HealthConnectSegment(
+                    start.plusSeconds(200),
+                    start.plusSeconds(260),
+                    HealthConnectSegmentType.PAUSE
+                ),
+                HealthConnectSegment(
+                    start.plusSeconds(260),
+                    start.plusSeconds(600),
+                    HealthConnectSegmentType.RUNNING
+                )
+            ),
+            route = emptyList(),
+            heartRateChunks = emptyList(),
+            distanceMeters = 1500.0,
+            stepsCount = null,
+            treadmill = true
+        )
+
+        // The SDK constructor rejects segments its exercise type does not accept.
+        val session = HealthConnectRecordMapper.toRecords(treadmill)
+            .filterIsInstance<ExerciseSessionRecord>().single()
+
+        assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL, session.exerciseType)
+        assertEquals(
+            listOf(
+                ExerciseSegment.EXERCISE_SEGMENT_TYPE_RUNNING_TREADMILL,
+                ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE,
+                ExerciseSegment.EXERCISE_SEGMENT_TYPE_RUNNING_TREADMILL
+            ),
+            session.segments.map { it.segmentType }
+        )
+        assertTrue(session.exerciseRouteResult is ExerciseRouteResult.NoData)
     }
 
     private fun writeFullRunJournal(journal: java.nio.file.Path) {

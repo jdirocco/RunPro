@@ -11,6 +11,7 @@ import com.runpro.core.model.RunId
 import com.runpro.core.model.SourceId
 import com.runpro.core.model.StopReason
 import com.runpro.core.model.Timestamp
+import com.runpro.core.model.WorkoutSettings
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -28,11 +29,16 @@ internal fun at(run: Int, seconds: Int) = Timestamp(
 )
 
 /** Writes the journal of a stopped run of [seconds] s (wrist heart rate and distance every second). */
-internal fun writeStoppedRun(journals: Path, run: Int, seconds: Int = 60 + run * 7): Path {
+internal fun writeStoppedRun(
+    journals: Path,
+    run: Int,
+    seconds: Int = 60 + run * 7,
+    workout: WorkoutSettings? = null
+): Path {
     val runId = "run-%02d".format(run)
     val file = journals.resolve("$runId${FitOutbox.JOURNAL_SUFFIX}")
     JournalWriter.create(file).use { writer ->
-        writer.append(JournalRecord.RunStarted(RunId(runId), at(run, 0)))
+        writer.append(JournalRecord.RunStarted(RunId(runId), at(run, 0), workout))
         for (s in 0..seconds) {
             writer.append(
                 JournalRecord.Samples(

@@ -1,5 +1,6 @@
 package com.runpro.core.recording.exercise
 
+import com.runpro.core.model.RunMode
 import com.runpro.core.model.SensorListener
 import com.runpro.core.model.SensorSource
 import com.runpro.core.model.SourceId
@@ -53,12 +54,18 @@ class ExerciseController(
         sink = null
     }
 
-    /** Brings the exercise to the [phase] of the run. Never blocks. */
-    fun follow(phase: RunPhase) = synchronized(lock) {
+    /**
+     * Brings the exercise to the [phase] of the run, in its [mode] (ADR 0037: indoor runs use the treadmill
+     * type without GPS). A mode change during the warm-up warms up again; after the start it is ignored.
+     * Never blocks.
+     */
+    fun follow(phase: RunPhase, mode: RunMode = RunMode.OUTDOOR) = synchronized(lock) {
         val continuing = runPhase == RunPhase.RUNNING || runPhase == RunPhase.PAUSED
         val active = phase != RunPhase.STOPPED && phase != RunPhase.IDLE
         if (active && !continuing && session.isOver) newSession()
         runPhase = phase
+        // Mode first: a toggle and the start published together still start in the chosen mode.
+        session.mode(mode, grantedPermissions())
         session.want(phase)
         advance()
         publish()
@@ -104,7 +111,7 @@ class ExerciseController(
                 completed(current) { current.inspected(result, grantedPermissions()) }
             }
 
-            ExerciseRequest.PREPARE -> port.prepare(checkNotNull(plan), done)
+            ExerciseRequest.PREPARE -> port.prepare(current.warmingUp(), done)
 
             ExerciseRequest.START -> port.start(checkNotNull(plan), done)
 

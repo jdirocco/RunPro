@@ -20,10 +20,13 @@ import com.runpro.core.model.Metric
 import com.runpro.core.model.Run
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunId
+import com.runpro.core.model.RunMode
+import com.runpro.core.model.RunSettings
 import com.runpro.core.model.SourceId
 import com.runpro.core.model.Speed
 import com.runpro.core.model.StopReason
 import com.runpro.core.model.Timestamp
+import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.recording.CurrentValues
 import com.runpro.core.recording.LapTotals
 import com.runpro.core.recording.ResourceState
@@ -39,6 +42,7 @@ import com.runpro.core.recording.service.ServicePermissions
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +66,8 @@ class RunProScreenTest {
     private val runState = MutableStateFlow(RunState())
     private val exercise = MutableStateFlow(ExerciseStatus())
     private var strapPaired = false
+    private var footpodPaired = false
+    private val selectedModes = mutableListOf<RunMode>()
     private val location = MutableStateFlow(LocationStatus())
 
     private fun show() {
@@ -69,7 +75,8 @@ class RunProScreenTest {
             ServicePermissions.readiness(RunPermission.entries.toSet()),
             advice = emptyList(),
             backgroundLocationSkipped = false,
-            strapPaired = strapPaired
+            strapPaired = strapPaired,
+            footpodPaired = footpodPaired
         )
         val actions = SetupActions(
             {},
@@ -81,7 +88,8 @@ class RunProScreenTest {
             openDataScreens = { dataScreensOpened++ },
             openDiagnostics = { diagnosticsOpened++ },
             saveRun = { savedCount++ },
-            discardRun = discardedRuns::add
+            discardRun = discardedRuns::add,
+            selectRunMode = selectedModes::add
         )
         compose.setContent { RunProScreen(setup, runState, exercise, actions, location) }
     }
@@ -219,6 +227,90 @@ class RunProScreenTest {
         click("Back")
         assertEquals(listOf(ServiceCommand.START, ServiceCommand.CANCEL), commands)
     }
+
+    @Test
+    fun `the GPS chip toggles indoor and outdoor in one tap (#218)`() {
+        runState.value = RunState(phase = RunPhase.PREPARING)
+        exercise.value = ExerciseStatus(gps = Readiness.WAITING, heartRate = Readiness.READY)
+        show()
+
+        compose.onNodeWithTag("run-mode").assertIsDisplayed().performClick()
+        assertEquals(listOf(RunMode.INDOOR), selectedModes)
+
+        // The service applies the choice; the chip follows the engine's settings.
+        runState.value = indoorWarmUp()
+        exercise.value = ExerciseStatus(heartRate = Readiness.READY)
+        sensor("Indoor, GPS off. Pace: watch steps")
+        shows("steps")
+        compose.onNodeWithContentDescription("GPS: searching").assertDoesNotExist()
+        compose.onNodeWithTag("run-mode").performClick()
+        assertEquals(listOf(RunMode.INDOOR, RunMode.OUTDOOR), selectedModes)
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
+    fun `indoors the warm-up says the paired footpod is connecting, then that it gives the pace`() {
+        footpodPaired = true
+        runState.value = indoorWarmUp()
+        show()
+
+        sensor("Indoor, GPS off. Footpod: connecting")
+        runState.value = indoorWarmUp().copy(
+            activeSources = mapOf(Metric.SPEED to SourceId.ble("11:22:33:44:55:66"))
+        )
+        sensor("Indoor, GPS off. Pace: footpod")
+        shows("footpod")
+    }
+
+    @Test
+    fun `outdoors the warm-up shows no indoor pace source`() {
+        footpodPaired = true
+        runState.value = RunState(phase = RunPhase.PREPARING)
+        show()
+
+        sensor("GPS: off")
+        compose.onNodeWithText("footpod…").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w192dp-h192dp")
+    fun `the indoor pace source adds no line, so an indoor warm-up fits the small display`() {
+        footpodPaired = true
+        runState.value = indoorWarmUp().copy(
+            activeSources = mapOf(Metric.HEART_RATE to SourceId.HEALTH_SERVICES)
+        )
+        show()
+
+        sensor("Indoor, GPS off. Footpod: connecting")
+        compose.onNodeWithContentDescription("Wrist HR").assertIsDisplayed()
+        shows("Start")
+        shows("Back")
+    }
+
+    @Test
+    @Config(qualifiers = "w227dp-h227dp")
+    fun `the busiest indoor warm-up lays out exactly like the outdoor one`() {
+        strapPaired = true
+        footpodPaired = true
+        val wrist = mapOf(Metric.HEART_RATE to SourceId.HEALTH_SERVICES)
+        runState.value = RunState(phase = RunPhase.PREPARING, activeSources = wrist)
+        show()
+        fun bounds(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+        val outdoor = listOf(bounds("HR strap: connecting"), bounds("Start"), bounds("Back"))
+
+        runState.value = indoorWarmUp().copy(activeSources = wrist)
+        sensor("Indoor, GPS off. Footpod: connecting")
+
+        assertEquals(
+            outdoor,
+            listOf(bounds("HR strap: connecting"), bounds("Start"), bounds("Back"))
+        )
+    }
+
+    private fun indoorWarmUp() = RunState(
+        phase = RunPhase.PREPARING,
+        workoutSettings = WorkoutSettings(runSettings = RunSettings(runMode = RunMode.INDOOR))
+    )
 
     @Test
     fun `the warm-up says the paired strap is not streaming yet while the wrist is used`() {

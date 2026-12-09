@@ -25,6 +25,9 @@ data class FitActivity(
     val workoutSteps: List<FitWorkoutStep> = emptyList()
 )
 
+/** An indoor run (#218, ADR 0037): its session is `running / treadmill`. */
+val FitActivity.isTreadmill: Boolean get() = session?.subSport == RunProFit.TREADMILL
+
 /** One `workout` message: only structured runs have one (#160). */
 data class FitWorkout(val name: String?, val sport: String?, val stepCount: Int?)
 
@@ -103,6 +106,7 @@ data class FitTotals(
     val descentMeters: Int?,
     val averageSpeedMetersPerSecond: Double?,
     val sport: String?,
+    val subSport: String? = null,
     val lapTrigger: LapTrigger? = null,
     val lapCount: Int? = null,
     val intensity: StepIntensity? = null,

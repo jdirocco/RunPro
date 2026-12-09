@@ -8,7 +8,7 @@ package com.runpro.core.recording.exercise
  * may call it before returning). Failures are reported through `done`, never thrown.
  */
 interface ExercisePort {
-    /** `getCapabilitiesAsync` for `RUNNING` and `getCurrentExerciseInfoAsync`. */
+    /** `getCapabilitiesAsync` for `RUNNING` and `RUNNING_TREADMILL`, and `getCurrentExerciseInfoAsync`. */
     fun inspect(done: (Result<ExerciseInspection>) -> Unit)
 
     /** `setUpdateCallback`: updates go to [listener] until [clearListener]. */
@@ -17,10 +17,10 @@ interface ExercisePort {
     /** `clearUpdateCallbackAsync`; failures are only logged. */
     fun clearListener()
 
-    /** `prepareExerciseAsync`: warm up the sensors in [ExercisePlan.warmUpTypes]. */
+    /** `prepareExerciseAsync` for [ExercisePlan.kind]: warm up the sensors in [ExercisePlan.warmUpTypes]. */
     fun prepare(plan: ExercisePlan, done: (Result<Unit>) -> Unit)
 
-    /** `startExerciseAsync` for `RUNNING` with [ExercisePlan.dataTypes], no auto-pause. */
+    /** `startExerciseAsync` for [ExercisePlan.kind] with [ExercisePlan.dataTypes], no auto-pause. */
     fun start(plan: ExercisePlan, done: (Result<Unit>) -> Unit)
 
     fun pause(done: (Result<Unit>) -> Unit)
