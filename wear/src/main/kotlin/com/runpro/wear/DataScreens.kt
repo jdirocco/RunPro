@@ -2,6 +2,7 @@ package com.runpro.wear
 
 import android.content.Context
 import androidx.core.content.edit
+import com.runpro.wear.config.WatchConfigSyncer
 
 /** Core catalogue identifiers remain the persisted preference keys. */
 typealias DataField = com.runpro.core.model.DataField
@@ -24,11 +25,18 @@ internal object DataScreenPreferences {
         DataScreens.DEFAULT
     }
 
+    /** Saves a watch-side edit and publishes the configuration to the phone (#223). */
     fun save(context: Context, screens: DataScreens) {
+        write(context, screens)
+        WatchConfigSyncer.request(context)
+    }
+
+    /** Saves without publishing; [commit] writes to disk before returning (background threads only, R6). */
+    fun write(context: Context, screens: DataScreens, commit: Boolean = false) {
         val stored = screens.pages.joinToString(";") {
             it.joinToString(",") { field -> field.name }
         }
-        prefs(context).edit { putString("pages", stored) }
+        prefs(context).edit(commit) { putString("pages", stored) }
     }
 
     private const val MAX_STORED_LENGTH = 4096

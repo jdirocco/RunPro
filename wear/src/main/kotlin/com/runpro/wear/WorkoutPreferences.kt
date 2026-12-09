@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import com.runpro.core.model.WorkoutJson
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.model.migrateLegacyWorkout
+import com.runpro.wear.config.WatchConfigSyncer
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
@@ -24,7 +25,16 @@ internal object WorkoutPreferences {
         WorkoutSettings()
     }
 
+    /** Saves a watch-side choice and publishes the configuration to the phone (#223). */
     fun save(context: Context, settings: WorkoutSettings) {
-        prefs(context).edit { putString("settings", WorkoutJson.json.encodeToString(settings)) }
+        write(context, settings)
+        WatchConfigSyncer.request(context)
+    }
+
+    /** Saves without publishing; [commit] writes to disk before returning (background threads only, R6). */
+    fun write(context: Context, settings: WorkoutSettings, commit: Boolean = false) {
+        prefs(context).edit(commit) {
+            putString("settings", WorkoutJson.json.encodeToString(settings))
+        }
     }
 }

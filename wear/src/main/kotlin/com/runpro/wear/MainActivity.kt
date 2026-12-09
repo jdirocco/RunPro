@@ -51,6 +51,7 @@ import com.runpro.wear.ambient.AmbientDisplay
 import com.runpro.wear.ambient.AmbientRunHost
 import com.runpro.wear.ble.BlePreferences
 import com.runpro.wear.ble.SensorActivity
+import com.runpro.wear.config.WatchConfigSyncer
 import com.runpro.wear.diagnostics.DiagnosticsExport
 import com.runpro.wear.diagnostics.DiagnosticsScreen
 import com.runpro.wear.history.RunHistoryHost
@@ -309,6 +310,7 @@ class MainActivity : ComponentActivity() {
         val currentRun by runState.collectAsState()
         val syncRevision by PhoneSync.revision.collectAsState()
         val workoutSyncRevision by WatchWorkoutSync.revision.collectAsState()
+        val configRevision by WatchConfigSyncer.revision.collectAsState()
         val canShowHistory =
             currentRun.phase == RunPhase.IDLE || currentRun.phase == RunPhase.STOPPED
         LaunchedEffect(canShowHistory) {
@@ -316,7 +318,14 @@ class MainActivity : ComponentActivity() {
                 showingHistory = false
                 showingSettings = false
                 showingDataScreens = false
+            } else {
+                // A phone configuration that waited for the run to end applies now (#223).
+                WatchConfigSyncer.request(this@MainActivity)
             }
+        }
+        LaunchedEffect(configRevision) {
+            // Applied by the config thread only while no run is active (#223): reload the saved settings.
+            if (configRevision > 0L) reloadConfig()
         }
         LaunchedEffect(showingHistory, canShowHistory, syncRevision) {
             if (showingHistory && canShowHistory) history.refresh()
@@ -466,6 +475,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh() // the runner may come back after the adb exemption or the phone settings
+        // Publishes the watch configuration if the phone has not got it yet (#223, off the main thread).
+        WatchConfigSyncer.request(this)
         resumed = true
         getReadyIfAsked()
     }
@@ -480,6 +491,12 @@ class MainActivity : ComponentActivity() {
         bound = false
         unbindService(connection)
         super.onStop()
+    }
+
+    private fun reloadConfig() {
+        workoutSettings = WorkoutPreferences.load(this)
+        dataScreens = DataScreenPreferences.load(this)
+        imuMode = ImuPreferences.load(this)
     }
 
     private fun refresh() {
