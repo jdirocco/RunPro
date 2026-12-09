@@ -61,6 +61,7 @@ internal fun RunModeChip(
     mode: RunMode,
     gps: Readiness,
     pace: IndoorPace,
+    compact: Boolean = false,
     select: (RunMode) -> Unit
 ) {
     val indoor = mode == RunMode.INDOOR
@@ -87,10 +88,17 @@ internal fun RunModeChip(
                 R.string.warmup_mode_indoor,
                 stringResource(pace.description)
             ),
-            modifier = modifier
+            modifier = modifier,
+            compact = compact
         )
     } else {
-        SensorChip(R.drawable.ic_gps, stringResource(R.string.warmup_gps), gps, modifier)
+        SensorChip(
+            R.drawable.ic_gps,
+            stringResource(R.string.warmup_gps),
+            gps,
+            modifier,
+            compact = compact
+        )
     }
 }
 
@@ -100,7 +108,8 @@ internal fun SensorChip(
     @DrawableRes icon: Int,
     name: String,
     readiness: Readiness,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     val palette = RunProTheme.palette
     val (word, color) = when (readiness) {
@@ -110,7 +119,7 @@ internal fun SensorChip(
         Readiness.NOT_REQUESTED -> R.string.warmup_not_used to palette.labelMuted
     }
     val text = stringResource(word)
-    SensorChip(icon, text, color, "$name: $text", modifier)
+    SensorChip(icon, text, color, "$name: $text", modifier, compact)
 }
 
 @Composable
@@ -119,8 +128,16 @@ private fun SensorChip(
     word: String,
     color: Color,
     description: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
+    val chipSize = if (compact) COMPACT_CHIP_SIZE else CHIP_SIZE
+    val iconSize = if (compact) COMPACT_CHIP_ICON_SIZE else CHIP_ICON_SIZE
+    val textStyle = if (compact) {
+        MaterialTheme.typography.labelSmall
+    } else {
+        MaterialTheme.typography.labelMedium
+    }
     Column(
         modifier = modifier.semantics(mergeDescendants = true) {
             contentDescription = description
@@ -129,7 +146,7 @@ private fun SensorChip(
     ) {
         Box(
             modifier = Modifier.size(
-                CHIP_SIZE.dp
+                chipSize.dp
             ).border(RunProSpacing.accentBorder, color, CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -137,12 +154,14 @@ private fun SensorChip(
                 painter = painterResource(icon),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(color),
-                modifier = Modifier.size(CHIP_ICON_SIZE.dp)
+                modifier = Modifier.size(iconSize.dp)
             )
         }
-        Text(word, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+        Text(word, style = textStyle, color = color, maxLines = 1)
     }
 }
 
 private const val CHIP_SIZE = 40
 private const val CHIP_ICON_SIZE = 22
+private const val COMPACT_CHIP_SIZE = 28
+private const val COMPACT_CHIP_ICON_SIZE = 16

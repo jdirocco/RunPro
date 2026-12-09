@@ -1,5 +1,6 @@
 package com.runpro.wear
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -7,7 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -15,7 +18,7 @@ import kotlinx.coroutines.delay
 
 /** Counts down before sending START. Leaving the activity cancels this pre-start UI action. */
 @Composable
-internal fun StartCountdown(seconds: Int, start: () -> Unit) {
+internal fun StartCountdown(seconds: Int, compact: Boolean = false, start: () -> Unit) {
     var remaining by remember { mutableStateOf<Int?>(null) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
@@ -37,12 +40,24 @@ internal fun StartCountdown(seconds: Int, start: () -> Unit) {
     }
     val current = remaining
     if (current == null) {
-        WideButton(stringResource(R.string.run_start)) {
-            if (seconds == 0) start() else remaining = seconds
+        val label = stringResource(R.string.run_start)
+        val click = { if (seconds == 0) start() else remaining = seconds }
+        if (compact) {
+            CompactPrimaryButton(label, Modifier.fillMaxWidth(), COMPACT_START_HEIGHT.dp, click)
+        } else {
+            WideButton(label, click)
         }
     } else {
-        QuietButton(stringResource(R.string.settings_starting_in, current)) { remaining = null }
+        val label = stringResource(R.string.settings_starting_in, current)
+        if (compact) {
+            CompactButton(label, Modifier.fillMaxWidth(), COMPACT_START_HEIGHT.dp) {
+                remaining = null
+            }
+        } else {
+            QuietButton(label) { remaining = null }
+        }
     }
 }
 
 private const val MILLIS_PER_SECOND = 1000L
+private const val COMPACT_START_HEIGHT = 36

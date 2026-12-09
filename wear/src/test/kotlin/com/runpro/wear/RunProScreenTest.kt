@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performSemanticsAction
@@ -309,6 +310,41 @@ class RunProScreenTest {
             outdoor,
             listOf(bounds("HR strap: connecting"), bounds("Start"), bounds("Back"))
         )
+    }
+
+    @Test
+    @Config(qualifiers = "w192dp-h192dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the busiest warm-up shows Start and Back on the 192 dp display (#227)`() {
+        strapPaired = true
+        runState.value = RunState(
+            phase = RunPhase.PREPARING,
+            current = CurrentValues(heartRate = HeartRate(72)),
+            activeSources = mapOf(Metric.HEART_RATE to SourceId.HEALTH_SERVICES),
+            workoutSettings = WorkoutSettings(structuredWorkout = PREVIEW_WORKOUT),
+            resources = ResourceState(batteryPercent = 15, availableBytes = 100_000_000)
+        )
+        exercise.value = ExerciseStatus(gps = Readiness.WAITING, heartRate = Readiness.READY)
+        show()
+
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        for (text in listOf(
+            "Low battery: 15% or less.",
+            "Workout: Threshold 3x2km",
+            "HR strap: connecting",
+            "Start",
+            "Back",
+            "Diagnostics"
+        )) {
+            val bounds = compose.onNodeWithText(text).assertIsDisplayed().fetchSemanticsNode()
+                .boundsInRoot
+            assertTrue("$text clipped top", bounds.top >= root.top)
+            assertTrue("$text clipped bottom", bounds.bottom <= root.bottom)
+        }
+        click("Start")
+        click("Back")
+        assertEquals(listOf(ServiceCommand.START, ServiceCommand.CANCEL), commands)
     }
 
     private fun indoorWarmUp() = RunState(
