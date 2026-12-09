@@ -58,6 +58,9 @@ internal data class DistanceStep(val meters: Double, val movingNanos: Long)
  * location and back, #134) costs no distance and counts none twice. A bridge faster than 12 m/s
  * means the counter jumped while the source was not in use (a footpod reconnecting with a new offset): it
  * starts a new segment instead.
+ *
+ * A step counts its source's calibration factor (#219): only the counted meters are scaled, never the readings,
+ * so anchors and the plausibility of a bridge stay in the source's own units.
  */
 internal class DistanceTracker(private val minMovingSpeed: Double) {
     private class Reading(val time: Long, val total: Double)
@@ -94,7 +97,12 @@ internal class DistanceTracker(private val minMovingSpeed: Double) {
         bridged = last != null
     }
 
-    fun update(time: Long, total: Double, timeline: RunTimeline): DistanceStep? {
+    fun update(
+        time: Long,
+        total: Double,
+        timeline: RunTimeline,
+        factor: Double = 1.0
+    ): DistanceStep? {
         val previous = last
         val bridge = bridged
         last = Reading(time, total)
@@ -108,7 +116,7 @@ internal class DistanceTracker(private val minMovingSpeed: Double) {
         } else {
             1.0
         }
-        val meters = (total - previous.total) * share
+        val meters = (total - previous.total) * share * factor
         countedUntil = time
         backups.values.forEach { if (it.latest.time <= time) it.anchor = it.latest }
         val nanos = timeline.timerAt(time) - timeline.timerAt(from)

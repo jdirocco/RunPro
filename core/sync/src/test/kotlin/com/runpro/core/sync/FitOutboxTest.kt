@@ -1,6 +1,10 @@
 package com.runpro.core.sync
 
+import com.runpro.core.fit.FitDecoder
+import com.runpro.core.model.Distance
+import com.runpro.core.model.DistanceCalibration
 import com.runpro.core.model.RunId
+import com.runpro.core.recording.RunCalibration
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -101,6 +105,36 @@ class FitOutboxTest {
             Files.readAllBytes(exports.resolve("run-01.fit")),
             Files.readAllBytes(inbox.stored().single())
         )
+    }
+
+    @Test
+    fun `a run calibrated after its export keeps the journal and is sent again calibrated`(
+        @TempDir dir: Path
+    ) {
+        val journals = dir.resolve("journals").createDirectories()
+        val journal = writeStoppedRun(journals, 1)
+        val exports = dir.resolve("exports")
+        val inbox = FitInbox(dir.resolve("phone"))
+        val outbox = FitOutbox(journals, exports)
+        val calibrating = FaultyLink(inbox) { Fault.NONE }
+        // The runner taps "Calibrate and save" while the uncalibrated file is on its way (#219).
+        calibrating.afterPhone = {
+            RunCalibration.calibrate(journal, Distance(200.0), DistanceCalibration())
+        }
+
+        val first = outbox.sync(calibrating)
+
+        assertEquals(emptyList(), first.delivered)
+        assertTrue(journal.exists())
+        assertTrue(first.needsRetry)
+        assertTrue(first.problems.single().contains("journal changed"), first.problems.toString())
+
+        val second = outbox.sync(FaultyLink(inbox) { Fault.NONE })
+
+        assertEquals(listOf("run-01"), second.delivered)
+        assertFalse(journal.exists())
+        val stored = FitDecoder.decode(Files.readAllBytes(inbox.stored().single()))
+        assertEquals(200.0, stored.session!!.distanceMeters!!, 0.05)
     }
 
     @Test

@@ -3,7 +3,11 @@ package com.runpro.core.journal
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.channels.Channels
+import java.nio.channels.FileChannel
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -109,6 +113,9 @@ class JournalWriter private constructor(
      * @throws IllegalStateException after [close] or after a failure.
      */
     fun append(record: JournalRecord) {
+        require(record !is JournalRecord.DistanceCalibrated) {
+            "A calibration follows the run stop: use appendAfterStop"
+        }
         val framed = JournalFormat.frame(JournalCodec.encode(record))
         synchronized(lock) {
             checkUsable()
@@ -242,6 +249,40 @@ class JournalWriter private constructor(
             clock: MonotonicClock = MonotonicClock.SYSTEM,
             policy: JournalPolicy = JournalPolicy()
         ): JournalWriter = JournalWriter(FileJournalOutput.resume(file), clock, policy, null)
+
+        /**
+         * Appends the post-run [record] (only a [JournalRecord.DistanceCalibrated], #219) to the stopped journal
+         * [file] and syncs it before returning. The closed prefix is never rewritten: only a damaged tail after
+         * it (a calibration cut by a power loss) is removed first. No writer may be using [file]; callers
+         * serialise with the export and deletion of the journal.
+         *
+         * @throws IllegalArgumentException, leaving the file unchanged, when [record] is not a calibration or the
+         *   journal is not a stopped run, is already calibrated or has unknown records.
+         * @throws IOException on storage errors; the journal still reads as the stopped, uncalibrated run.
+         */
+        fun appendAfterStop(file: Path, record: JournalRecord) {
+            require(record is JournalRecord.DistanceCalibrated) {
+                "Only a calibration follows the run stop"
+            }
+            val framed = JournalFormat.frame(JournalCodec.encode(record))
+            FileChannel.open(
+                file,
+                StandardOpenOption.READ,
+                StandardOpenOption.WRITE
+            ).use { channel ->
+                val contents = JournalReader.read(Channels.newInputStream(channel))
+                require(contents.runId != null && contents.isStopped) { "Need a stopped run" }
+                require(contents.skippedRecords == 0) {
+                    "Cannot extend a journal with unknown records"
+                }
+                require(contents.distanceCalibration == null) { "The run is already calibrated" }
+                if (channel.size() > contents.validLength) channel.truncate(contents.validLength)
+                channel.position(contents.validLength)
+                val buffer = ByteBuffer.wrap(framed)
+                while (buffer.hasRemaining()) channel.write(buffer)
+                channel.force(true)
+            }
+        }
 
         /** A writer of an IMU stream ([ImuStream]): same records and policy, IMU magic. */
         internal fun imu(output: JournalOutput, clock: MonotonicClock, policy: JournalPolicy) =

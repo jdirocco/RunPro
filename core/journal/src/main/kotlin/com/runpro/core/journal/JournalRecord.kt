@@ -50,4 +50,19 @@ sealed interface JournalRecord {
      * the run's IMU stream ([ImuStream]), not to its journal; buffered with the sample policy.
      */
     data class Imu(val batch: ImuBatch) : JournalRecord
+
+    /**
+     * The runner's post-run correction of a stopped run's distance (#219, ADR 0039): the run measured [targetMeters]
+     * (e.g. the treadmill's display), so every distance and speed of the run is multiplied by [factor] (the target
+     * over the distance the run recorded). Only after [RunEvent.Stopped], at most once, appended and synced by
+     * [JournalWriter.appendAfterStop]; the samples stay as recorded and the export applies it.
+     */
+    data class DistanceCalibrated(val targetMeters: Double, val factor: Double) : JournalRecord {
+        init {
+            require(targetMeters.isFinite() && targetMeters > 0.0) {
+                "Invalid target: $targetMeters m"
+            }
+            require(factor.isFinite() && factor > 0.0) { "Invalid calibration factor: $factor" }
+        }
+    }
 }

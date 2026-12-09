@@ -17,12 +17,16 @@ data class ExportVerification(val problems: List<String>) {
  * Compares a decoded FIT file with the run rebuilt from its journal (R3). It checks everything the file
  * claims about the run: the run id, every run and sensor event (exactly, through the RunPro developer
  * fields), every record at FIT resolution, every lap and the session totals, the `workout` and
- * `workout_step` messages of a structured run, and that every source has a device entry. Tolerances are
+ * `workout_step` messages of a structured run, that a calibrated run (#219) has the distance the runner entered,
+ * and that every source has a device entry. Tolerances are
  * the FIT resolution of each field plus the 32-bit float the SDK uses.
  */
 object ExportVerifier {
     private const val SECONDS_TOLERANCE = 0.01
     private const val METERS_TOLERANCE = 0.02
+
+    /** FIT resolution plus the rounding of a sum of scaled steps. */
+    private const val CALIBRATED_METERS_TOLERANCE = 0.05
     private const val SPEED_TOLERANCE = 0.002
     private const val DEGREES_TOLERANCE = 1e-6
     private const val ALTITUDE_TOLERANCE = 0.11
@@ -179,6 +183,15 @@ object ExportVerifier {
             equal("session sub sport", subSport, session.subSport)
             equal("session lap count", run.state.laps.size, session.lapCount)
             totals("session", run.state.totals, session)
+            // The runner's post-run calibration (#219): the run measures what the runner entered.
+            run.distanceCalibration?.let {
+                near(
+                    "session calibrated distance",
+                    it.targetMeters,
+                    session.distanceMeters,
+                    CALIBRATED_METERS_TOLERANCE
+                )
+            }
         }
 
         private fun totals(name: String, totals: Totals, got: FitTotals) {

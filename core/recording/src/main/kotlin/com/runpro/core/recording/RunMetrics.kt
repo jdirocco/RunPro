@@ -19,7 +19,9 @@ import kotlin.time.Duration.Companion.nanoseconds
 internal class RunMetrics(
     config: EngineConfig,
     private val startedAt: Timestamp,
-    private val splitUnit: DistanceUnit
+    private val splitUnit: DistanceUnit,
+    /** The calibration factor of each source's distance (#219); 1 for an uncalibrated source. */
+    private val factorOf: (SourceId) -> Double = { 1.0 }
 ) {
     private val timeline = RunTimeline(startedAt.elapsedRealtimeNanos)
     private val run = TotalsAccumulator()
@@ -46,7 +48,12 @@ internal class RunMetrics(
         }
         sensors.onSample(sample)
         when (sample) {
-            is DistanceSample -> distance.update(time, sample.total.meters, timeline)?.let { step ->
+            is DistanceSample -> distance.update(
+                time,
+                sample.total.meters,
+                timeline,
+                factorOf(sample.source)
+            )?.let { step ->
                 both {
                     meters += step.meters
                     movingNanos += step.movingNanos

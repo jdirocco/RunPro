@@ -38,9 +38,11 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.runpro.core.model.Distance
 import com.runpro.core.model.ImuMode
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.StopReason
+import com.runpro.core.recording.RunCalibration
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.exercise.ExerciseStatus
@@ -55,7 +57,7 @@ import com.runpro.wear.theme.RunProTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-private enum class StopDecision { ASK, CONFIRM_DISCARD, SAVED, DISMISSED }
+private enum class StopDecision { ASK, CONFIRM_DISCARD, CALIBRATE, SAVED, DISMISSED }
 
 /**
  * The one screen of the app, by phase of the run: Home (or the setup checks it still needs), warm-up with GPS
@@ -83,6 +85,8 @@ fun RunProScreen(
     val runKey = state.run?.id?.value.orEmpty()
     var stopDecision by rememberSaveable(runKey) { mutableStateOf(StopDecision.ASK) }
     var confirmingStop by rememberSaveable(runKey) { mutableStateOf(false) }
+    // The treadmill distance the runner calibrated the run to (#219), shown by the summary.
+    var calibratedMeters by rememberSaveable(runKey) { mutableStateOf<Double?>(null) }
     RunProTheme(theme = setup.workoutSettings.runSettings.theme) {
         RunProScaffold {
             when (state.phase) {
@@ -117,7 +121,9 @@ fun RunProScreen(
                     batteryUse = batteryUse,
                     actions = actions,
                     decision = stopDecision,
-                    onDecision = { stopDecision = it }
+                    onDecision = { stopDecision = it },
+                    calibratedMeters = calibratedMeters,
+                    onCalibrated = { calibratedMeters = it }
                 )
             }
             if (!confirmingStop) RunOverlays(state)
@@ -132,7 +138,9 @@ private fun StoppedHost(
     batteryUse: BatteryUse?,
     actions: SetupActions,
     decision: StopDecision,
-    onDecision: (StopDecision) -> Unit
+    onDecision: (StopDecision) -> Unit,
+    calibratedMeters: Double? = null,
+    onCalibrated: (Double) -> Unit = {}
 ) {
     // Leaving the summary lets the service reset the stopped run and stop (#213); until then it keeps it.
     val dismiss = {
@@ -151,8 +159,28 @@ private fun StoppedHost(
                 actions.saveRun()
                 onDecision(StopDecision.SAVED)
             },
-            discard = { onDecision(StopDecision.CONFIRM_DISCARD) }
+            discard = { onDecision(StopDecision.CONFIRM_DISCARD) },
+            calibrate = if (RunCalibration.canCalibrate(state)) {
+                { onDecision(StopDecision.CALIBRATE) }
+            } else {
+                null
+            }
         )
+
+        // #219: the calibration is appended to the journal before the run is sent to the phone.
+        decision == StopDecision.CALIBRATE -> {
+            BackHandler { onDecision(StopDecision.ASK) }
+            CalibrateRunScreen(
+                recorded = state.totals.distance,
+                unit = state.workoutSettings.runSettings.units.distance,
+                save = { target ->
+                    state.run?.id?.let { actions.calibrateRun(it, target) }
+                    onCalibrated(target.meters)
+                    onDecision(StopDecision.SAVED)
+                },
+                cancel = { onDecision(StopDecision.ASK) }
+            )
+        }
 
         decision == StopDecision.CONFIRM_DISCARD -> {
             BackHandler { onDecision(StopDecision.ASK) }
@@ -165,7 +193,13 @@ private fun StoppedHost(
             )
         }
 
-        decision == StopDecision.SAVED -> SummaryScreen(state, batteryUse, done = dismiss)
+        decision == StopDecision.SAVED -> SummaryScreen(
+            calibratedMeters?.let {
+                state.copy(totals = state.totals.copy(distance = Distance(it)))
+            } ?: state,
+            batteryUse,
+            done = dismiss
+        )
     }
 }
 

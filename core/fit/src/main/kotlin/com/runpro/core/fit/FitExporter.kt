@@ -23,13 +23,16 @@ class ExportVerificationException(val problems: List<String>) :
  * [FitExporter] creates it; deleting a journal (after the phone acknowledged the file, #30) must require one.
  *
  * @property sha256 hex digest of the verified file content, to detect a later change before deletion.
+ * @property journalBytes the journal's size before it was read: a stopped journal only grows by a post-run
+ *   calibration (#219), after which this export no longer describes it.
  */
 class VerifiedExport internal constructor(
     val runId: RunId,
     val journal: Path,
     val fit: Path,
     val sizeBytes: Long,
-    val sha256: String
+    val sha256: String,
+    val journalBytes: Long
 )
 
 /**
@@ -69,9 +72,10 @@ object FitExporter {
         config: EngineConfig,
         encode: (RecordedRun) -> ByteArray
     ): VerifiedExport {
+        val journalBytes = Files.size(journal)
         val run = RecordedRun.from(JournalReader.read(journal), config)
         writeDurably(fit, encode(run))
-        return verifyWritten(run, journal, fit)
+        return verifyWritten(run, journal, journalBytes, fit)
     }
 
     /**
@@ -89,10 +93,22 @@ object FitExporter {
         journal: Path,
         fit: Path,
         config: EngineConfig = EngineConfig()
-    ): VerifiedExport =
-        verifyWritten(RecordedRun.from(JournalReader.read(journal), config), journal, fit)
+    ): VerifiedExport {
+        val journalBytes = Files.size(journal)
+        return verifyWritten(
+            RecordedRun.from(JournalReader.read(journal), config),
+            journal,
+            journalBytes,
+            fit
+        )
+    }
 
-    private fun verifyWritten(run: RecordedRun, journal: Path, fit: Path): VerifiedExport {
+    private fun verifyWritten(
+        run: RecordedRun,
+        journal: Path,
+        journalBytes: Long,
+        fit: Path
+    ): VerifiedExport {
         val written = Files.readAllBytes(fit)
         val verification = try {
             ExportVerifier.verify(run, FitDecoder.decode(written))
@@ -104,7 +120,14 @@ object FitExporter {
             Files.deleteIfExists(fit)
             throw ExportVerificationException(verification.problems)
         }
-        return VerifiedExport(run.id, journal, fit, written.size.toLong(), sha256(written))
+        return VerifiedExport(
+            run.id,
+            journal,
+            fit,
+            written.size.toLong(),
+            sha256(written),
+            journalBytes
+        )
     }
 
     /**
@@ -113,6 +136,13 @@ object FitExporter {
      */
     fun isUnchanged(export: VerifiedExport): Boolean = Files.isRegularFile(export.fit) &&
         sha256(Files.readAllBytes(export.fit)) == export.sha256
+
+    /**
+     * True while [export]'s journal is as it was exported: a post-run calibration (#219) appended since then means
+     * the file shows the uncalibrated run, so the journal must be exported and sent again, not deleted.
+     */
+    fun journalUnchanged(export: VerifiedExport): Boolean = Files.isRegularFile(export.journal) &&
+        Files.size(export.journal) == export.journalBytes
 
     private fun writeDurably(target: Path, bytes: ByteArray) {
         val temp = target.resolveSibling(target.fileName.toString() + TEMP_SUFFIX)

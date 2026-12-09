@@ -73,6 +73,10 @@ private object RecordEncoder {
         is JournalRecord.Checkpoint -> RecordProto(checkpoint = record.time.toProto())
 
         is JournalRecord.Imu -> RecordProto(imu = ImuCodec.encode(record.batch))
+
+        is JournalRecord.DistanceCalibrated -> RecordProto(
+            distanceCalibrated = DistanceCalibratedProto(record.targetMeters, record.factor)
+        )
     }
 
     private fun encode(event: RunEvent): RecordProto = when (event) {
@@ -192,7 +196,10 @@ private object RecordDecoder {
             proto.runStopped?.let(::decode),
             proto.sensorStatus?.let(::decode),
             proto.checkpoint?.let { JournalRecord.Checkpoint(it.toModel()) },
-            proto.imu?.let { JournalRecord.Imu(ImuCodec.decode(it)) }
+            proto.imu?.let { JournalRecord.Imu(ImuCodec.decode(it)) },
+            proto.distanceCalibrated?.let {
+                JournalRecord.DistanceCalibrated(it.targetMeters, it.factor)
+            }
         )
         require(kinds.size <= 1) { "A record holds ${kinds.size} record kinds" }
         return kinds.firstOrNull()

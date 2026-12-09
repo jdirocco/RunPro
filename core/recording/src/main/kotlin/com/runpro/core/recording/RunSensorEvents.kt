@@ -47,7 +47,8 @@ private class FixChangeFilter(records: List<JournalRecord>) {
             is JournalRecord.Checkpoint -> previousHolders.clear()
 
             // Samples (a switch's backfill among them) and IMU batches leave the holders as they are.
-            is JournalRecord.RunStarted, is JournalRecord.Samples, is JournalRecord.Imu -> Unit
+            is JournalRecord.RunStarted, is JournalRecord.Samples, is JournalRecord.Imu,
+            is JournalRecord.DistanceCalibrated -> Unit
         }
         return null
     }

@@ -8,6 +8,7 @@ import com.runpro.core.model.Run
 import com.runpro.core.model.RunId
 import com.runpro.core.model.Sample
 import com.runpro.core.model.SensorEvent
+import com.runpro.core.model.SourceId
 import com.runpro.core.model.Timestamp
 import com.runpro.core.model.WorkoutSettings
 
@@ -22,14 +23,21 @@ data class RecordedSample(val sample: Sample, val distance: Distance)
  * A stopped run rebuilt from its journal by the recording engine itself, so an export shows the same totals
  * and laps the runner saw on the watch.
  *
- * @property samples the journaled samples the engine admitted, in journal order.
+ * A post-run calibration ([JournalRecord.DistanceCalibrated], #219) scales every distance and speed of the rebuilt
+ * run, as the per-source factors of its settings snapshot do at recording time.
+ *
+ * @property samples the journaled samples the engine admitted, in journal order, speeds as the run counted them.
+ * @property distanceBySource the run distance each source measured.
+ * @property distanceCalibration the runner's post-run correction, already applied to [state] and [samples].
  * @property sensorEvents the adapter reports of the run (e.g. a disconnect with its GATT status), in journal order;
  * a backup location source's fix changes are left out ([runSensorEvents], #207).
  */
 class RecordedRun internal constructor(
     val state: RunState,
     val samples: List<RecordedSample>,
-    val sensorEvents: List<SensorEvent>
+    val sensorEvents: List<SensorEvent>,
+    val distanceBySource: Map<SourceId, Distance> = emptyMap(),
+    val distanceCalibration: JournalRecord.DistanceCalibrated? = null
 ) {
     val run: Run get() = checkNotNull(state.run)
     val id: RunId get() = run.id
@@ -51,26 +59,55 @@ class RecordedRun internal constructor(
             val start = contents.records.firstOrNull() as? JournalRecord.RunStarted
             requireNotNull(start) { "The journal must begin with a run start" }
 
-            val machine = RecordingStateMachine(config, automaticLaps = false) { start.runId }
-            machine.handle(EngineInput.ConfigureWorkout(start.workout ?: WorkoutSettings()))
-            machine.handle(EngineInput.Prepare(start.time))
-            machine.handle(EngineInput.Start(start.time))
+            val scale = contents.distanceCalibration?.factor ?: 1.0
+            val machine = startedMachine(start, config, scale)
             val samples = mutableListOf<RecordedSample>()
+            val bySource = linkedMapOf<SourceId, Distance>()
             var distance = Distance.ZERO
             replayJournal(
                 contents,
                 machine,
                 onSample = { sample, admitted ->
                     if (admitted) {
-                        if (sample is DistanceSample) distance = machine.state.totals.distance
-                        samples += RecordedSample(sample, distance)
+                        if (sample is DistanceSample) {
+                            val before = distance
+                            distance = machine.state.totals.distance
+                            bySource[sample.source] =
+                                (bySource[sample.source] ?: Distance.ZERO) + (distance - before)
+                        }
+                        samples += RecordedSample(machine.calibrated(sample), distance)
                     }
                 }
             )
             check(machine.state.phase == RunPhase.STOPPED) { "The rebuilt run did not stop" }
-            return RecordedRun(machine.state, samples, runSensorEvents(contents.records))
+            return RecordedRun(
+                machine.state,
+                samples,
+                runSensorEvents(contents.records),
+                bySource,
+                contents.distanceCalibration
+            )
         }
     }
+}
+
+/**
+ * A machine that started the run of [start] with its settings snapshot, ready for [replayJournal]; [distanceScale]
+ * is the run's post-run calibration factor.
+ */
+internal fun startedMachine(
+    start: JournalRecord.RunStarted,
+    config: EngineConfig,
+    distanceScale: Double = 1.0
+): RecordingStateMachine {
+    val machine =
+        RecordingStateMachine(config, automaticLaps = false, distanceScale = distanceScale) {
+            start.runId
+        }
+    machine.handle(EngineInput.ConfigureWorkout(start.workout ?: WorkoutSettings()))
+    machine.handle(EngineInput.Prepare(start.time))
+    machine.handle(EngineInput.Start(start.time))
+    return machine
 }
 
 /**
@@ -110,6 +147,12 @@ internal fun replayJournal(
 
             // IMU batches belong to the IMU stream (ADR 0012); they never change the run.
             is JournalRecord.Imu -> Unit
+
+            // Applied by the machine's distance scale (RecordedRun.from); it can only follow the stop.
+            is JournalRecord.DistanceCalibrated ->
+                check(machine.state.phase == RunPhase.STOPPED) {
+                    "A calibration before the run stop"
+                }
         }
     }
     machine.restoreClock(last)

@@ -49,6 +49,10 @@ data class JournalContents(
             }
         }
 
+    /** The runner's post-run distance correction (#219), or null when the run kept its recorded distance. */
+    val distanceCalibration: JournalRecord.DistanceCalibrated?
+        get() = records.firstNotNullOfOrNull { it as? JournalRecord.DistanceCalibrated }
+
     /** False for a run that was interrupted (process death, reboot): it needs recovery. */
     val isStopped: Boolean get() = records.any {
         it is JournalRecord.Event &&

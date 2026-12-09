@@ -15,6 +15,7 @@ import com.runpro.core.ble.PairedSensor
 import com.runpro.core.ble.ScannedSensor
 import com.runpro.core.ble.SensorCheckResult
 import com.runpro.core.ble.SensorWarning
+import com.runpro.core.model.DistanceCalibration
 import com.runpro.core.model.SourcePreference
 import com.runpro.core.model.SourcePriorities
 import com.runpro.wear.browseTo
@@ -81,6 +82,47 @@ class SensorScreenTest {
         compose.browseTo("Footpod: Pod")
         compose.onNodeWithText("Pair Stryd").assertDoesNotExist()
         compose.browseTo("Pair HR strap")
+    }
+
+    @Test
+    fun `a foot sensor's calibration can be viewed, edited and reset (#219)`() {
+        val footpod = PairedSensor("AA:BB:CC:DD:EE:02", BleSensorKind.FOOTPOD, "Pod")
+        var state by mutableStateOf(
+            SensorScreenState(
+                paired = listOf(strap, footpod),
+                bluetoothAllowed = true,
+                calibration = DistanceCalibration().with(footpod.source, 0.98)
+            )
+        )
+        compose.setContent {
+            SensorScreen(
+                state,
+                SensorActions(updateCalibration = { state = state.copy(calibration = it) })
+            )
+        }
+        compose.browseTo("Footpod: Pod").performClick()
+        compose.browseTo("Calibration: ×0.980").performClick()
+        compose.browseTo("Increase +").performClick()
+        compose.browseTo("Increase +").performClick()
+        compose.browseTo("Save").performClick()
+        assertEquals(0.99, state.calibration.factorOf(footpod.source), 1e-9)
+        compose.browseTo("Calibration: ×0.990").performClick()
+        compose.browseTo("Reset ×1.000").performClick()
+        assertEquals(DistanceCalibration(), state.calibration)
+        compose.browseTo("Calibration: ×1.000").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a heart rate strap has no calibration`() {
+        compose.setContent {
+            SensorScreen(
+                SensorScreenState(paired = listOf(strap), bluetoothAllowed = true),
+                SensorActions()
+            )
+        }
+        compose.browseTo("Strap: Polar H10").performClick()
+        compose.browseTo("Rename")
+        compose.onNodeWithText("Calibration", substring = true).assertDoesNotExist()
     }
 
     @Test

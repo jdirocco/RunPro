@@ -43,6 +43,7 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
 | F12 | Screen off (#108): 10 min walk or run with watch GPS and wrist HR only, wrist down so the screen stays off for at least 3 min at a time | Continuous track, distance, HR and cadence in the FIT and on Strava, including the screen-off stretches |
 | F13 | Fused location near buildings (#96, see below) | GPS ready during warm-up where Health Services stays acquiring; no distance while standing; switch events; battery %/h |
 | F15 | Treadmill run in indoor mode (#218, see below) | No GPS, treadmill exercise type, distance vs treadmill display, FIT `treadmill`, Strava trainer, Health Connect treadmill |
+| F16 | Indoor calibration (#219, see below) | Calibrate & save corrects the run and the next runs; manual factors in Settings and Sensors |
 | F9 | Start a workout in Gear Tracker (or another Health Services app), then a RunPro run; during it start a workout in the other app again | RunPro takes over at its start; when the other app takes over, the run keeps recording (timer, strap) without wrist HR and GPS, and the log shows it |
 
 ## Crash and force-stop recovery (F3/F4, #199)
@@ -498,6 +499,27 @@ debug trace on; pair a footpod for step 4 only.
 Report the build, the exercise type seen, distances per speed (RunPro vs treadmill, with and without footpod),
 whether the second warm-up was refused, and screenshots of Strava and Health Connect. No field result is
 claimed by #218.
+
+## Indoor calibration check (#219)
+
+Treadmill with a distance display; ideally its own accuracy checked once (belt length × revolutions). Debug
+trace on.
+
+1. **Settings → Indoor calibration** shows **×1.000**. Run 2 km indoor without footpod at a steady speed, Stop.
+   The post-stop choice shows **Save**, **Calibrate & save** and **Discard**. Tap **Calibrate & save**: the
+   picker starts at RunPro's distance; set the treadmill's with the crown and − / + (0.01 steps). Push it more
+   than 20 % away once to see the warning, then set the real value and **Save**. The summary shows the
+   treadmill's distance.
+2. On the phone the FIT session, laps and Strava show the treadmill's distance. **Settings → Indoor
+   calibration** now shows the new factor (treadmill ÷ RunPro, e.g. ×1.042).
+3. Run another 2 km at a different speed: compare RunPro's live distance with the treadmill (it should now be
+   within about 2 %). Run outdoors once: the watch distance must not be scaled (GPS).
+4. With a paired footpod: repeat step 1; **Sensors → Footpod → Calibration** shows the footpod's new factor and
+   the watch factor is unchanged. Edit it with + / −, reset it to ×1.000.
+5. A run shorter than 500 m or an outdoor run must not offer **Calibrate & save**.
+
+Report the build, distances (RunPro before and after calibration vs treadmill) per speed, the factors shown,
+and screenshots of the picker and Strava. No field result is claimed by #219.
 
 ## Always-on and battery budget check (#26)
 

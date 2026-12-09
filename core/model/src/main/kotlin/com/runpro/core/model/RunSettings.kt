@@ -86,7 +86,9 @@ data class RunSettings(
     val theme: DisplayTheme = DisplayTheme.DARK,
     val keepScreenOn: Boolean = false,
     /** The next run's mode; the warm-up toggle saves the last choice here as the new default. */
-    val runMode: RunMode = RunMode.OUTDOOR
+    val runMode: RunMode = RunMode.OUTDOOR,
+    /** Per-source distance and speed factors (#219, ADR 0039); a run applies the ones it started with. */
+    val calibration: DistanceCalibration = DistanceCalibration()
 ) {
     init {
         require(countdownSeconds in 0..MAX_COUNTDOWN_SECONDS)

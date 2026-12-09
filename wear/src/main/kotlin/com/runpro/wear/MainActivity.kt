@@ -27,6 +27,7 @@ import androidx.core.content.edit
 import androidx.wear.ambient.AmbientLifecycleObserver
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.SourceDiagnostic
+import com.runpro.core.model.Distance
 import com.runpro.core.model.ImuMode
 import com.runpro.core.model.RunId
 import com.runpro.core.model.RunMode
@@ -427,6 +428,11 @@ class MainActivity : ComponentActivity() {
         openDiagnostics = { showingDiagnostics = true },
         saveRun = { PhoneSync.request(this) },
         discardRun = history::delete,
+        // The calibration requests the sync itself, once it is in the journal (#219).
+        calibrateRun = { runId, target ->
+            WatchCalibration(this, requestSync = { PhoneSync.request(this) })
+                .calibrate(runId, target) { workoutSettings = WorkoutPreferences.load(this) }
+        },
         selectRunMode = ::selectRunMode
     )
 
@@ -549,6 +555,8 @@ class SetupActions(
     val deleteWorkout: (String) -> Unit = {},
     val saveRun: () -> Unit = {},
     val discardRun: (RunId) -> Unit = {},
+    /** "Calibrate and save" (#219): corrects the stopped run to the treadmill's distance, then sends it. */
+    val calibrateRun: (RunId, Distance) -> Unit = { _, _ -> },
     /** The warm-up run mode toggle (#218): saved as the next default and applied to the warm-up. */
     val selectRunMode: (RunMode) -> Unit = {}
 )

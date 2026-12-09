@@ -72,7 +72,9 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   `PREPARING` (R1). Running/paused:
   time, distance, pace, heart rate, lap, pause/resume; **Stop** asks for a confirmation whose first choice
   keeps running. Stopped: a manual stop asks whether to **Save** or **Discard** (with a second confirmation
-  before deleting the stopped run, deferring `PhoneSync` until Save); automatic stops and failed journals go
+  before deleting the stopped run, deferring `PhoneSync` until Save; a saved indoor run of at least 500 m also
+  offers **Calibrate & save**, which appends `DistanceCalibrated` to the journal before the sync, ADR 0039);
+  automatic stops and failed journals go
   straight to the summary that says whether the journal was saved. The service leaves the foreground at Stop
   but stays started while the summary is pending (#213, ADR 0036): screen-off, ambient (which shows the
   summary dimmed) and an unbind keep it. **Done** or the confirmed **Discard** sends `DISMISS` (engine
@@ -93,6 +95,9 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   baselines restart across switches; distance continues from the new source's own reading at the last
   counted step (backup distance samples are journaled for this, ADR 0028). `RunState.activeSources` drives the HR
   strap/wrist icon. Defaults, late data and recovery semantics: ADR 0013.
+- Calibration (#219, ADR 0039): `RunSettings.calibration` holds a factor per source (footpod/Stryd always, the
+  watch only indoors), snapshotted at Start. The engine scales counted distance steps and admitted speeds of
+  each source; the journal keeps raw samples.
 
 ## IMU capture (`:core:recording` imu / `:core:journal` / `:wear` imu)
 
@@ -195,8 +200,9 @@ Battery Level (`0x2A19`) once streaming starts (refreshed every 5 min, best-effo
 ## Journal format (`:core:journal`)
 
 Length-prefixed protobuf records with CRC32: `RunStarted`, `Sample(batch)`, `Lap`, `Pause`, `Resume`,
-`SourceSwitch`, `SensorEvent`, `RunStopped`, the engine's sensor status (connected / lost), and timer
-checkpoints during sensor silence. A reader stops at the first corrupt record and keeps everything
+`SourceSwitch`, `SensorEvent`, `RunStopped`, the engine's sensor status (connected / lost), timer
+checkpoints during sensor silence, and the post-run `DistanceCalibrated` (only after `RunStopped`, appended
+by `JournalWriter.appendAfterStop`, ADR 0039). A reader stops at the first corrupt record and keeps everything
 before it. On app start, any journal without `RunStopped` is offered for recovery (and auto-recovered if
 the service was killed during a run). Details: ADR 0006 and ADR 0007.
 
