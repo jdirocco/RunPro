@@ -124,6 +124,7 @@ object FitDecoder {
         descentMeters = mesg.totalDescent,
         averageSpeedMetersPerSecond = (mesg.enhancedAvgSpeed ?: mesg.avgSpeed)?.toDouble(),
         sport = mesg.sport?.name,
+        subSport = mesg.subSport?.name,
         lapTrigger = RunProFit.lapTriggerOf(mesg.lapTrigger),
         intensity = RunProFit.intensityOf(mesg.intensity),
         workoutStepIndex = mesg.wktStepIndex
@@ -144,6 +145,7 @@ object FitDecoder {
         descentMeters = mesg.totalDescent,
         averageSpeedMetersPerSecond = (mesg.enhancedAvgSpeed ?: mesg.avgSpeed)?.toDouble(),
         sport = mesg.sport?.name,
+        subSport = mesg.subSport?.name,
         lapCount = mesg.numLaps
     )
 

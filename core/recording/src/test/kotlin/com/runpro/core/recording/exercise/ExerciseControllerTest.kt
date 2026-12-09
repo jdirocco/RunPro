@@ -406,6 +406,7 @@ internal class FakeExercisePort : ExercisePort {
     var capabilities =
         ExerciseCapabilities(runningSupported = true, supported = ExerciseData.entries.toSet())
     var preparedPlan: ExercisePlan? = null
+    var startedPlan: ExercisePlan? = null
     var initialAvailabilityOnRegister: Pair<ExerciseData, DataAvailability>? = null
     private var requestedDataTypes = emptySet<ExerciseData>()
     private var registered: ExercisePortListener? = null
@@ -444,6 +445,7 @@ internal class FakeExercisePort : ExercisePort {
 
     override fun start(plan: ExercisePlan, done: (Result<Unit>) -> Unit) {
         calls += "start"
+        startedPlan = plan
         complete(done) { requestedDataTypes = plan.dataTypes }
     }
 

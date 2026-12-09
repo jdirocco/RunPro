@@ -17,6 +17,7 @@ import com.runpro.core.recording.exercise.DataAvailability
 import com.runpro.core.recording.exercise.ExerciseCapabilities as RunProCapabilities
 import com.runpro.core.recording.exercise.ExerciseData
 import com.runpro.core.recording.exercise.ExerciseEndReason as RunProEndReason
+import com.runpro.core.recording.exercise.ExerciseKind
 import com.runpro.core.recording.exercise.ExerciseOwnership
 import com.runpro.core.recording.exercise.ExercisePlan
 import com.runpro.core.recording.exercise.PlatformExerciseState
@@ -39,16 +40,32 @@ internal object HealthServicesMapping {
             type
     }?.key
 
+    /** `RUNNING` for outdoor runs, `RUNNING_TREADMILL` for indoor runs (ADR 0037). */
     fun capabilities(capabilities: ExerciseCapabilities): RunProCapabilities {
         val running = ExerciseType.RUNNING in capabilities.supportedExerciseTypes
-        val supported = if (running) {
-            capabilities.getExerciseTypeCapabilities(ExerciseType.RUNNING).supportedDataTypes
-                .mapNotNull(::exerciseData)
-                .toSet()
-        } else {
-            emptySet()
-        }
-        return RunProCapabilities(runningSupported = running, supported = supported)
+        val treadmill = ExerciseType.RUNNING_TREADMILL in capabilities.supportedExerciseTypes
+        return RunProCapabilities(
+            runningSupported = running,
+            supported = supported(capabilities, ExerciseType.RUNNING),
+            treadmillSupported = treadmill,
+            treadmillData = supported(capabilities, ExerciseType.RUNNING_TREADMILL)
+        )
+    }
+
+    private fun supported(
+        capabilities: ExerciseCapabilities,
+        type: ExerciseType
+    ): Set<ExerciseData> = if (type in capabilities.supportedExerciseTypes) {
+        capabilities.getExerciseTypeCapabilities(type).supportedDataTypes
+            .mapNotNull(::exerciseData)
+            .toSet()
+    } else {
+        emptySet()
+    }
+
+    fun exerciseType(kind: ExerciseKind): ExerciseType = when (kind) {
+        ExerciseKind.RUNNING -> ExerciseType.RUNNING
+        ExerciseKind.RUNNING_TREADMILL -> ExerciseType.RUNNING_TREADMILL
     }
 
     // The constants are public API; lint flags their companion because of its IntDef (false positive).
@@ -59,16 +76,19 @@ internal object HealthServicesMapping {
         else -> ExerciseOwnership.NONE
     }
 
-    /** Running, the planned data types, GPS only with location, and no auto-pause (R4: only the runner pauses). */
+    /**
+     * Running (or treadmill running indoors), the planned data types, GPS only with location, and no auto-pause
+     * (R4: only the runner pauses).
+     */
     fun exerciseConfig(plan: ExercisePlan): ExerciseConfig =
-        ExerciseConfig.builder(ExerciseType.RUNNING)
+        ExerciseConfig.builder(exerciseType(plan.kind))
             .setDataTypes(plan.dataTypes.map(::dataType).toSet())
             .setIsGpsEnabled(plan.gpsEnabled)
             .setIsAutoPauseAndResumeEnabled(false)
             .build()
 
     fun warmUpConfig(plan: ExercisePlan): WarmUpConfig =
-        WarmUpConfig(ExerciseType.RUNNING, plan.warmUpTypes.map(::dataType).toSet())
+        WarmUpConfig(exerciseType(plan.kind), plan.warmUpTypes.map(::dataType).toSet())
 
     fun availability(availability: Availability): DataAvailability = when (availability) {
         LocationAvailability.ACQUIRED_TETHERED, LocationAvailability.ACQUIRED_UNTETHERED,

@@ -3,14 +3,17 @@ package com.runpro.wear.health
 import androidx.health.services.client.data.DataPointContainer
 import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
+import androidx.health.services.client.data.ExerciseCapabilities as HsCapabilities
 import androidx.health.services.client.data.ExerciseState
 import androidx.health.services.client.data.ExerciseType
+import androidx.health.services.client.data.ExerciseTypeCapabilities
 import androidx.health.services.client.data.HeartRateAccuracy
 import androidx.health.services.client.data.IntervalDataPoint
 import androidx.health.services.client.data.LocationAccuracy
 import androidx.health.services.client.data.LocationAvailability
 import androidx.health.services.client.data.LocationData
 import androidx.health.services.client.data.SampleDataPoint
+import com.runpro.core.model.RunMode
 import com.runpro.core.recording.exercise.DataAvailability
 import com.runpro.core.recording.exercise.ExerciseCapabilities
 import com.runpro.core.recording.exercise.ExerciseData
@@ -146,6 +149,97 @@ class HealthServicesMappingTest {
             HealthServicesMapping.warmUpConfig(plan).dataTypes
         )
     }
+
+    @Test
+    fun `capabilities report the treadmill type and its data separately (#218)`() {
+        val hs = HsCapabilities(
+            mapOf(
+                ExerciseType.RUNNING to typeCapabilities(
+                    DataType.HEART_RATE_BPM,
+                    DataType.LOCATION,
+                    DataType.DISTANCE,
+                    DataType.ABSOLUTE_ELEVATION
+                ),
+                ExerciseType.RUNNING_TREADMILL to typeCapabilities(
+                    DataType.HEART_RATE_BPM,
+                    DataType.DISTANCE,
+                    DataType.SPEED,
+                    DataType.STEPS_PER_MINUTE
+                )
+            )
+        )
+
+        val mapped = HealthServicesMapping.capabilities(hs)
+
+        assertTrue(mapped.runningSupported)
+        assertTrue(mapped.treadmillSupported)
+        assertEquals(
+            setOf(
+                ExerciseData.HEART_RATE,
+                ExerciseData.LOCATION,
+                ExerciseData.DISTANCE,
+                ExerciseData.ELEVATION
+            ),
+            mapped.supported
+        )
+        assertEquals(
+            setOf(
+                ExerciseData.HEART_RATE,
+                ExerciseData.DISTANCE,
+                ExerciseData.SPEED,
+                ExerciseData.STEPS_PER_MINUTE
+            ),
+            mapped.treadmillData
+        )
+        val noTreadmill = HealthServicesMapping.capabilities(
+            HsCapabilities(mapOf(ExerciseType.RUNNING to typeCapabilities(DataType.HEART_RATE_BPM)))
+        )
+        assertFalse(noTreadmill.treadmillSupported)
+        assertTrue(noTreadmill.treadmillData.isEmpty())
+    }
+
+    @Test
+    fun `an indoor plan starts and warms up RUNNING_TREADMILL without GPS (#218)`() {
+        val plan = ExercisePlan.of(
+            ExerciseCapabilities(
+                runningSupported = true,
+                supported = ExerciseData.entries.toSet(),
+                treadmillSupported = true,
+                treadmillData = ExerciseData.entries.toSet()
+            ),
+            RunPermission.entries.toSet(),
+            RunMode.INDOOR
+        )
+
+        val config = HealthServicesMapping.exerciseConfig(plan)
+
+        assertEquals(ExerciseType.RUNNING_TREADMILL, config.exerciseType)
+        assertFalse(config.isGpsEnabled)
+        assertFalse(DataType.LOCATION in config.dataTypes)
+        assertFalse(DataType.ABSOLUTE_ELEVATION in config.dataTypes)
+        assertFalse(config.isAutoPauseAndResumeEnabled)
+        val warmUp = HealthServicesMapping.warmUpConfig(plan)
+        assertEquals(ExerciseType.RUNNING_TREADMILL, warmUp.exerciseType)
+        assertEquals(setOf(DataType.HEART_RATE_BPM), warmUp.dataTypes)
+    }
+
+    @Test
+    fun `without the treadmill type an indoor plan is RUNNING with GPS off`() {
+        val plan = ExercisePlan.of(
+            ExerciseCapabilities(runningSupported = true, supported = ExerciseData.entries.toSet()),
+            RunPermission.entries.toSet(),
+            RunMode.INDOOR
+        )
+
+        val config = HealthServicesMapping.exerciseConfig(plan)
+
+        assertEquals(ExerciseType.RUNNING, config.exerciseType)
+        assertFalse(config.isGpsEnabled)
+        assertFalse(DataType.LOCATION in config.dataTypes)
+    }
+
+    private fun typeCapabilities(vararg types: DataType<*, *>) =
+        ExerciseTypeCapabilities(types.toSet(), emptyMap(), emptyMap(), false)
 
     @Test
     fun `availability, ownership, states and end reasons are translated`() {

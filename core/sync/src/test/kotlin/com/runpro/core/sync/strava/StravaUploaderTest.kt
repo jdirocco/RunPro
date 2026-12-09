@@ -7,6 +7,9 @@ import com.garmin.fit.FileIdMesg
 import com.garmin.fit.Fit
 import com.runpro.core.fit.FitDecoder
 import com.runpro.core.fit.FitExporter
+import com.runpro.core.model.RunMode
+import com.runpro.core.model.RunSettings
+import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.sync.writeStoppedRun
 import java.nio.file.Files
 import java.nio.file.Path
@@ -70,12 +73,50 @@ class StravaUploaderTest {
         assertEquals("https://www.strava.com/activities/888001", listed.activityUrl)
     }
 
-    private fun fullFlowTransport(expectedBytes: ByteArray): FakeStravaTransport =
-        FakeStravaTransport(
-            tokenResponse = {
-                StravaHttpResponse(
-                    200,
-                    """
+    @Test
+    fun `an indoor run uploads as a trainer activity`(@TempDir temp: Path) {
+        val runs = temp.resolve("runs").also(Files::createDirectories)
+        val journal = writeStoppedRun(
+            temp.resolve("journals").also(Files::createDirectories),
+            run = 1,
+            seconds = 60,
+            workout = WorkoutSettings(runSettings = RunSettings(runMode = RunMode.INDOOR))
+        )
+        val fit = runs.resolve("run-01.fit")
+        FitExporter.export(journal, fit)
+        val seen = mutableListOf<Map<String, String>>()
+        val base = fullFlowTransport(Files.readAllBytes(fit), checkFields = false)
+        val transport = object : StravaHttpTransport by base {
+            override fun postMultipart(
+                url: String,
+                headers: Map<String, String>,
+                fields: Map<String, String>,
+                filePart: MultipartFilePart
+            ): StravaHttpResponse {
+                seen += fields
+                return base.postMultipart(url, headers, fields, filePart)
+            }
+        }
+        val uploader = createUploader(runs, temp.resolve("strava"), transport)
+        uploader.account.completeOAuth(
+            callbackUri = "runpro://localhost/oauth/callback" +
+                "?state=st-1&code=code-1&scope=read,activity:write",
+            expectedState = "st-1"
+        )
+
+        assertEquals(1, uploader.uploadPending().uploaded.size)
+        assertEquals("1", seen.single()["trainer"])
+        assertEquals("run", seen.single()["activity_type"])
+    }
+
+    private fun fullFlowTransport(
+        expectedBytes: ByteArray,
+        checkFields: Boolean = true
+    ): FakeStravaTransport = FakeStravaTransport(
+        tokenResponse = {
+            StravaHttpResponse(
+                200,
+                """
                 {
                   "token_type": "Bearer",
                   "expires_at": 10000,
@@ -83,33 +124,34 @@ class StravaUploaderTest {
                   "access_token": "access-1",
                   "athlete": { "id": 77, "firstname": "Juri", "lastname": "Runner" }
                 }
-                    """.trimIndent()
-                )
-            },
-            uploadResponse = { req ->
-                assertEquals("Bearer access-1", req.headers["Authorization"])
-                assertEquals("fit", req.fields["data_type"])
-                assertEquals("run", req.fields["activity_type"])
-                assertEquals("run-01.fit", req.filePart.fileName)
-                assertContentEquals(expectedBytes, req.filePart.bytes)
+                """.trimIndent()
+            )
+        },
+        uploadResponse = { req ->
+            assertEquals("Bearer access-1", req.headers["Authorization"])
+            assertEquals("fit", req.fields["data_type"])
+            assertEquals("run", req.fields["activity_type"])
+            if (checkFields) assertNull(req.fields["trainer"])
+            assertEquals("run-01.fit", req.filePart.fileName)
+            assertContentEquals(expectedBytes, req.filePart.bytes)
+            StravaHttpResponse(
+                201,
+                """{"id":5001,"status":"Processing","error":null,"activity_id":null}"""
+            )
+        },
+        pollResponses = ArrayDeque(
+            listOf(
                 StravaHttpResponse(
-                    201,
+                    200,
                     """{"id":5001,"status":"Processing","error":null,"activity_id":null}"""
-                )
-            },
-            pollResponses = ArrayDeque(
-                listOf(
-                    StravaHttpResponse(
-                        200,
-                        """{"id":5001,"status":"Processing","error":null,"activity_id":null}"""
-                    ),
-                    StravaHttpResponse(
-                        200,
-                        """{"id":5001,"status":"Ready","error":null,"activity_id":888001}"""
-                    )
+                ),
+                StravaHttpResponse(
+                    200,
+                    """{"id":5001,"status":"Ready","error":null,"activity_id":888001}"""
                 )
             )
         )
+    )
 
     @Test
     fun `refreshes expiring token proactively and rotates refresh token atomically`(

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalSerializationApi::class)
+
 package com.runpro.core.journal
 
 import com.runpro.core.model.Distance
@@ -10,15 +12,24 @@ import com.runpro.core.model.Metric
 import com.runpro.core.model.PauseReason
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunId
+import com.runpro.core.model.RunMode
+import com.runpro.core.model.RunSettings
 import com.runpro.core.model.SensorLossReason
 import com.runpro.core.model.SourceId
 import com.runpro.core.model.StopReason
 import com.runpro.core.model.SwitchReason
 import com.runpro.core.model.Timestamp
+import com.runpro.core.model.WorkoutJson
+import com.runpro.core.model.WorkoutSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.protobuf.ProtoBuf
 
 class JournalCodecTest {
     @Test
@@ -26,6 +37,28 @@ class JournalCodecTest {
         val record = JournalRecord.Checkpoint(Timestamp(1, 2))
         assertEquals("520408011002", JournalCodec.encode(record).toHex())
         assertEquals(record, JournalCodec.decode(JournalCodec.encode(record)))
+    }
+
+    @Test
+    fun `the run mode is snapshotted in the run start and old journals decode as outdoor`() {
+        val indoor = JournalRecord.RunStarted(
+            RunId("indoor"),
+            at(1),
+            WorkoutSettings(runSettings = RunSettings(runMode = RunMode.INDOOR))
+        )
+        val decoded = JournalCodec.decode(JournalCodec.encode(indoor)) as JournalRecord.RunStarted
+        assertEquals(RunMode.INDOOR, decoded.workout?.runSettings?.runMode)
+
+        // A journal written before #218: its workout JSON has no runMode (R2: still recoverable).
+        val legacyJson = WorkoutJson.json.encodeToString(WorkoutSettings())
+            .replace(",\"runMode\":\"OUTDOOR\"", "")
+        assertFalse(legacyJson.contains("runMode"))
+        val payload = ProtoBuf.encodeToByteArray(
+            RecordProto.serializer(),
+            RecordProto(runStarted = RunStartedProto("legacy", TimeProto(1, 1), legacyJson))
+        )
+        val old = JournalCodec.decode(payload) as JournalRecord.RunStarted
+        assertEquals(RunMode.OUTDOOR, old.workout?.runSettings?.runMode)
     }
 
     @Test

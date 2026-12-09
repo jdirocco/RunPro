@@ -48,7 +48,8 @@ import kotlin.time.DurationUnit
  * itself is device 0), the `workout` and `workout_step` messages of a structured run (#160), then `event`,
  * `record` and `lap` messages in time order, one `session` and one `activity`. Every journal run event and
  * sensor event becomes an `event` message whose RunPro developer field carries the exact event as JSON, so
- * nothing (source switches included, R5) is lost to the lack of a matching FIT event.
+ * nothing (source switches included, R5) is lost to the lack of a matching FIT event. An indoor run's session
+ * and laps are `running / treadmill` (ADR 0037); it has no position because none was recorded.
  */
 object FitEncoder {
     /**
@@ -78,6 +79,7 @@ object FitEncoder {
         private val stepIndexes =
             state.workoutSettings.structuredWorkout?.let(RunProFit::workoutStepIndexes).orEmpty()
         private val endMillis = run.wallClockMillis(checkNotNull(run.run.stoppedAt))
+        private val fitSubSport = RunProFit.subSportOf(state.workoutSettings.runSettings.runMode)
 
         fun header(): List<Mesg> = buildList {
             add(
@@ -130,7 +132,7 @@ object FitEncoder {
                 setEvent(Event.SESSION)
                 setEventType(EventType.STOP)
                 setSport(Sport.RUNNING)
-                setSubSport(SubSport.GENERIC)
+                setSubSport(fitSubSport)
                 setTrigger(SessionTrigger.ACTIVITY_END)
                 setFirstLapIndex(0)
                 setNumLaps(state.laps.size)
@@ -261,6 +263,8 @@ object FitEncoder {
             setEvent(Event.LAP)
             setEventType(EventType.STOP)
             setSport(Sport.RUNNING)
+            // Outdoor laps keep their pre-#218 bytes (no sub sport); indoor laps say treadmill.
+            if (fitSubSport != SubSport.GENERIC) setSubSport(fitSubSport)
             setLapTrigger(RunProFit.fitLapTrigger(checkNotNull(lap.lap.trigger)))
             lap.step?.let { step ->
                 setIntensity(RunProFit.fitIntensity(step.intensity))

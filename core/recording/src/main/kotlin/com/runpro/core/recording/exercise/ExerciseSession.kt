@@ -1,5 +1,6 @@
 package com.runpro.core.recording.exercise
 
+import com.runpro.core.model.RunMode
 import com.runpro.core.model.SourceId
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.service.RunPermission
@@ -20,6 +21,7 @@ internal enum class ExerciseRequest {
  * session. It compares where the run wants the exercise ([want]) with where the exercise is known to be
  * and names the [next] request. Pure and not thread safe: [ExerciseController] owns it under its lock.
  */
+@Suppress("TooManyFunctions") // One small decision per request kind and platform callback.
 internal class ExerciseSession(source: SourceId) {
     private enum class Target { NONE, PREPARED, ACTIVE, PAUSED, ENDED }
 
@@ -36,6 +38,14 @@ internal class ExerciseSession(source: SourceId) {
     private var tookOver = false
     private var wantListener = false
     private var endReason: ExerciseEndReason? = null
+    private var mode = RunMode.OUTDOOR
+
+    /** What Health Services warms up now, and what the request in flight asks for. */
+    private var warmUp: WarmUp? = null
+    private var sentWarmUp: WarmUp? = null
+
+    /** Health Services refused a second warm-up: the first one stays until the start (ADR 0037). */
+    private var rewarmRefused = false
 
     var plan: ExercisePlan? = null
         private set
@@ -100,7 +110,11 @@ internal class ExerciseSession(source: SourceId) {
             else -> null
         }
 
-        Known.PREPARED -> ExerciseRequest.START.takeIf { target != Target.PREPARED }
+        Known.PREPARED -> when {
+            target != Target.PREPARED -> ExerciseRequest.START
+            !rewarmRefused && warmUp != plan?.let(::WarmUp) -> ExerciseRequest.PREPARE
+            else -> null
+        }
 
         Known.PAUSED -> ExerciseRequest.RESUME.takeIf { target == Target.ACTIVE }
 
@@ -120,20 +134,51 @@ internal class ExerciseSession(source: SourceId) {
             known = Known.ACTIVE
             return
         }
-        val plan = ExercisePlan.of(found.capabilities, granted).also { plan = it }
-        if (!plan.usable) {
-            unusable = true
-            if (!found.capabilities.runningSupported) {
-                error =
-                    "Health Services does not support running"
-            }
-        } else if (target != Target.ENDED && found.ownership == ExerciseOwnership.OURS) {
+        val plan = plan(found.capabilities, granted)
+        if (plan.usable && target != Target.ENDED && found.ownership == ExerciseOwnership.OURS) {
             // The process was restarted during the run: keep the exercise that is still recording.
             wantListener = true
             adopted = true
             known = Known.ACTIVE
         }
     }
+
+    /**
+     * The run mode chosen for this run. Before the start it re-plans the exercise; a warm-up already sent
+     * is redone for the new mode ([next]). Once the start is requested (or after an adoption) the exercise
+     * keeps the mode it started with.
+     */
+    fun mode(mode: RunMode, granted: Set<RunPermission>) {
+        if (mode == this.mode) return
+        this.mode = mode
+        rewarmRefused = false
+        val inspection = inspection ?: return
+        if (beforeStart) plan(inspection.capabilities, granted)
+    }
+
+    /** No start was requested or adopted yet: the exercise can still change its type and data. */
+    private val beforeStart: Boolean
+        get() {
+            val planning = target == Target.NONE || target == Target.PREPARED
+            return planning && !adopted && (known == Known.NONE || known == Known.PREPARED)
+        }
+
+    private fun plan(
+        capabilities: ExerciseCapabilities,
+        granted: Set<RunPermission>
+    ): ExercisePlan {
+        val plan = ExercisePlan.of(capabilities, granted, mode).also { plan = it }
+        unusable = !plan.usable
+        if (unusable && !capabilities.runningSupported) {
+            error = NO_RUNNING
+        } else if (error == NO_RUNNING) {
+            error = null
+        }
+        return plan
+    }
+
+    /** The plan of the warm-up request about to be sent. */
+    fun warmingUp(): ExercisePlan = checkNotNull(plan).also { sentWarmUp = WarmUp(it) }
 
     /** Marks the listener registered once an exercise is prepared, started or adopted. */
     fun registerListener(): Boolean {
@@ -157,14 +202,19 @@ internal class ExerciseSession(source: SourceId) {
 
             else -> result.fold(
                 onSuccess = {
+                    if (request == ExerciseRequest.PREPARE) warmUp = sentWarmUp
                     known = reached(request)
                     if (target != Target.ENDED) wantListener = true
                     val otherApp = inspection?.ownership == ExerciseOwnership.OTHER_APP
                     if (request == ExerciseRequest.START && otherApp) tookOver = true
                 },
                 onFailure = {
-                    failed = true
-                    error = describe(it)
+                    if (request == ExerciseRequest.PREPARE && known == Known.PREPARED) {
+                        rewarmRefused = true
+                    } else {
+                        failed = true
+                        error = describe(it)
+                    }
                 }
             )
         }
@@ -237,12 +287,19 @@ internal class ExerciseSession(source: SourceId) {
     }
 
     private companion object {
+        const val NO_RUNNING = "Health Services does not support running"
+
         fun reached(request: ExerciseRequest): Known = when (request) {
             ExerciseRequest.PREPARE -> Known.PREPARED
             ExerciseRequest.PAUSE -> Known.PAUSED
             else -> Known.ACTIVE
         }
     }
+}
+
+/** A warm-up as Health Services sees it: the exercise type and the warmed-up sensors. */
+private data class WarmUp(val kind: ExerciseKind, val types: Set<ExerciseData>) {
+    constructor(plan: ExercisePlan) : this(plan.kind, plan.warmUpTypes)
 }
 
 internal fun describe(error: Throwable): String = error.message ?: error.javaClass.simpleName

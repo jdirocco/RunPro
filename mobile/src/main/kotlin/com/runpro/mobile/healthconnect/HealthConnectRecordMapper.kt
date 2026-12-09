@@ -65,9 +65,13 @@ object HealthConnectRecordMapper {
             endTime = run.endTime,
             endZoneOffset = run.endZoneOffset,
             metadata = recordMetadata(run.sessionClientRecordId, run.clientRecordVersion),
-            exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
+            exerciseType = if (run.treadmill) {
+                ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL
+            } else {
+                ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
+            },
             title = run.title,
-            segments = run.segments.map(::toSegment),
+            segments = run.segments.map { toSegment(it, run.treadmill) },
             laps = run.laps.map(::toLap),
             exerciseRoute = run.route.takeIf { it.isNotEmpty() }
                 ?.let { ExerciseRoute(it.map(::toRouteLocation)) }
@@ -94,14 +98,21 @@ object HealthConnectRecordMapper {
         length = lap.lengthMeters?.let(Length::meters)
     )
 
-    private fun toSegment(segment: HealthConnectSegment): ExerciseSegment = ExerciseSegment(
-        startTime = segment.startTime,
-        endTime = segment.endTime,
-        segmentType = when (segment.type) {
-            HealthConnectSegmentType.RUNNING -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_RUNNING
-            HealthConnectSegmentType.PAUSE -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE
-        }
-    )
+    /** A treadmill session accepts only treadmill running segments (#218). */
+    private fun toSegment(segment: HealthConnectSegment, treadmill: Boolean): ExerciseSegment =
+        ExerciseSegment(
+            startTime = segment.startTime,
+            endTime = segment.endTime,
+            segmentType = when (segment.type) {
+                HealthConnectSegmentType.RUNNING -> if (treadmill) {
+                    ExerciseSegment.EXERCISE_SEGMENT_TYPE_RUNNING_TREADMILL
+                } else {
+                    ExerciseSegment.EXERCISE_SEGMENT_TYPE_RUNNING
+                }
+
+                HealthConnectSegmentType.PAUSE -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE
+            }
+        )
 
     private fun toRouteLocation(point: HealthConnectRoutePoint): ExerciseRoute.Location =
         ExerciseRoute.Location(

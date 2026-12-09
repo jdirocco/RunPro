@@ -3,8 +3,10 @@ package com.runpro.core.fit
 import com.garmin.fit.Event
 import com.garmin.fit.EventType
 import com.garmin.fit.Intensity
+import com.garmin.fit.SubSport
 import com.runpro.core.model.LapTrigger
 import com.runpro.core.model.RunEvent
+import com.runpro.core.model.RunMode
 import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.workout.StepIntensity
 import com.runpro.core.model.workout.StructuredWorkout
@@ -36,6 +38,14 @@ internal object RunProFit {
     const val MAX_UINT8 = 254
     const val STEPS_PER_STRIDE = 2.0
     private const val HEX = 16
+
+    /** The FIT sub sport name of an indoor run (ADR 0037). */
+    val TREADMILL: String = SubSport.TREADMILL.name
+
+    fun subSportOf(mode: RunMode): SubSport = when (mode) {
+        RunMode.OUTDOOR -> SubSport.GENERIC
+        RunMode.INDOOR -> SubSport.TREADMILL
+    }
     private const val SEMICIRCLES_PER_DEGREE = 2_147_483_648.0 / 180.0
 
     fun semicircles(degrees: Double): Int = (degrees * SEMICIRCLES_PER_DEGREE).roundToLong()

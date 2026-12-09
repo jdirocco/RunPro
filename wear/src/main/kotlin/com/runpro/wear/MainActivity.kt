@@ -28,6 +28,7 @@ import androidx.wear.ambient.AmbientLifecycleObserver
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.SourceDiagnostic
 import com.runpro.core.model.RunId
+import com.runpro.core.model.RunMode
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.model.workout.StructuredWorkout
 import com.runpro.core.recording.RecoveryMode
@@ -102,6 +103,7 @@ class MainActivity : ComponentActivity() {
     internal var moveToBack: () -> Boolean = { moveTaskToBack(true) }
     private var backgroundLocationSkipped by mutableStateOf(false)
     private var strapPaired by mutableStateOf(false)
+    private var footpodPaired by mutableStateOf(false)
     private var showingSettings by mutableStateOf(false)
     private var showingHistory by mutableStateOf(false)
     private var showingDataScreens by mutableStateOf(false)
@@ -367,6 +369,7 @@ class MainActivity : ComponentActivity() {
                 workoutSettings,
                 imuMode,
                 strapPaired,
+                footpodPaired,
                 library
             ),
             runState,
@@ -423,8 +426,18 @@ class MainActivity : ComponentActivity() {
         },
         openDiagnostics = { showingDiagnostics = true },
         saveRun = { PhoneSync.request(this) },
-        discardRun = history::delete
+        discardRun = history::delete,
+        selectRunMode = ::selectRunMode
     )
+
+    /** The last choice is the next run's default (#218); the service applies it to the warm-up. */
+    private fun selectRunMode(mode: RunMode) {
+        workoutSettings = workoutSettings.copy(
+            runSettings = workoutSettings.runSettings.copy(runMode = mode)
+        )
+        WorkoutPreferences.save(this, workoutSettings)
+        send(ServiceCommand.CONFIGURE)
+    }
 
     /** The workout of the next run; the service copies the saved settings into the run at the start. */
     private fun selectWorkout(workout: StructuredWorkout?) {
@@ -466,7 +479,11 @@ class MainActivity : ComponentActivity() {
     private fun refresh() {
         // The runner comes back here from the sensors screen (paired sensors & source priorities).
         workoutSettings = WorkoutPreferences.load(this)
-        strapPaired = BlePreferences.load(this).any { it.kind == BleSensorKind.HEART_RATE }
+        val paired = BlePreferences.load(this)
+        strapPaired = paired.any { it.kind == BleSensorKind.HEART_RATE }
+        footpodPaired = paired.any {
+            it.kind == BleSensorKind.FOOTPOD || it.kind == BleSensorKind.STRYD
+        }
         readiness = ServicePermissions.readiness(AndroidPermissions.granted(this))
         val power = getSystemService(PowerManager::class.java)
         advice = BatteryGuidance.advice(
@@ -509,6 +526,8 @@ data class SetupState(
     val imuMode: ImuMode = ImuPreferences.DEFAULT,
     /** A heart rate strap is paired: the warm-up says when it is not streaming yet (#123). */
     val strapPaired: Boolean = false,
+    /** A footpod (or Stryd) is paired: an indoor warm-up says when it is not streaming yet (#218). */
+    val footpodPaired: Boolean = false,
     /** The workout library (#153). */
     val library: WorkoutLibraryState = WorkoutLibraryState()
 )
@@ -529,5 +548,7 @@ class SetupActions(
     val refreshWorkouts: () -> Unit = {},
     val deleteWorkout: (String) -> Unit = {},
     val saveRun: () -> Unit = {},
-    val discardRun: (RunId) -> Unit = {}
+    val discardRun: (RunId) -> Unit = {},
+    /** The warm-up run mode toggle (#218): saved as the next default and applied to the warm-up. */
+    val selectRunMode: (RunMode) -> Unit = {}
 )

@@ -3,6 +3,7 @@ package com.runpro.core.sync.healthconnect
 import com.runpro.core.fit.FitActivity
 import com.runpro.core.fit.FitEvent
 import com.runpro.core.fit.FitTotals
+import com.runpro.core.fit.isTreadmill
 import com.runpro.core.model.RunEvent
 import java.time.Instant
 import java.time.ZoneOffset
@@ -60,7 +61,8 @@ object FitToHealthConnectMapper {
                 MAX_HR_SAMPLES_PER_CHUNK
             ),
             distanceMeters = resolveDistance(session, activity.records, startTime, endTime),
-            stepsCount = resolveSteps(session, activity.records, activeWindows, startTime, endTime)
+            stepsCount = resolveSteps(session, activity.records, activeWindows, startTime, endTime),
+            treadmill = activity.isTreadmill
         )
     }
 }

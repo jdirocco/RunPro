@@ -16,6 +16,7 @@ import com.runpro.core.ble.BleLogLine
 import com.runpro.core.ble.SensorDiagnostics
 import com.runpro.core.ble.SourceDiagnostic
 import com.runpro.core.model.RunEvent
+import com.runpro.core.model.RunMode
 import com.runpro.core.model.Sample
 import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SensorListener
@@ -74,7 +75,9 @@ import kotlinx.coroutines.flow.StateFlow
  *   samples and connect/disconnect events go to the engine. A sensor that drops never pauses or stops the
  *   run (R4); the engine falls back to the wrist (R5).
  * - Fused location ([FusedLocationController], #96, ADR 0019) runs on its own thread from the warm-up to
- *   the stop when location is permitted. Its gated fixes back up the Health Services GPS: the engine's
+ *   the stop when location is permitted, and never in an indoor run (#218, ADR 0037): the run mode of the
+ *   engine's workout settings (toggled in the warm-up with [ServiceCommand.CONFIGURE]) also picks the Health
+ *   Services exercise type. Its gated fixes back up the Health Services GPS: the engine's
  *   arbitration prefers Health Services and records every hand-over (R5); losing it never affects the run.
  * - The IMU capture ([ImuCapture], #33) follows the run on its own thread into `files/imu`, apart from
  *   the journal; it never affects the run (ADR 0012).
@@ -157,6 +160,9 @@ class RecordingService : Service() {
     @Volatile private var requestedRun = false
 
     @Volatile private var lastPhase = RunPhase.IDLE
+
+    /** Engine thread only: the run mode the exercise and fused location last followed (#218). */
+    private var lastMode = RunMode.OUTDOOR
 
     @Volatile private var lastJournalFailed = false
 
@@ -322,6 +328,9 @@ class RecordingService : Service() {
                 EngineInput.Start(now)
             }
 
+            // The policy forwards it only during the warm-up; the engine refuses it once the run records (R1).
+            ServiceCommand.CONFIGURE -> EngineInput.ConfigureWorkout(WorkoutPreferences.load(this))
+
             ServiceCommand.CANCEL -> EngineInput.Reset
 
             ServiceCommand.PAUSE -> EngineInput.Pause(now)
@@ -437,15 +446,7 @@ class RecordingService : Service() {
         runBattery.follow(state, changed)
         // Lock-free: a run left unstopped by this process makes the next recovery check scan again (#212).
         recovery.follow(state)
-        if (changed) {
-            RunTileState.phase = state.phase
-            // Non-blocking: the controller only queues requests to Health Services.
-            exercise.follow(exercisePhase(state))
-            // Only posts to the BLE thread: paired sensors connect from the warm-up to the stop.
-            ble.follow(state.phase)
-            // Only posts to the location thread: fused updates from the warm-up to the stop.
-            location.follow(state.phase)
-        }
+        followRun(state, changed)
         // Only queues to the IMU thread, and only when something changed.
         imu.follow(state, imuMode)
         main.post {
@@ -470,6 +471,27 @@ class RecordingService : Service() {
 
                 else -> Unit
             }
+        }
+    }
+
+    /**
+     * Engine thread: the sensors follow the run. The warm-up toggle (#218) changes the mode without a phase
+     * change; a restored run brings its own. Each call only queues work (R6).
+     */
+    private fun followRun(state: RunState, changed: Boolean) {
+        val mode = state.workoutSettings.runSettings.runMode
+        val modeChanged = mode != lastMode
+        lastMode = mode
+        if (changed) {
+            RunTileState.phase = state.phase
+            // Only posts to the BLE thread: paired sensors connect from the warm-up to the stop.
+            ble.follow(state.phase)
+        }
+        if (changed || modeChanged) {
+            // Non-blocking: the controller only queues requests to Health Services. Indoor: treadmill, no GPS.
+            exercise.follow(exercisePhase(state), mode)
+            // Only posts to the location thread: fused updates from the warm-up to the stop, never indoors.
+            location.follow(state.phase, mode)
         }
     }
 

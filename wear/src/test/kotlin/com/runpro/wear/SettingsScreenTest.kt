@@ -19,6 +19,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.wear.compose.material3.MaterialTheme
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
+import com.runpro.core.model.RunMode
 import com.runpro.core.model.RunSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -34,6 +35,16 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [30], qualifiers = "w227dp-h227dp")
 class SettingsScreenTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun `the default run mode toggles between outdoor and indoor (#218)`() {
+        var settings by mutableStateOf(RunSettings())
+        compose.setContent { SettingsScreen(settings, { settings = it }, {}) }
+        compose.browseTo("Run mode: Outdoor (GPS)").performClick()
+        assertEquals(RunMode.INDOOR, settings.runMode)
+        compose.browseTo("Run mode: Indoor (treadmill)").performClick()
+        assertEquals(RunMode.OUTDOOR, settings.runMode)
+    }
 
     @Test
     fun `preferences toggle and profile editing saves or cancels explicitly`() {

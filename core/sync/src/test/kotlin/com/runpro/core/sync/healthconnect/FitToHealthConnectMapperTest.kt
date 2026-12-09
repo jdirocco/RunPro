@@ -19,6 +19,8 @@ import com.runpro.core.model.LocationSample
 import com.runpro.core.model.PauseReason
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunId
+import com.runpro.core.model.RunMode
+import com.runpro.core.model.RunSettings
 import com.runpro.core.model.SourceId
 import com.runpro.core.model.StopReason
 import com.runpro.core.model.Timestamp
@@ -35,6 +37,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -76,6 +79,7 @@ class FitToHealthConnectMapperTest {
             assertTrue((lap.lengthMeters ?: 0.0) > 1000.0)
         }
         assertTrue(mapped.segments.isEmpty())
+        assertFalse(mapped.treadmill)
 
         assertTrue(mapped.route.size > 1000)
         assertTrue(mapped.route.zipWithNext().all { (a, b) -> a.time.isBefore(b.time) })
@@ -372,7 +376,42 @@ class FitToHealthConnectMapperTest {
         return Path.of("..", "..", "testdata", "traces").normalize()
     }
 
-    private fun recordEasyRun(trace: Trace, journal: Path) {
+    @Test
+    fun `an indoor run maps to a treadmill session without a route`(@TempDir temp: Path) {
+        val outdoor = Trace.read(tracesDir().resolve("easy-run-30min.jsonl.gz"))
+        val trace = outdoor.copy(
+            records = outdoor.records.filterNot {
+                it is TraceRecord.SampleRecord && it.sample is LocationSample
+            }
+        )
+        val journal = temp.resolve("indoor.journal")
+        val fit = temp.resolve("indoor.fit")
+        recordEasyRun(
+            trace,
+            journal,
+            WorkoutSettings(
+                autoLapMeters = null,
+                runSettings = RunSettings(runMode = RunMode.INDOOR)
+            )
+        )
+        FitExporter.export(journal, fit)
+
+        val mapped = FitToHealthConnectMapper.map(
+            FitDecoder.decode(Files.readAllBytes(fit)),
+            fallbackRunKey = "fallback"
+        )
+
+        assertTrue(mapped.treadmill)
+        assertTrue(mapped.route.isEmpty())
+        assertTrue((mapped.distanceMeters ?: 0.0) > 4000.0)
+        assertEquals(3, mapped.laps.size)
+    }
+
+    private fun recordEasyRun(
+        trace: Trace,
+        journal: Path,
+        settings: WorkoutSettings = WorkoutSettings(autoLapMeters = null)
+    ) {
         val start = trace.records.first().time
         val lapTimes = listOf(600.seconds, 1_200.seconds)
         val pendingLaps = ArrayDeque(lapTimes)
@@ -380,7 +419,7 @@ class FitToHealthConnectMapperTest {
             runIds = { RunId("easy-30min") },
             journal = JournalWriter.create(journal)
         ).use { session ->
-            session.handle(EngineInput.ConfigureWorkout(WorkoutSettings(autoLapMeters = null)))
+            session.handle(EngineInput.ConfigureWorkout(settings))
             check(session.handle(EngineInput.Prepare(start)))
             check(session.handle(EngineInput.Start(start)))
             for (record in trace.records) {

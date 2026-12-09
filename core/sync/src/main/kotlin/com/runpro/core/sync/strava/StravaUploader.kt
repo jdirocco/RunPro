@@ -1,5 +1,8 @@
 package com.runpro.core.sync.strava
 
+import com.runpro.core.fit.FitDecoder
+import com.runpro.core.fit.FitFormatException
+import com.runpro.core.fit.isTreadmill
 import com.runpro.core.sync.FitRunSummary
 import com.runpro.core.sync.sha256
 import java.io.IOException
@@ -202,6 +205,13 @@ class StravaUploader(
     }
 }
 
+/** An indoor run's FIT session is `running / treadmill`; a file that does not decode uploads as before. */
+private fun isTreadmill(bytes: ByteArray): Boolean = try {
+    FitDecoder.decodeSummary(bytes).isTreadmill
+} catch (_: FitFormatException) {
+    false
+}
+
 private class StravaFileUploadExecutor(
     private val client: StravaApiClient,
     private val tokenManager: StravaTokenManager,
@@ -242,12 +252,14 @@ private class StravaFileUploadExecutor(
             return StravaUploader.FileOutcome.Failed(fileName, "read failed: ${e.message}")
         }
 
+        val trainer = isTreadmill(bytes)
         val callResult = tokenManager.executeWithAuthRetry(initialTokens) { accessToken ->
             client.uploadFit(
                 accessToken = accessToken,
                 fileName = fileName,
                 fitBytes = bytes,
-                externalId = fileName
+                externalId = fileName,
+                trainer = trainer
             )
         }
         return when (callResult) {

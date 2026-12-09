@@ -16,6 +16,16 @@ enum class DisplayTheme {
     LIGHT
 }
 
+/**
+ * Where the run happens (ADR 0037). [INDOOR] is a treadmill run: no GPS, Health Services records
+ * `RUNNING_TREADMILL` (or `RUNNING` without GPS), and exports say treadmill. Snapshotted in every journal.
+ */
+@Serializable
+enum class RunMode {
+    OUTDOOR,
+    INDOOR
+}
+
 /** Unspecified profile values stay unknown rather than inventing a runner's physiology. */
 @Serializable
 data class UserProfile(
@@ -74,7 +84,9 @@ data class RunSettings(
     val alerts: AlertSettings = AlertSettings(),
     val sourcePriorities: SourcePriorities = SourcePriorities(),
     val theme: DisplayTheme = DisplayTheme.DARK,
-    val keepScreenOn: Boolean = false
+    val keepScreenOn: Boolean = false,
+    /** The next run's mode; the warm-up toggle saves the last choice here as the new default. */
+    val runMode: RunMode = RunMode.OUTDOOR
 ) {
     init {
         require(countdownSeconds in 0..MAX_COUNTDOWN_SECONDS)

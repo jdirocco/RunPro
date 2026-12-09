@@ -39,6 +39,8 @@ object ExportVerifier {
         private val fit: FitActivity,
         private val problems: MutableList<String>
     ) {
+        private val subSport =
+            RunProFit.subSportOf(run.state.workoutSettings.runSettings.runMode).name
         private val stepIndexes = run.state.workoutSettings.structuredWorkout
             ?.let(RunProFit::workoutStepIndexes).orEmpty()
 
@@ -146,6 +148,13 @@ object ExportVerifier {
                     got.endMillis
                 )
                 equal("$name trigger", lap.lap.trigger, got.lapTrigger)
+                equal(
+                    "$name sub sport",
+                    subSport.takeIf {
+                        it == RunProFit.TREADMILL
+                    },
+                    got.subSport
+                )
                 equal("$name intensity", lap.step?.intensity, got.intensity)
                 equal(
                     "$name workout step",
@@ -167,6 +176,7 @@ object ExportVerifier {
                 session.startMillis
             )
             equal("session sport", "RUNNING", session.sport)
+            equal("session sub sport", subSport, session.subSport)
             equal("session lap count", run.state.laps.size, session.lapCount)
             totals("session", run.state.totals, session)
         }

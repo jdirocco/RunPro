@@ -10,6 +10,9 @@ class HealthConnectMappingException(message: String) : Exception(message)
  * Pure JVM representation of a RunPro run ready to be written to Health Connect: one running
  * `ExerciseSessionRecord` (with optional laps, active/pause segments and GPS route), optional
  * chunked `HeartRateRecord` series, optional `DistanceRecord`, and optional `StepsRecord`.
+ *
+ * [treadmill] marks an indoor run (#218, ADR 0037): the session is `EXERCISE_TYPE_RUNNING_TREADMILL` and its
+ * active segments `EXERCISE_SEGMENT_TYPE_RUNNING_TREADMILL`, the only running segment that type accepts.
  */
 data class HealthConnectRun(
     val runKey: String,
@@ -24,7 +27,8 @@ data class HealthConnectRun(
     val route: List<HealthConnectRoutePoint>,
     val heartRateChunks: List<HealthConnectHeartRateChunk>,
     val distanceMeters: Double?,
-    val stepsCount: Long?
+    val stepsCount: Long?,
+    val treadmill: Boolean = false
 ) {
     /** Stable client record id for `ExerciseSessionRecord`. */
     val sessionClientRecordId: String get() = "runpro:$runKey:session"
