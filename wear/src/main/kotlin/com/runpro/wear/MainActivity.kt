@@ -28,6 +28,7 @@ import androidx.wear.ambient.AmbientLifecycleObserver
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.SourceDiagnostic
 import com.runpro.core.model.Distance
+import com.runpro.core.model.ImuMode
 import com.runpro.core.model.RunId
 import com.runpro.core.model.RunMode
 import com.runpro.core.model.WorkoutSettings
@@ -37,7 +38,6 @@ import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.display.AmbientRefresh
 import com.runpro.core.recording.exercise.ExerciseStatus
-import com.runpro.core.recording.imu.ImuMode
 import com.runpro.core.recording.location.LocationStatus
 import com.runpro.core.recording.service.BatteryAdvice
 import com.runpro.core.recording.service.BatteryGuidance

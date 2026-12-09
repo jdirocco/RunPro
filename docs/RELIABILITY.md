@@ -504,3 +504,22 @@ unchanged (R1/R2/R4/R7).
 - Physical results (always-on readability, redraw cadence on the AMOLED, tile on the watch, and the 1 h
   battery use with GPS and a strap) are the owner *Always-on and battery budget check (#26)* in
   `FIELD_TESTING.md`; no field result is claimed.
+
+## Phone Runs tab evidence (#222, ADR 0038)
+
+- R3: `PhoneRunFilesTest` verifies exact-byte MediaStore publication and cleanup after failed writes /
+  publication, an independent FileProvider share with read-only URI grants, selected-only phone deletion,
+  unselected/journal retention and rejection of paths outside `files/runs`. `RunsScreenTest` verifies
+  Cancel preserves files, confirmed selection deletes only chosen copies, and summary-cache pruning
+  survives recreation. Download/share never change the received FIT bytes or the watch ack protocol.
+- R6: history scanning, detail decoding, download/share preparation and deletion use the serial Strava
+  worker; manual Health Connect exports share its automatic export worker. UI code only renders results.
+  `RunsScreenTest` verifies Health Connect calls execute off the main thread while history remains
+  selectable. No recording, sensor, journal, outbox or background polling behaviour changes (R1/R2/R4/R5/R7/R8).
+- `HealthConnectExporterTest` checks read-only history status against current hashes across restart,
+  replacement and deletion, without provider writes. `RunsScreenTest` covers permission failures,
+  unavailable providers, successful sync badges and duplicate-free retries; existing `StravaActivityTest`
+  retains OAuth, auto-upload, pending retry and activity-link coverage.
+- Export ledgers deliberately retain remote identity/hash history after local deletion so a retransmitted
+  FIT is still recognized; the disposable summary cache is pruned. Deletion never removes remote activities.
+  Physical provider/share behaviour is the owner *Phone Runs tab check (#222)*; no field result is claimed.

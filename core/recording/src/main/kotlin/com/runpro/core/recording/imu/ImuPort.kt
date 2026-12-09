@@ -5,13 +5,6 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-/** Which IMU sensors a run records (a runner setting; ADR 0012). */
-enum class ImuMode(val sensors: Set<ImuSensor>) {
-    OFF(emptySet()),
-    ACCELEROMETER(setOf(ImuSensor.ACCELEROMETER)),
-    ACCELEROMETER_AND_GYROSCOPE(setOf(ImuSensor.ACCELEROMETER, ImuSensor.GYROSCOPE))
-}
-
 /**
  * How the platform delivers readings: one every [samplingPeriod] (20 ms = 50 Hz), batched in the sensor
  * hub for up to [maxReportLatency], so the processor wakes about once a second instead of 50 times.

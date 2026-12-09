@@ -9,6 +9,10 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.core.view.children
 import com.garmin.fit.BufferEncoder
 import com.garmin.fit.DateTime
@@ -32,6 +36,7 @@ import com.runpro.core.sync.strava.StravaTokens
 import com.runpro.core.sync.strava.StravaUploader
 import com.runpro.mobile.BuildConfig
 import com.runpro.mobile.FitReceiverService
+import com.runpro.mobile.MainActivity
 import com.runpro.mobile.R
 import java.io.File
 import java.time.Instant
@@ -47,6 +52,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -58,6 +64,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class StravaActivityTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
     private val originalFactory = StravaUploadRunner.uploaderFactory
     private val originalDispatcher = StravaUploadRunner.dispatcher
     private val context: Context = RuntimeEnvironment.getApplication()
@@ -78,28 +87,29 @@ class StravaActivityTest {
     }
 
     @Test
-    fun `manifest requests internet and routes launcher and OAuth callback to the Strava screen`() {
+    fun `manifest requests internet and routes launcher and OAuth callback to MainActivity`() {
         val pm = context.packageManager
         val requested = pm.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions?.toSet().orEmpty()
         assertTrue(android.Manifest.permission.INTERNET in requested)
 
         val launcher = pm.getLaunchIntentForPackage(context.packageName)
-        assertEquals(StravaActivity::class.java.name, launcher?.component?.className)
+        assertEquals(MainActivity::class.java.name, launcher?.component?.className)
 
         val callback = Intent(
             Intent.ACTION_VIEW,
             Uri.parse("runpro://${BuildConfig.STRAVA_CALLBACK_HOST}/oauth/callback?state=s&code=c")
         ).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(context.packageName)
         val resolved = requireNotNull(pm.resolveActivity(callback, 0))
-        assertEquals(StravaActivity::class.java.name, resolved.activityInfo.name)
+        assertEquals(MainActivity::class.java.name, resolved.activityInfo.name)
     }
 
     @Test
     fun `a build without Strava credentials shows how to configure it and disables actions`() {
         useConfig(StravaConfig(clientId = "", clientSecret = ""))
-        val controller = Robolectric.buildActivity(StravaActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
+        compose.waitForIdle()
 
         assertEquals(
             activity.getString(R.string.strava_status_not_configured),
@@ -114,8 +124,9 @@ class StravaActivityTest {
     @Test
     fun `connect opens Strava authorization and the callback stores the tokens`() {
         useConfig(configured)
-        val controller = Robolectric.buildActivity(StravaActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
+        compose.waitForIdle()
 
         activity.findViewById<Button>(R.id.strava_connect_button).performClick()
         val opened = requireNotNull(shadowOf(activity).nextStartedActivity)
@@ -144,6 +155,28 @@ class StravaActivityTest {
     }
 
     @Test
+    fun `cold OAuth callback exchanges once across recreation`() {
+        useConfig(configured)
+        val url = requireNotNull(StravaUploadRunner.uploader(context).account.beginOAuth())
+        val state = Uri.parse(url).getQueryParameter("state")
+        val callback = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse(
+                "runpro://${BuildConfig.STRAVA_CALLBACK_HOST}/oauth/callback" +
+                    "?state=$state&code=c1&scope=read,activity:write"
+            )
+        )
+        val controller = Robolectric.buildActivity(MainActivity::class.java, callback).setup()
+        compose.waitForIdle()
+        assertEquals(1, transport.tokenCalls)
+        controller.recreate()
+        compose.waitForIdle()
+        assertEquals(1, transport.tokenCalls)
+        assertTrue(controller.get().findViewById<Button>(R.id.strava_upload_button).isEnabled)
+        controller.destroy()
+    }
+
+    @Test
     fun `upload pending posts the run, shows its Strava link and auto upload is opt-in`() {
         useConfig(configured)
         StravaStores.fileBacked(StravaUploadRunner.stateDir(context).toPath()).tokens.save(
@@ -154,8 +187,9 @@ class StravaActivityTest {
             writeBytes(byteArrayOf(1, 2, 3))
             setLastModified(Instant.parse("2026-12-02T08:12:00Z").toEpochMilli())
         }
-        val controller = Robolectric.buildActivity(StravaActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
+        compose.waitForIdle()
 
         val auto = activity.findViewById<Switch>(R.id.strava_auto_upload_switch)
         assertFalse(auto.isChecked)
@@ -217,8 +251,9 @@ class StravaActivityTest {
             mtime = Instant.parse("2026-11-01T12:00:00Z").toEpochMilli()
         )
 
-        val controller = Robolectric.buildActivity(StravaActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
+        compose.waitForIdle()
         val rows = activity.findViewById<LinearLayout>(R.id.strava_runs).children.toList()
         assertEquals(2, rows.size)
         val pending = activity.getString(R.string.strava_run_pending)
@@ -260,8 +295,9 @@ class StravaActivityTest {
             mtime = mtime
         )
 
-        val controller = Robolectric.buildActivity(StravaActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
+        compose.waitForIdle()
         val rows = activity.findViewById<LinearLayout>(R.id.strava_runs).children.toList()
         assertEquals(1, rows.size)
         assertRunRow(

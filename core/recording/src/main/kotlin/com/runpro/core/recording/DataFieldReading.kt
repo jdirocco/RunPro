@@ -1,5 +1,9 @@
 package com.runpro.core.recording
 
+import com.runpro.core.model.DataField
+import com.runpro.core.model.FieldKind
+import com.runpro.core.model.FieldScope
+import com.runpro.core.model.FieldStatistic
 import com.runpro.core.model.Metric
 import kotlin.time.DurationUnit
 

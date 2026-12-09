@@ -9,6 +9,10 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.core.view.children
 import com.garmin.fit.File as FitFile
 import com.garmin.fit.FileEncoder
@@ -25,8 +29,8 @@ import com.runpro.core.sync.WorkoutDataTransport
 import com.runpro.core.sync.WorkoutLibrary
 import com.runpro.core.sync.WorkoutPayloadDecodeResult
 import com.runpro.core.sync.WorkoutSyncProtocol
+import com.runpro.mobile.MainActivity
 import com.runpro.mobile.R
-import com.runpro.mobile.strava.StravaActivity
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -36,6 +40,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -48,6 +53,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class WorkoutShareActivityTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
     private val originalFactory = WorkoutSyncRunner.senderFactory
     private val originalDispatcher = WorkoutSyncRunner.dispatcher
     private val context: Context = RuntimeEnvironment.getApplication()
@@ -98,7 +106,7 @@ class WorkoutShareActivityTest {
             val resolved = requireNotNull(pm.resolveActivity(intent, 0)) {
                 "Did not resolve $intent"
             }
-            assertEquals(WorkoutShareActivity::class.java.name, resolved.activityInfo.name)
+            assertEquals(MainActivity::class.java.name, resolved.activityInfo.name)
         }
     }
 
@@ -111,8 +119,9 @@ class WorkoutShareActivityTest {
                 "name: Threshold 2x1km\nWarmup\n- 10m Z2 HR\n\nMain 2x\n- 1km 4:10/km Pace\n- 90s"
             )
         }
-        val controller = Robolectric.buildActivity(WorkoutShareActivity::class.java, share).setup()
+        val controller = Robolectric.buildActivity(MainActivity::class.java, share).setup()
         val activity = controller.get()
+        compose.waitForIdle()
 
         assertFalse(hasEditText(activity.window.decorView))
         val previewTexts = childTexts(activity.findViewById(R.id.workouts_incoming_list))
@@ -149,8 +158,9 @@ class WorkoutShareActivityTest {
             putExtra(Intent.EXTRA_SUBJECT, "Broken")
             putExtra(Intent.EXTRA_TEXT, "Warmup\n- 10m 250W")
         }
-        val controller = Robolectric.buildActivity(WorkoutShareActivity::class.java, share).setup()
+        val controller = Robolectric.buildActivity(MainActivity::class.java, share).setup()
         val activity = controller.get()
+        compose.waitForIdle()
 
         val texts = childTexts(activity.findViewById(R.id.workouts_incoming_list))
         assertTrue(texts.any { it.startsWith("Line 2:") })
@@ -168,8 +178,9 @@ class WorkoutShareActivityTest {
         val view = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/octet-stream")
         }
-        val controller = Robolectric.buildActivity(WorkoutShareActivity::class.java, view).setup()
+        val controller = Robolectric.buildActivity(MainActivity::class.java, view).setup()
         val activity = controller.get()
+        compose.waitForIdle()
 
         val preview = childTexts(activity.findViewById(R.id.workouts_incoming_list))
         assertTrue(preview.any { it == "Track 4x400" })
@@ -196,8 +207,9 @@ class WorkoutShareActivityTest {
             type = "text/plain"
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(uri1, uri2))
         }
-        val controller = Robolectric.buildActivity(WorkoutShareActivity::class.java, multi).setup()
+        val controller = Robolectric.buildActivity(MainActivity::class.java, multi).setup()
         val activity = controller.get()
+        compose.waitForIdle()
 
         // First attempt fails on transport -> sent list stays empty.
         transport.failNext = true
@@ -219,13 +231,14 @@ class WorkoutShareActivityTest {
     }
 
     @Test
-    fun `StravaActivity button opens WorkoutShareActivity to manage sent workouts`() {
-        val controller = Robolectric.buildActivity(StravaActivity::class.java).setup()
+    fun `runs shortcut selects Workouts inside the same activity`() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
-
+        compose.waitForIdle()
         activity.findViewById<Button>(R.id.strava_workouts_button).performClick()
-        val started = requireNotNull(shadowOf(activity).nextStartedActivity)
-        assertEquals(WorkoutShareActivity::class.java.name, started.component?.className)
+        compose.waitForIdle()
+        compose.onNodeWithText("Workouts").assertIsSelected()
+        assertEquals(null, shadowOf(activity).nextStartedActivity)
         controller.destroy()
     }
 

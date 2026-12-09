@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.runpro.core.model.DisplayUnits
-import com.runpro.core.recording.FieldKind
-import com.runpro.core.recording.FieldScope
+import com.runpro.core.model.FieldKind
+import com.runpro.core.model.FieldScope
 import com.runpro.core.recording.RunState
 import com.runpro.wear.theme.RunProSpacing
 import com.runpro.wear.theme.RunProTheme

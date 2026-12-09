@@ -28,7 +28,7 @@ object WorkoutSyncRunner {
         Thread(runnable, "runpro-workout-sync").apply { isDaemon = true }
     }
 
-    /** Where [WorkoutShareActivity] runs I/O and transfer work; tests replace it to run inline. */
+    /** Where [WorkoutShareScreen] runs I/O and transfer work; tests replace it to run inline. */
     internal var dispatcher: CoroutineDispatcher = executor.asCoroutineDispatcher()
 
     /** Builds the sender; tests replace it with one backed by a fake [WorkoutDataTransport]. */

@@ -2,6 +2,7 @@ package com.runpro.tools.replay
 
 import com.runpro.core.journal.JournalReader
 import com.runpro.core.journal.JournalWriter
+import com.runpro.core.model.DataField
 import com.runpro.core.model.Metric
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.Sample
@@ -9,7 +10,6 @@ import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SensorListener
 import com.runpro.core.model.SourceId
 import com.runpro.core.model.SwitchReason
-import com.runpro.core.recording.DataField
 import com.runpro.core.recording.EngineInput
 import com.runpro.core.recording.RecordedRun
 import com.runpro.core.recording.RecordingSession

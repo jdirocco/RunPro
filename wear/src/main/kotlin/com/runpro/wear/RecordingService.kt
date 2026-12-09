@@ -15,6 +15,7 @@ import com.runpro.core.ble.BleLinkStatus
 import com.runpro.core.ble.BleLogLine
 import com.runpro.core.ble.SensorDiagnostics
 import com.runpro.core.ble.SourceDiagnostic
+import com.runpro.core.model.ImuMode
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunMode
 import com.runpro.core.model.Sample
@@ -32,7 +33,6 @@ import com.runpro.core.recording.RunState
 import com.runpro.core.recording.exercise.ExerciseController
 import com.runpro.core.recording.exercise.ExerciseStatus
 import com.runpro.core.recording.imu.ImuCapture
-import com.runpro.core.recording.imu.ImuMode
 import com.runpro.core.recording.imu.ImuStatus
 import com.runpro.core.recording.location.FusedLocationController
 import com.runpro.core.recording.location.LocationStatus

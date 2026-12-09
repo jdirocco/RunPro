@@ -9,10 +9,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.runpro.core.journal.ImuStream
 import com.runpro.core.journal.JournalEnd
 import com.runpro.core.journal.JournalReader
+import com.runpro.core.model.ImuMode
 import com.runpro.core.model.ImuSensor
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.imu.ImuCaptureState
-import com.runpro.core.recording.imu.ImuMode
 import com.runpro.core.recording.imu.ImuProblem
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.wear.imu.ImuPreferences

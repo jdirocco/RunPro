@@ -39,13 +39,13 @@ import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.runpro.core.model.Distance
+import com.runpro.core.model.ImuMode
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.StopReason
 import com.runpro.core.recording.RunCalibration
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.exercise.ExerciseStatus
-import com.runpro.core.recording.imu.ImuMode
 import com.runpro.core.recording.location.LocationStatus
 import com.runpro.core.recording.service.BatteryAdvice
 import com.runpro.core.recording.service.BatteryUse
