@@ -82,3 +82,11 @@ loro obiettivo calcolato dal profilo (o l'avviso **Senza obiettivo**), **Avvia**
 editor sull'orologio. Un file illeggibile non compare nell'elenco: l'elenco lo segnala e l'esportazione
 della diagnostica ne include nome, motivo e contenuto. Uso durante la corsa: sezione *Giri automatici e
 allenamenti strutturati* di `docs/it/CONFIGURAZIONE_OROLOGIO.md`.
+
+### App companion sul telefono
+
+RunPro apre una sola schermata con le schede **Corse**, **Allenamenti** e **Orologio**.
+La condivisione di testo o file FIT e «Apri con RunPro» aprono direttamente **Allenamenti**:
+controlla i passi e premi **Invia all’orologio** come prima. La gestione Strava è in **Corse**;
+il ritorno dall’autorizzazione Strava apre questa scheda. **Orologio** permette di scegliere
+il tema scuro o chiaro del telefono; le impostazioni di corsa si modificano ancora sull’orologio.

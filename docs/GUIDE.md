@@ -352,8 +352,8 @@ fault in the reserved file output (ADR 0008); it also replays critical battery s
 
 The JVM modules share build contract tests from `build-support/src/test/kotlin`: they verify Java 21
 and that Android framework classes are absent. The watch launcher has a Robolectric Compose test on
-API 30. This does not replace a physical install or field testing. The phone module is an empty APK
-placeholder with no launcher activity. See `docs/adr/0002-gradle-build-foundation.md` for version choices.
+API 30. This does not replace a physical install or field testing. The phone launcher is a three-tab Compose Material 3 companion (Runs, Workouts, Watch),
+with OAuth and workout share/Open-with intents routed through `MainActivity` (ADR 0038). See `docs/adr/0002-gradle-build-foundation.md` for version choices.
 
 CI runs the same gate plus `:wear:assembleDebug` on every PR and push to `main`. When it fails, open the
 `reports` artifact (test, ktlint, detekt and lint reports). To try a PR build on the watch without

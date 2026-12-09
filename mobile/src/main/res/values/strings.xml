@@ -52,7 +52,6 @@
         <item quantity="other">Uploaded %1$d runs, %2$d already on Strava, %3$d still processing, %4$d failed.</item>
     </plurals>
     <string name="strava_workouts_button">Workouts on watch</string>
-    <string name="workouts_share_label">Send workout to RunPro</string>
     <string name="workouts_title">Workouts for watch</string>
     <string name="workouts_hint">Share workout text or a .fit workout file to RunPro to preview its steps and send it to your watch.</string>
     <string name="workouts_send_to_watch">Send to watch</string>
@@ -77,4 +76,10 @@
     <string name="workouts_status_deleted">Deleted %1$s from watch.</string>
     <string name="workouts_status_delete_failed">Could not delete %1$s: %2$s</string>
     <string name="workouts_status_error">Workout action failed (%1$s).</string>
+    <string name="phone_runs">Runs</string>
+    <string name="phone_workouts">Workouts</string>
+    <string name="phone_watch">Watch</string>
+    <string name="phone_watch_hint">Configure running settings on your watch. Phone configuration is coming soon.</string>
+    <string name="phone_toggle_theme">Switch dark / light theme</string>
+    <string name="phone_watch_title">Watch settings</string>
 </resources>

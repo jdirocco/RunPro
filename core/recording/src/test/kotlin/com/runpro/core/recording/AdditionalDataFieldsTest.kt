@@ -1,5 +1,6 @@
 package com.runpro.core.recording
 
+import com.runpro.core.model.DataField
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.Power
 import com.runpro.core.model.PowerSample

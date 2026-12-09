@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="PhoneTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:colorBackground">#000000</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#B4BDC9</item>
+        <item name="android:colorAccent">#8CE63C</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+    <style name="PhoneTheme.Light" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:textColorPrimary">#000000</item>
+        <item name="android:textColorSecondary">#47515E</item>
+        <item name="android:colorAccent">#0B5D27</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+</resources>

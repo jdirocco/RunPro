@@ -17,7 +17,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 
 /**
  * Runs every Strava call (OAuth exchange, uploads, polling) on one background thread, so an automatic
- * upload after a sync and a manual retry from [StravaActivity] never race on the same run. It never
+ * upload after a sync and a manual retry from [StravaScreen] never race on the same run. It never
  * blocks the Data Layer receiver: [FitReceiverService] schedules work only after the run is stored and
  * acknowledged (R3 unchanged), and the FIT files in `files/runs` are only read.
  */
@@ -28,7 +28,7 @@ object StravaUploadRunner {
         Thread(runnable, "runpro-strava").apply { isDaemon = true }
     }
 
-    /** Where [StravaActivity] runs its Strava work; tests replace it to run inline. */
+    /** Where [StravaScreen] runs its Strava work; tests replace it to run inline. */
     internal var dispatcher: CoroutineDispatcher = executor.asCoroutineDispatcher()
 
     /** Builds the uploader; tests replace it with one backed by a fake transport. */
@@ -49,7 +49,7 @@ object StravaUploadRunner {
 
     /**
      * Uploads [fitFile] in the background when the runner opted in to automatic upload and is
-     * connected. A failure stays in the ledger and is retried from [StravaActivity].
+     * connected. A failure stays in the ledger and is retried from [StravaScreen].
      */
     fun scheduleAutoUpload(context: Context, fitFile: Path) {
         val appContext = context.applicationContext

@@ -2,9 +2,11 @@ package com.runpro.mobile.workouts
 
 import android.content.Intent
 import android.graphics.Typeface
-import android.os.Bundle
+import android.view.ContextThemeWrapper
+import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -20,21 +22,22 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Share and "Open with" target for structured workouts (#154): parses shared text (#149) or FIT
- * workout files (#151) with the pure core, shows the expanded step list or line-numbered errors with
- * one **Send to watch** button (no text editing), and lists workouts already sent with **Delete from
- * watch**.
- */
-class WorkoutShareActivity : ComponentActivity() {
+/** Existing workouts flow hosted in the phone shell; I/O stays on its bounded worker. */
+internal class WorkoutShareScreen(private val host: ComponentActivity) {
+    private val context = ContextThemeWrapper(host, host.theme)
+    val view: View = LayoutInflater.from(
+        context
+    ).inflate(R.layout.activity_workout_share, FrameLayout(context), false)
+
+    private fun getString(id: Int, vararg args: Any?): String = context.getString(id, *args)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    private lateinit var hintText: TextView
-    private lateinit var incomingSection: LinearLayout
-    private lateinit var incomingList: LinearLayout
-    private lateinit var sendButton: Button
-    private lateinit var statusText: TextView
-    private lateinit var sentList: LinearLayout
+    private val hintText: TextView
+    private val incomingSection: LinearLayout
+    private val incomingList: LinearLayout
+    private val sendButton: Button
+    private val statusText: TextView
+    private val sentList: LinearLayout
 
     private var readyToSend: List<StructuredWorkout> = emptyList()
 
@@ -44,45 +47,35 @@ class WorkoutShareActivity : ComponentActivity() {
         val sent: List<StructuredWorkout>
     )
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_workout_share)
-        hintText = findViewById(R.id.workouts_hint)
-        incomingSection = findViewById(R.id.workouts_incoming_section)
-        incomingList = findViewById(R.id.workouts_incoming_list)
-        sendButton = findViewById(R.id.workouts_send_button)
-        statusText = findViewById(R.id.workouts_status)
-        sentList = findViewById(R.id.workouts_sent_list)
+    init {
+        hintText = view.findViewById(R.id.workouts_hint)
+        incomingSection = view.findViewById(R.id.workouts_incoming_section)
+        incomingList = view.findViewById(R.id.workouts_incoming_list)
+        sendButton = view.findViewById(R.id.workouts_send_button)
+        statusText = view.findViewById(R.id.workouts_status)
+        sentList = view.findViewById(R.id.workouts_sent_list)
 
         sendButton.setOnClickListener { sendPending() }
-        loadIntent(intent)
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        statusText.text = ""
-        loadIntent(intent)
-    }
-
-    override fun onDestroy() {
+    fun close() {
         scope.cancel()
-        super.onDestroy()
     }
 
-    private fun loadIntent(incomingIntent: Intent?) {
+    fun loadIntent(incomingIntent: Intent?) {
+        statusText.text = ""
         val isIncoming = SharedIntentReader.isShareOrView(incomingIntent)
         sendButton.isEnabled = false
         runInBackground({
             val parsed = if (isIncoming) {
-                SharedIntentReader.read(incomingIntent, contentResolver)
+                SharedIntentReader.read(incomingIntent, host.contentResolver)
             } else {
                 emptyList()
             }
             LoadedState(
                 hasIncoming = isIncoming,
                 incoming = parsed,
-                sent = WorkoutSyncRunner.sender(this).sentWorkouts()
+                sent = WorkoutSyncRunner.sender(host).sentWorkouts()
             )
         }) { state ->
             renderIncoming(state.hasIncoming, state.incoming)
@@ -95,17 +88,17 @@ class WorkoutShareActivity : ComponentActivity() {
         if (toSend.isEmpty()) return
         sendButton.isEnabled = false
         statusText.text = getString(R.string.workouts_status_sending)
-        runInBackground({ WorkoutSyncRunner.sender(this).sendAll(toSend) }) { outcomes ->
+        runInBackground({ WorkoutSyncRunner.sender(host).sendAll(toSend) }) { outcomes ->
             statusText.text = formatSendOutcomes(outcomes)
             sendButton.isEnabled = readyToSend.isNotEmpty()
-            runInBackground({ WorkoutSyncRunner.sender(this).sentWorkouts() }, ::renderSent)
+            runInBackground({ WorkoutSyncRunner.sender(host).sentWorkouts() }, ::renderSent)
         }
     }
 
     private fun deleteSent(workout: StructuredWorkout) {
         statusText.text = getString(R.string.workouts_status_deleting, workout.name)
         runInBackground({
-            WorkoutSyncRunner.sender(this).deleteFromWatch(workout.id)
+            WorkoutSyncRunner.sender(host).deleteFromWatch(workout.id)
         }) { outcome ->
             statusText.text = when (outcome) {
                 is PhoneWorkoutSender.DeleteOutcome.Deleted ->
@@ -114,7 +107,7 @@ class WorkoutShareActivity : ComponentActivity() {
                 is PhoneWorkoutSender.DeleteOutcome.Failed ->
                     getString(R.string.workouts_status_delete_failed, workout.name, outcome.reason)
             }
-            runInBackground({ WorkoutSyncRunner.sender(this).sentWorkouts() }, ::renderSent)
+            runInBackground({ WorkoutSyncRunner.sender(host).sentWorkouts() }, ::renderSent)
         }
     }
 
@@ -143,17 +136,17 @@ class WorkoutShareActivity : ComponentActivity() {
 
     private fun addPreviewBlock(title: String, subtitle: String?, lines: List<String>) {
         incomingList.addView(
-            TextView(this).apply {
+            TextView(context).apply {
                 text = title
                 setTypeface(null, Typeface.BOLD)
             }
         )
         if (subtitle != null) {
-            incomingList.addView(TextView(this).apply { text = subtitle })
+            incomingList.addView(TextView(context).apply { text = subtitle })
         }
         for (line in lines) {
             incomingList.addView(
-                TextView(this).apply {
+                TextView(context).apply {
                     text = line
                     setPadding(STEP_INDENT_PX, STEP_TOP_PX, 0, 0)
                 }
@@ -164,12 +157,12 @@ class WorkoutShareActivity : ComponentActivity() {
     private fun renderSent(workouts: List<StructuredWorkout>) {
         sentList.removeAllViews()
         if (workouts.isEmpty()) {
-            sentList.addView(TextView(this).apply { setText(R.string.workouts_sent_empty) })
+            sentList.addView(TextView(context).apply { setText(R.string.workouts_sent_empty) })
             return
         }
         for (workout in workouts) {
             sentList.addView(
-                TextView(this).apply {
+                TextView(context).apply {
                     text = getString(
                         R.string.workouts_sent_item,
                         workout.name,
@@ -178,7 +171,7 @@ class WorkoutShareActivity : ComponentActivity() {
                 }
             )
             sentList.addView(
-                Button(this).apply {
+                Button(context).apply {
                     setText(R.string.workouts_delete_from_watch)
                     contentDescription =
                         getString(R.string.workouts_delete_from_watch_for, workout.name)
@@ -196,7 +189,7 @@ class WorkoutShareActivity : ComponentActivity() {
                 getString(R.string.workouts_status_sent_one, sent.single().workout.name)
 
             failed.isEmpty() ->
-                resources.getQuantityString(
+                context.resources.getQuantityString(
                     R.plurals.workouts_status_sent_many,
                     sent.size,
                     sent.size
@@ -209,7 +202,7 @@ class WorkoutShareActivity : ComponentActivity() {
                     failed.first().reason
                 )
 
-            else -> resources.getQuantityString(
+            else -> context.resources.getQuantityString(
                 R.plurals.workouts_status_send_partial,
                 sent.size,
                 sent.size,

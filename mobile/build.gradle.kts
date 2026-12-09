@@ -9,6 +9,7 @@ import org.gradle.process.CommandLineArgumentProvider
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
 class MobileRobolectricOfflineArguments(
@@ -87,6 +88,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
+        compose = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
@@ -112,6 +114,10 @@ kotlin {
 
 dependencies {
     implementation(project(":core:sync"))
+    implementation(project(":core:model"))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.core)
     implementation(libs.androidx.health.connect)
@@ -125,6 +131,8 @@ dependencies {
     testImplementation(libs.junit4)
     testImplementation(libs.garmin.fit)
     testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     robolectricSdk30(libs.robolectric.android.all.api30)
     robolectricSdk34(libs.robolectric.android.all.api34)
 }

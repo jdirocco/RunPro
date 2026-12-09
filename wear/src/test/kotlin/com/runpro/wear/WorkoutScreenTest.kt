@@ -20,6 +20,7 @@ import com.runpro.core.model.DistanceSample
 import com.runpro.core.model.DistanceUnit
 import com.runpro.core.model.HeartRate
 import com.runpro.core.model.HeartRateSample
+import com.runpro.core.model.ImuMode
 import com.runpro.core.model.Lap
 import com.runpro.core.model.LapTrigger
 import com.runpro.core.model.SourceId
@@ -29,7 +30,6 @@ import com.runpro.core.recording.EngineInput
 import com.runpro.core.recording.LapTotals
 import com.runpro.core.recording.RecordingStateMachine
 import com.runpro.core.recording.Totals
-import com.runpro.core.recording.imu.ImuMode
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Rule
 import org.junit.Test

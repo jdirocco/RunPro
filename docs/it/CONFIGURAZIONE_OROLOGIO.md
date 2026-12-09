@@ -94,6 +94,10 @@ RunPro compare nell'elenco app dell'orologio.
 
 ### App RunPro sul telefono (sincronizzazione delle corse)
 
+Aprendo RunPro sul telefono trovi **Corse** (cronologia e Strava), **Allenamenti** (condivisione e invio
+all’orologio) e **Orologio** (scelta del tema scuro/chiaro del telefono). Il tema scuro è predefinito.
+La configurazione di corsa rimane nelle impostazioni sull’orologio.
+
 Le corse finite passano dall'orologio al telefono tramite il Data Layer di Wear OS. Funziona solo se le due app
 hanno lo stesso id (`com.runpro.wear`, anche quella del telefono) e sono firmate con la stessa chiave: installa
 entrambe dallo stesso Mac (build debug) oppure entrambe da Play, mai una per tipo.

@@ -10,8 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.runpro.core.model.DisplayTheme
-import com.runpro.core.recording.FieldKind
-import com.runpro.core.recording.FieldScope
+import com.runpro.core.model.FieldKind
+import com.runpro.core.model.FieldScope
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
 
