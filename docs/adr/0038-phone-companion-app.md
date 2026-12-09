@@ -132,3 +132,13 @@ added later, without compromising `:wear` simplicity or reliability.
   phone module.
 - Phone-side run recording remains cleanly deferred: if needed later, `:mobile` already owns the
   canonical `RunSettings`, `DataScreens`, `StructuredWorkout`, and `files/runs/*.fit` ecosystem.
+
+## Runs tab implementation (#222)
+
+The existing Strava view is hosted inside the Compose shell with history first, followed by Strava and
+Health Connect controls. Detail decodes FIT summary/lap messages on demand. Download uses a pending
+MediaStore row and publishes only after the stream closes; failure removes the pending row. Share uses
+an independent cache snapshot exposed only through a non-exported FileProvider with temporary read
+access. Local deletion prunes summary cache entries on the next scan. Export ledgers retain remote
+identity/hash history to recognize retransmissions and avoid duplicate Strava uploads / Health Connect
+inserts; phone deletion never requests remote deletion. All file operations use worker dispatchers.

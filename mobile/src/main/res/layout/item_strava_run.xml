@@ -6,6 +6,12 @@
     android:paddingTop="12dp"
     android:paddingBottom="4dp">
 
+    <CheckBox
+        android:id="@+id/run_selected"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:visibility="gone" />
     <TextView
         android:id="@+id/run_title"
         android:layout_width="match_parent"
@@ -42,7 +48,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:alpha="0.6"
         android:textSize="12sp" />
 
     <Button
@@ -53,6 +58,15 @@
         android:text="@string/strava_open_activity"
         android:visibility="gone" />
 
+    <TextView
+        android:id="@+id/run_health_connect"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+    <Button
+        android:id="@+id/run_detail"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/runs_detail" />
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"

@@ -82,4 +82,30 @@
     <string name="phone_watch_hint">Configure running settings on your watch. Phone configuration is coming soon.</string>
     <string name="phone_toggle_theme">Switch dark / light theme</string>
     <string name="phone_watch_title">Watch settings</string>
+    <string name="runs_refresh">Refresh runs</string>
+    <string name="runs_select">Select runs</string>
+    <string name="runs_select_run">Select %1$s</string>
+    <string name="runs_delete_count">Delete selected (%1$d)</string>
+    <string name="runs_delete">Delete from phone</string>
+    <string name="runs_delete_confirmation">Delete these local FIT files from this phone? Watch files, downloaded copies and activities already exported to Strava or Health Connect are kept.</string>
+    <plurals name="runs_deleted">
+        <item quantity="one">Deleted %1$d run; %2$d could not be deleted.</item>
+        <item quantity="other">Deleted %1$d runs; %2$d could not be deleted.</item>
+    </plurals>
+    <string name="runs_health_exported">Health Connect: exported</string>
+    <string name="runs_health_pending">Health Connect: pending</string>
+    <string name="runs_detail">Run details</string>
+    <string name="runs_download">Download FIT</string>
+    <string name="runs_share">Share FIT</string>
+    <string name="runs_downloaded">FIT saved in Download/RunPro.</string>
+    <string name="runs_no_totals">No summary totals in this FIT file.</string>
+    <string name="runs_laps">Laps</string>
+    <string name="runs_lap">Lap</string>
+    <string name="runs_distance">Distance</string>
+    <string name="runs_duration">Time</string>
+    <string name="runs_pace">Pace</string>
+    <string name="runs_hr">HR</string>
+    <string name="runs_action_failed">Run action failed (%1$s).</string>
+    <string name="health_connect_status_granted">Health Connect permissions granted. Ready to sync.</string>
+    <string name="health_connect_title">Health Connect</string>
 </resources>

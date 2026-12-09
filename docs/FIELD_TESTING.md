@@ -241,9 +241,9 @@ live Health Connect provider or Samsung Health):
 
 1. Install the phone build (`./gradlew :mobile:installDebug`) and sync at least one outdoor run with GPS,
    heart rate, cadence and laps from the watch (see F8 above).
-2. Grant RunPro's Health Connect write permissions either in Android Settings → Health Connect → App
-   permissions → RunPro (exercise, exercise route, heart rate, distance, steps), or by opening the
-   rationale screen directly:
+2. Open **RunPro → Runs** and tap **Grant Health Connect permissions** (exercise, exercise route,
+   heart rate, distance, steps). You can also use Android Settings → Health Connect → App permissions
+   → RunPro, or open the rationale screen directly:
 
    ```bash
    adb -s <phone> shell am start -n com.runpro.wear/com.runpro.mobile.healthconnect.PermissionsRationaleActivity
@@ -285,6 +285,31 @@ strava.callbackHost=localhost
    Download/RunPro/runpro-diagnostics-<date>-<time>.zip". "Phone not reachable": bring it closer, retry.
 2. Open a `field-report` issue, attach the zip from the phone's **Download/RunPro**, fill in the scenario
    id and what went wrong.
+
+## Phone Runs tab check (#222)
+
+Use two already received disposable runs on a phone (API 30+), including a structured run with laps.
+This scenario checks Android/provider behaviour; automated tests do not claim device results.
+
+1. Open **RunPro → Runs** (Italian: **Corse**). Check newest-first dates, workout names, distance,
+   timer time, pace, HR and separate Strava / Health Connect status labels. Receive another saved run,
+   then tap **Refresh runs** and verify it appears. Check both dark and light themes.
+2. Open **Run details**. Compare totals and each lap's distance/time/pace/HR against the FIT. Check
+   the lap table scrolls horizontally on a narrow phone and remains readable at larger text sizes.
+3. Tap **Download FIT**. Find `Download/RunPro/<date>_<name>_<id>.fit` in Files, compare its bytes
+   with the phone's original, and confirm no storage permission was requested. Repeat once.
+4. Tap **Share FIT** and choose a FIT-capable recipient. Confirm it receives a readable single FIT
+   attachment. Cancel a second share and confirm the history entry remains.
+5. Select both disposable runs, tap **Delete selected**, then Cancel: both must remain. Deselect one,
+   confirm deletion, reopen RunPro and verify only that phone copy disappeared. Check the unselected
+   file, downloaded copies and already exported remote activities remain. This never deletes watch
+   journals or outbox files; do not infer watch retention from deleting a phone copy.
+6. In Runs, complete the existing Strava check (OAuth, auto-upload, pending retry, activity link).
+   For Health Connect, deny permissions once, try export and check the missing-permission message;
+   grant permissions and export again. Check exported badges and repeat export without duplicates.
+   Repeat after revoking permissions in Android Settings and returning to Runs.
+
+Report phone model/API, locale/theme, recipient, actual filenames, provider results and screenshots.
 
 ## Diagnostics and sensor log check (#20)
 

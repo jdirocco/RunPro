@@ -16,6 +16,27 @@ import org.junit.jupiter.api.io.TempDir
 
 class HealthConnectExporterTest {
     @Test
+    fun `history status matches current bytes across restart without writing health data`(
+        @TempDir temp: Path
+    ) {
+        val journals = temp.resolve("journals").also(Files::createDirectories)
+        val runs = temp.resolve("runs").also(Files::createDirectories)
+        val state = temp.resolve("hc")
+        val fit = exportRun(journals, runs, run = 1)
+        val port = FakeHealthConnectPort()
+        val exporter = HealthConnectExporter(runs, state, port)
+        assertEquals(false, exporter.isExported(fit))
+        runSuspend { exporter.exportFile(fit) }
+        val restarted = HealthConnectExporter(runs, state, port)
+        assertEquals(true, restarted.isExported(fit))
+        Files.write(fit, byteArrayOf(1, 2, 3))
+        assertEquals(false, restarted.isExported(fit))
+        Files.delete(fit)
+        assertEquals(false, restarted.isExported(fit))
+        assertEquals(1, port.written.size)
+    }
+
+    @Test
     fun `exports pending runs once, skips unchanged files, and leaves FIT files untouched`(
         @TempDir temp: Path
     ) {

@@ -18,7 +18,11 @@ import com.runpro.core.sync.strava.StravaRunStatus
 import com.runpro.core.sync.strava.StravaTokens
 import com.runpro.core.sync.strava.StravaUploadStatus
 import com.runpro.core.sync.strava.StravaUploader
+import com.runpro.mobile.FitReceiverService
 import com.runpro.mobile.R
+import com.runpro.mobile.healthconnect.HealthConnectExportRunner
+import com.runpro.mobile.runs.HealthConnectScreen
+import com.runpro.mobile.runs.RunHistoryActions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,11 +56,15 @@ internal class StravaScreen(
         runInBackground({ uploader().account.setAutoUpload(checked) }) { refresh() }
     }
 
+    private val history: RunHistoryActions
+    private val health: HealthConnectScreen
+
     private data class ScreenState(
         val configured: Boolean,
         val tokens: StravaTokens?,
         val autoUpload: Boolean,
-        val runs: List<StravaRunStatus>
+        val runs: List<StravaRunStatus>,
+        val healthExported: Set<String>
     )
 
     init {
@@ -74,10 +82,18 @@ internal class StravaScreen(
         }
         uploadButton.setOnClickListener { uploadPending() }
         view.findViewById<Button>(R.id.strava_workouts_button).setOnClickListener { onWorkouts() }
+        history = RunHistoryActions(host, view, scope, ::showMessage, ::refresh)
+        health = HealthConnectScreen(host, view, scope, ::refresh)
         refresh()
     }
 
+    fun onResume() {
+        refresh()
+        health.refresh()
+    }
+
     fun close() {
+        history.close()
         scope.cancel()
     }
 
@@ -118,11 +134,16 @@ internal class StravaScreen(
     private fun refresh() {
         runInBackground({
             val uploader = uploader()
+            val runs = uploader.listRuns()
+            val health = HealthConnectExportRunner.exporter(host)
             ScreenState(
                 configured = uploader.account.isConfigured,
                 tokens = uploader.account.currentTokens(),
                 autoUpload = uploader.account.preferences().autoUpload,
-                runs = uploader.listRuns()
+                runs = runs,
+                healthExported = runs.filter {
+                    health.isExported(FitReceiverService.runs(host).resolve(it.fileName).toPath())
+                }.map { it.fileName }.toSet()
             )
         }) { render(it) }
     }
@@ -145,17 +166,22 @@ internal class StravaScreen(
         autoUploadSwitch.isChecked = state.autoUpload
         autoUploadSwitch.isEnabled = connected
         autoUploadSwitch.setOnCheckedChangeListener(autoUploadListener)
-        renderRuns(state.runs)
+        renderRuns(state.runs, state.healthExported)
     }
 
-    private fun renderRuns(runs: List<StravaRunStatus>) {
+    private fun renderRuns(runs: List<StravaRunStatus>, exported: Set<String>) {
+        history.render(runs)
         runsList.removeAllViews()
         if (runs.isEmpty()) {
             runsList.addView(TextView(context).apply { setText(R.string.strava_runs_empty) })
             return
         }
         for (run in runs) {
-            runsList.addView(buildRunRow(run))
+            runsList.addView(
+                buildRunRow(run).also {
+                    history.attach(it, run, run.fileName in exported)
+                }
+            )
         }
     }
 
