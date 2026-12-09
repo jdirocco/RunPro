@@ -4,18 +4,14 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -35,6 +31,7 @@ import com.runpro.core.model.DisplayTheme
 import com.runpro.core.sync.strava.StravaConfig
 import com.runpro.mobile.strava.StravaScreen
 import com.runpro.mobile.theme.PhoneTheme
+import com.runpro.mobile.watch.WatchTabScreen
 import com.runpro.mobile.workouts.WorkoutShareScreen
 
 /** Single launcher and external-intent owner. The shell never starts a background service. */
@@ -202,20 +199,10 @@ private fun PhoneShell(
                 modifier = Modifier.fillMaxSize().padding(padding)
             )
 
-            PhoneTab.WATCH -> Column(
-                Modifier.fillMaxSize().padding(padding).padding(24.dp)
-            ) {
-                Text(
-                    stringResource(R.string.phone_watch_title),
-                    style = MaterialTheme.typography.headlineMedium
-                )
-                Spacer(Modifier.size(16.dp))
-                Text(stringResource(R.string.phone_watch_hint))
-                Spacer(Modifier.size(16.dp))
-                Button(onClick = onToggleTheme) {
-                    Text(stringResource(R.string.phone_toggle_theme))
-                }
-            }
+            PhoneTab.WATCH -> WatchTabScreen(
+                onTogglePhoneTheme = onToggleTheme,
+                modifier = Modifier.fillMaxSize().padding(padding)
+            )
         }
     }
 }

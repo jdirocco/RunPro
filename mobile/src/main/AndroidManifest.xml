@@ -56,6 +56,19 @@
             </intent-filter>
         </service>
 
+        <!-- Watch configuration from the watch (#224, ADR 0038): one DataClient item per device. -->
+        <service
+            android:name=".watch.PhoneWatchConfigListenerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:path="/runpro/config/watch"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
         <!-- Strava screen and OAuth callback runpro://<strava.callbackHost>/oauth/callback (#31, ADR 0015). -->
         <activity
             android:name=".MainActivity"
