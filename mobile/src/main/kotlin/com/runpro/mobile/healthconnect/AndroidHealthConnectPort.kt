@@ -14,6 +14,8 @@ import java.nio.file.Path
 import java.time.ZoneId
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -90,6 +92,8 @@ object HealthConnectExportRunner {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "runpro-health-connect").apply { isDaemon = true }
     }
+
+    internal var dispatcher: CoroutineDispatcher = executor.asCoroutineDispatcher()
 
     fun stateDir(context: Context): File = File(context.filesDir, "health-connect")
 

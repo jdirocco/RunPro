@@ -88,4 +88,31 @@
     <string name="phone_watch_hint">Configura le impostazioni di corsa sull’orologio. La configurazione dal telefono sarà disponibile prossimamente.</string>
     <string name="phone_toggle_theme">Cambia tema scuro / chiaro</string>
     <string name="phone_watch_title">Impostazioni orologio</string>
+    <string name="runs_refresh">Aggiorna corse</string>
+    <string name="runs_select">Seleziona corse</string>
+    <string name="runs_select_run">Seleziona %1$s</string>
+    <string name="runs_delete_count">Elimina selezionate (%1$d)</string>
+    <string name="runs_delete">Elimina dal telefono</string>
+    <string name="runs_delete_confirmation">Eliminare questi file FIT dal telefono? I file sull’orologio, le copie scaricate e le attività già esportate su Strava o Health Connect vengono conservati.</string>
+    <plurals name="runs_deleted">
+        <item quantity="one">Eliminata %1$d corsa; %2$d non eliminate.</item>
+        <item quantity="many">Eliminate %1$d corse; %2$d non eliminate.</item>
+        <item quantity="other">Eliminate %1$d corse; %2$d non eliminate.</item>
+    </plurals>
+    <string name="runs_health_exported">Health Connect: esportata</string>
+    <string name="runs_health_pending">Health Connect: da esportare</string>
+    <string name="runs_detail">Dettagli corsa</string>
+    <string name="runs_download">Scarica FIT</string>
+    <string name="runs_share">Condividi FIT</string>
+    <string name="runs_downloaded">FIT salvato in Download/RunPro.</string>
+    <string name="runs_no_totals">Nessun totale in questo file FIT.</string>
+    <string name="runs_laps">Giri</string>
+    <string name="runs_lap">Giro</string>
+    <string name="runs_distance">Distanza</string>
+    <string name="runs_duration">Tempo</string>
+    <string name="runs_pace">Passo</string>
+    <string name="runs_hr">FC</string>
+    <string name="runs_action_failed">Operazione non riuscita (%1$s).</string>
+    <string name="health_connect_status_granted">Permessi Health Connect concessi. Pronto per sincronizzare.</string>
+    <string name="health_connect_title">Health Connect</string>
 </resources>

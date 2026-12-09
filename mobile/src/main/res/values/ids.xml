@@ -1,0 +1,4 @@
+<resources>
+    <item name="run_laps" type="id" />
+    <item name="run_action_status" type="id" />
+</resources>

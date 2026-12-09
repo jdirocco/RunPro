@@ -68,6 +68,12 @@ class HealthConnectExporter(
 
     private val ledger = HealthConnectExportLedger(stateDir)
 
+    /** Read-only history badge: only the current bytes recorded in the ledger count as exported. */
+    fun isExported(fitFile: Path): Boolean {
+        val previous = ledger.get(fitFile.name) ?: return false
+        return readHash(fitFile).getOrNull() == previous.sha256
+    }
+
     /** Exports every pending or updated `.fit` file in [runsDir]. */
     suspend fun exportPending(): BatchOutcome {
         val availability = port.availability()
