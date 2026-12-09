@@ -123,5 +123,18 @@
                     android:scheme="wear" />
             </intent-filter>
         </service>
+
+        <!-- Watch configuration from the phone (#223, ADR 0038): one DataClient item per device. -->
+        <service
+            android:name=".config.WatchConfigListenerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:path="/runpro/config/watch"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

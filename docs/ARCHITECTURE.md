@@ -508,6 +508,17 @@ the same atomic rules (rejecting unknown schema versions without crashing), and 
 `WatchWorkoutSync.revision` so `MainActivity` refreshes; runs in progress are never touched. Decisions:
 ADR 0010 addendum and ADR 0025.
 
+**Watch configuration sync (#223, ADR 0038).** `WatchConfigSyncProtocol` (`:core:sync`) encodes a
+`WatchConfigSnapshot` (`RunSettings`, auto-lap distance, `DataScreens`, `ImuMode`, plus `updatedAtEpochMillis`
+and `origin`) as canonical JSON with `schemaVersion = 1` at `/runpro/config/watch`; each device owns one
+`DataClient` item there. `WatchConfigSync` reconciles with Last-Write-Wins (strictly newer applies), keeps a
+snapshot received during a run pending, and never lets a phone without history publish (it adopts the
+watch's snapshot first). In `:wear`, the preference objects' `save` queues `WatchConfigSyncer.request` on the
+`runpro-config` thread, which publishes the saved configuration when it changed; `WatchConfigListenerService`
+applies phone snapshots on the Data Layer thread (deferred while `RunTileState.phase` needs the foreground
+or an unstopped journal exists), mirrors them on the watch's item, and bumps `WatchConfigSyncer.revision`
+so `MainActivity` reloads its settings. BLE pairings and the selected workout stay watch-local.
+
 ## Diagnostics and sensor log (`:core:ble` / `:core:sync` / `:wear` diagnostics / `:mobile`, #20)
 
 ```

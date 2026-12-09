@@ -185,6 +185,23 @@ Watch behaviour (real GPS and wrist HR, another app taking over) is a field resu
   the real Wearable Data Layer is an owner field check (`docs/FIELD_TESTING.md`, F9); no field result is
   claimed.
 
+## Watch configuration sync evidence (#223, ADR 0038)
+
+- `WatchConfigSyncTest` (`:core:sync`) verifies the canonical `WatchConfigSnapshot` JSON (`schemaVersion = 1`,
+  explicit `null` for a disabled auto-lap, the largest 10×5 page set under 10 KB), that unknown schema
+  versions and malformed payloads (bad UTF-8, wrong types, unknown enums, values the model rejects, missing
+  sections) are rejected without changing the local state, Last-Write-Wins (ties and older snapshots are
+  stale; local edits are stamped `max(now, last + 1)`), and bootstrap safety: a phone without history never
+  publishes and adopts the watch's snapshot, a watch without history publishes its current settings.
+- `WatchConfigListenerServiceTest` (`:wear`) verifies the `DATA_CHANGED` filter for `/runpro/config/watch`,
+  that an incoming snapshot is persisted on the Data Layer thread and published from `runpro-config`, never
+  the main thread (R6), and that the selected workout and BLE pairings are kept. A snapshot arriving while a
+  run is preparing, running or paused, or while an unstopped journal waits for recovery, is only stored as
+  pending: preferences stay unchanged and a started run keeps its Start settings; it applies after the run
+  (R1, R2, R4). Recording, journal, BLE and FIT export paths are unchanged (R3, R5, R7, R8).
+- Delivery over the real Wearable Data Layer needs the phone Watch tab (#224) and is an owner field check;
+  no field result is claimed.
+
 ## IMU capture evidence
 
 The IMU capture (ADR 0012) is kept out of the recording path, so it cannot weaken R1–R8:
