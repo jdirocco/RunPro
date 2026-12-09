@@ -1,8 +1,12 @@
-package com.runpro.core.recording
+package com.runpro.core.model
+
+import kotlinx.serialization.Serializable
 
 /** Which recorded interval a field describes; splits follow the run's kilometre/mile grid. */
+@Serializable
 enum class FieldScope { RUN, LAP, PREVIOUS_LAP, SPLIT }
 
+@Serializable
 enum class FieldKind {
     TIME,
     ELAPSED_TIME,
@@ -23,6 +27,7 @@ enum class FieldKind {
     BATTERY
 }
 
+@Serializable
 enum class FieldStatistic {
     VALUE,
     CURRENT,
@@ -35,6 +40,7 @@ enum class FieldStatistic {
 }
 
 /** Stable identifiers for display preferences. Android labels and units belong in the adapter. */
+@Serializable
 enum class DataField(val kind: FieldKind, val scope: FieldScope, val statistic: FieldStatistic) {
     TIME(FieldKind.TIME, FieldScope.RUN, FieldStatistic.VALUE),
     LAP_TIME(FieldKind.TIME, FieldScope.LAP, FieldStatistic.VALUE),

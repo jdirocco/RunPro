@@ -2,9 +2,9 @@ package com.runpro.wear
 
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.Distance
+import com.runpro.core.model.FieldKind
 import com.runpro.core.model.Pace
 import com.runpro.core.model.Speed
-import com.runpro.core.recording.FieldKind
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.read
 import java.time.Instant

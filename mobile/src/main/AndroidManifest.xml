@@ -18,7 +18,8 @@
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:theme="@style/PhoneTheme">
         <!-- FIT files from the watch (#30); Play services binds it for channels on /runpro/fit. -->
         <service
             android:name=".FitReceiverService"
@@ -47,7 +48,7 @@
 
         <!-- Strava screen and OAuth callback runpro://<strava.callbackHost>/oauth/callback (#31, ADR 0015). -->
         <activity
-            android:name=".strava.StravaActivity"
+            android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask">
             <intent-filter>
@@ -63,13 +64,6 @@
                     android:path="/oauth/callback"
                     android:scheme="runpro" />
             </intent-filter>
-        </activity>
-
-        <!-- Share and Open-with target for structured workouts (#154): text/plain and FIT files, no editor. -->
-        <activity
-            android:name=".workouts.WorkoutShareActivity"
-            android:exported="true"
-            android:label="@string/workouts_share_label">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

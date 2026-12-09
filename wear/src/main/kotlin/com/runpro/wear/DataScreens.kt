@@ -4,31 +4,9 @@ import android.content.Context
 import androidx.core.content.edit
 
 /** Core catalogue identifiers remain the persisted preference keys. */
-typealias DataField = com.runpro.core.recording.DataField
+typealias DataField = com.runpro.core.model.DataField
 
-data class DataScreens(val pages: List<List<DataField>>) {
-    init {
-        require(pages.size in 1..MAX_PAGES)
-        require(pages.all { it.size in 1..MAX_FIELDS })
-    }
-
-    companion object {
-        const val MAX_PAGES = 10
-        const val MAX_FIELDS = 5
-        val DEFAULT = DataScreens(
-            listOf(
-                listOf(
-                    DataField.TIME,
-                    DataField.DISTANCE,
-                    DataField.CURRENT_PACE,
-                    DataField.HEART_RATE
-                ),
-                listOf(DataField.LAP_TIME, DataField.LAP_PACE, DataField.AVERAGE_PACE),
-                listOf(DataField.CADENCE, DataField.POWER, DataField.ELEVATION, DataField.BATTERY)
-            )
-        )
-    }
-}
+typealias DataScreens = com.runpro.core.model.DataScreens
 
 /** Display preferences are separate from the durable workout snapshot and never reach the service. */
 internal object DataScreenPreferences {

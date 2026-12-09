@@ -2,12 +2,12 @@ package com.runpro.wear.imu
 
 import android.content.Context
 import androidx.core.content.edit
-import com.runpro.core.recording.imu.ImuMode
+import com.runpro.core.model.ImuMode
 
 /** The IMU capture setting (ADR 0012), shared by the setup screen and the service. */
 internal object ImuPreferences {
     /** Accelerometer only: the issue #33 baseline; the gyroscope is chosen for battery comparisons. */
-    val DEFAULT = ImuMode.ACCELEROMETER
+    val DEFAULT = ImuMode.DEFAULT
 
     private fun prefs(context: Context) = context.getSharedPreferences("imu", Context.MODE_PRIVATE)
 

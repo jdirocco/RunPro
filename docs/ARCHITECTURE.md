@@ -3,7 +3,7 @@
 ## Modules
 
 ```
-:core:model        samples, units, run/lap/event types (pure Kotlin)
+:core:model        samples, units, run/lap/event types, shared configuration (pure Kotlin)
 :core:recording    RecordingEngine: source arbitration, laps, derived metrics, state machine
 :core:journal      append-only journal, recovery reader
 :core:fit          FIT encoder/decoder wrapper, verification
@@ -13,7 +13,7 @@
                    behind a GattPort interface (fakeable); sensor log and live source diagnostics
 :wear              Wear OS app: Compose UI, RecordingService, Health Services adapter, Android GATT adapter
                    and sensor pairing
-:mobile            Phone companion: Data Layer receiver, Strava, Health Connect
+:mobile            Phone companion: three-tab Compose shell, Data Layer receiver, Strava, Health Connect
 :tools:replay      trace format, recorder, replayer, chaos injector (JVM)
 ```
 
@@ -354,10 +354,10 @@ SHA-256, upload id and activity id so retries resume instead of duplicating. For
 `FitRunSummaryExtractor` decodes only the FIT summary messages (`FitDecoder.decodeSummary`) and
 `FitRunSummaryCache` caches date, workout name and session totals per file stamp in
 `files/strava/run-summaries.json`. HTTP goes through
-`StravaHttpTransport` (`HttpURLConnection` in production, fakes in tests). `:mobile` provides `StravaActivity`
-(launcher: connect, opt-in auto upload, upload/retry pending runs, Italian-formatted run summaries with
-activity links; also the
-`runpro://<host>/oauth/callback` target) and `StravaUploadRunner`, one background thread that
+`StravaHttpTransport` (`HttpURLConnection` in production, fakes in tests). `:mobile` provides
+`StravaScreen` in the Runs tab (connect, opt-in auto upload, upload/retry pending runs, Italian-formatted
+run summaries with activity links). `MainActivity` owns the `runpro://<host>/oauth/callback` target.
+`StravaUploadRunner` provides one background thread that
 `FitReceiverService` calls after `FitInbox` has stored and acknowledged a run. Credentials come from
 git-ignored `local.properties` for a private owner-only build. Decisions: ADR 0015.
 
@@ -499,8 +499,8 @@ screen shows step and target. The diagnostics export lists skipped files and inc
 with `schemaVersion = 1` and `sentAtEpochMillis` at Wearable `DataClient` paths `/runpro/workouts/<key>`
 (plain slugs verbatim, other ids as reversible `u-<hex>`). `WorkoutImporter` and `WorkoutSummaryFormatter`
 parse shared text (#149) and FIT workout files (#151) and format expanded steps or line-numbered errors.
-In `:mobile`, `WorkoutShareActivity` is a share (`ACTION_SEND`, `ACTION_SEND_MULTIPLE`) and "Open with"
-(`ACTION_VIEW`) target with no editor, one **Send to watch** button, and a sent-workouts list
+In `:mobile`, `MainActivity` routes share (`ACTION_SEND`, `ACTION_SEND_MULTIPLE`) and "Open with"
+(`ACTION_VIEW`) intents to the Workouts tab with no editor, one **Send to watch** button, and a sent-workouts list
 (`files/sent-workouts`) with **Delete from watch** backed by `PhoneWorkoutSender` and
 `DataLayerWorkoutTransport` on `runpro-workout-sync`. In `:wear`, `WorkoutSyncListenerService` listens on
 `DATA_CHANGED` for `/runpro/workouts`, writes/deletes through `WorkoutSyncInbox` into `WorkoutLibrary` with
@@ -558,3 +558,12 @@ LocalBinder.state ─► MainActivity ─┬─ interactive: RunProScreen       
   It only opens `MainActivity`; the activity sends `PREPARE` like the button, never during a run.
 - Battery budget: `BatteryBudget` (pure) measures percent per hour from the engine's own battery input and
   run `elapsed` (pauses included), after 15 min, against 8 %/h; charging gives no rate. Decisions: ADR 0022.
+
+## Phone companion shell (#221)
+
+`MainActivity` is the single launcher, Strava callback and workout share/Open-with entry point.
+Its Compose Material 3 shell hosts Runs, Workouts and Watch, with the existing Strava/workout views in
+lifecycle-owned controllers. OLED black is the default; Watch offers an explicit light theme.
+`DataField`, its scope/kind/statistic catalogue, `DataScreens` and `ImuMode` are serializable pure
+`:core:model` types. Field evaluation stays in `:core:recording`; preference I/O stays in `:wear`.
+No services are started by the shell. Decisions: ADR 0038.

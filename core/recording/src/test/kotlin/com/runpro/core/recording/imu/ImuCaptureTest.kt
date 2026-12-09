@@ -3,6 +3,7 @@ package com.runpro.core.recording.imu
 import com.runpro.core.journal.ImuStream
 import com.runpro.core.journal.JournalEnd
 import com.runpro.core.model.ImuBatch
+import com.runpro.core.model.ImuMode
 import com.runpro.core.model.ImuSensor
 import com.runpro.core.model.Run
 import com.runpro.core.model.RunEvent

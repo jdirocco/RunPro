@@ -1,5 +1,6 @@
 package com.runpro.core.recording.imu
 
+import com.runpro.core.model.ImuMode
 import com.runpro.core.model.ImuSensor
 import com.runpro.core.model.RunId
 

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RunPro</string>
+    <string name="health_connect_rationale_title">RunPro e Health Connect</string>
+    <string name="health_connect_rationale_body">RunPro esporta in Health Connect le corse completate e sincronizzate dall’orologio, così app come Samsung Health possono mostrarle.\n\nRunPro richiede accesso in sola scrittura a:\n• Sessioni di corsa e giri\n• Percorsi GPS\n• Serie della frequenza cardiaca\n• Distanza\n• Passi\n\nRunPro non legge i dati sanitari scritti da altre app.</string>
+    <string name="health_connect_grant_permissions">Concedi i permessi Health Connect</string>
+    <string name="health_connect_export_pending">Esporta le corse in attesa</string>
+    <string name="health_connect_status_ready">Health Connect è disponibile. Concedi i permessi per esportare le corse ricevute.</string>
+    <string name="health_connect_status_update_required">Aggiorna Health Connect prima di esportare le corse con RunPro.</string>
+    <string name="health_connect_status_unavailable">Health Connect non è disponibile su questo dispositivo.</string>
+    <string name="health_connect_status_exporting">Esportazione delle corse in attesa…</string>
+    <string name="health_connect_status_missing_permissions">Mancano i permessi Health Connect. Premi prima Concedi i permessi Health Connect.</string>
+    <plurals name="health_connect_status_done">
+        <item quantity="one">%1$d corsa esportata, %2$d già esportate.</item>
+        <item quantity="many">%1$d corse esportate, %2$d già esportate.</item>
+        <item quantity="other">%1$d corse esportate, %2$d già esportate.</item>
+    </plurals>
+    <plurals name="health_connect_status_partial">
+        <item quantity="one">%1$d corsa esportata, %2$d già esportate, %3$d non riuscite.</item>
+        <item quantity="many">%1$d corse esportate, %2$d già esportate, %3$d non riuscite.</item>
+        <item quantity="other">%1$d corse esportate, %2$d già esportate, %3$d non riuscite.</item>
+    </plurals>
+    <string name="strava_title">RunPro e Strava</string>
+    <string name="strava_body">Carica su Strava come attività di corsa le corse sincronizzate dall’orologio. RunPro richiede a Strava solo il permesso di caricare attività.</string>
+    <string name="strava_status_not_configured">Strava non è configurato in questa build. Aggiungi strava.clientId, strava.clientSecret e strava.callbackHost a local.properties e ricompila.</string>
+    <string name="strava_status_disconnected">Strava non collegato.</string>
+    <string name="strava_status_connected">Strava collegato.</string>
+    <string name="strava_status_connected_as">Strava collegato come %1$s.</string>
+    <string name="strava_status_connecting">Collegamento a Strava…</string>
+    <string name="strava_status_uploading">Caricamento su Strava…</string>
+    <string name="strava_status_no_browser">Nessun browser disponibile per aprire Strava.</string>
+    <string name="strava_connect">Collega Strava</string>
+    <string name="strava_reconnect">Collega di nuovo Strava</string>
+    <string name="strava_disconnect">Scollega Strava</string>
+    <string name="strava_auto_upload">Carica automaticamente le nuove corse</string>
+    <string name="strava_upload_pending">Carica le corse in attesa</string>
+    <string name="strava_runs_title">Corse su questo telefono</string>
+    <string name="strava_runs_empty">Nessuna corsa ancora ricevuta dall’orologio.</string>
+    <string name="strava_open_activity">Apri su Strava</string>
+    <string name="strava_open_activity_for">Apri %1$s su Strava</string>
+    <string name="strava_run_unknown_date">Data sconosciuta</string>
+    <string name="strava_run_pending">Strava: da caricare</string>
+    <string name="strava_run_processing">Strava: elaborazione in corso</string>
+    <string name="strava_run_uploaded">Strava: caricata</string>
+    <string name="strava_run_failed">Strava: caricamento non riuscito (%1$s)</string>
+    <string name="strava_result_connected">Strava collegato.</string>
+    <string name="strava_result_denied">Accesso a Strava non concesso.</string>
+    <string name="strava_result_connect_failed">Impossibile collegare Strava: %1$s</string>
+    <string name="strava_result_not_connected">Collega prima Strava.</string>
+    <string name="strava_result_auth_required">%1$s Strava richiede un nuovo collegamento.</string>
+    <string name="strava_result_rate_limited">%1$s Limite di richieste Strava raggiunto: riprova fra 15 minuti.</string>
+    <string name="strava_result_error">Operazione Strava non riuscita (%1$s).</string>
+    <plurals name="strava_result_batch">
+        <item quantity="one">%1$d corsa caricata, %2$d già su Strava, %3$d in elaborazione, %4$d non riuscite.</item>
+        <item quantity="many">%1$d corse caricate, %2$d già su Strava, %3$d in elaborazione, %4$d non riuscite.</item>
+        <item quantity="other">%1$d corse caricate, %2$d già su Strava, %3$d in elaborazione, %4$d non riuscite.</item>
+    </plurals>
+    <string name="strava_workouts_button">Allenamenti sull’orologio</string>
+    <string name="workouts_title">Allenamenti per l’orologio</string>
+    <string name="workouts_hint">Condividi con RunPro il testo di un allenamento o un file .fit per vedere i passi e inviarlo all’orologio.</string>
+    <string name="workouts_send_to_watch">Invia all’orologio</string>
+    <string name="workouts_sent_title">Allenamenti inviati all’orologio</string>
+    <string name="workouts_sent_empty">Nessun allenamento ancora inviato all’orologio.</string>
+    <string name="workouts_sent_item">%1$s — %2$s</string>
+    <string name="workouts_delete_from_watch">Elimina dall’orologio</string>
+    <string name="workouts_delete_from_watch_for">Elimina %1$s dall’orologio</string>
+    <string name="workouts_parse_failed_title">Impossibile leggere %1$s</string>
+    <string name="workouts_status_sending">Invio all’orologio…</string>
+    <string name="workouts_status_sent_one">%1$s inviato all’orologio. Apparirà alla prossima sincronizzazione.</string>
+    <plurals name="workouts_status_sent_many">
+        <item quantity="one">%1$d allenamento inviato all’orologio. Apparirà alla prossima sincronizzazione.</item>
+        <item quantity="many">%1$d allenamenti inviati all’orologio. Appariranno alla prossima sincronizzazione.</item>
+        <item quantity="other">%1$d allenamenti inviati all’orologio. Appariranno alla prossima sincronizzazione.</item>
+    </plurals>
+    <string name="workouts_status_send_failed">Impossibile inviare %1$s: %2$s</string>
+    <plurals name="workouts_status_send_partial">
+        <item quantity="one">%1$d allenamento inviato, %2$d non riusciti.</item>
+        <item quantity="many">%1$d allenamenti inviati, %2$d non riusciti.</item>
+        <item quantity="other">%1$d allenamenti inviati, %2$d non riusciti.</item>
+    </plurals>
+    <string name="workouts_status_deleting">Eliminazione di %1$s dall’orologio…</string>
+    <string name="workouts_status_deleted">%1$s eliminato dall’orologio.</string>
+    <string name="workouts_status_delete_failed">Impossibile eliminare %1$s: %2$s</string>
+    <string name="workouts_status_error">Operazione allenamento non riuscita (%1$s).</string>
+    <string name="phone_runs">Corse</string>
+    <string name="phone_workouts">Allenamenti</string>
+    <string name="phone_watch">Orologio</string>
+    <string name="phone_watch_hint">Configura le impostazioni di corsa sull’orologio. La configurazione dal telefono sarà disponibile prossimamente.</string>
+    <string name="phone_toggle_theme">Cambia tema scuro / chiaro</string>
+    <string name="phone_watch_title">Impostazioni orologio</string>
+</resources>
