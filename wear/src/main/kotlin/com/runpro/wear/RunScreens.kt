@@ -238,7 +238,12 @@ internal fun ConfirmStopScreen(stop: () -> Unit, keepRunning: () -> Unit) {
 }
 
 @Composable
-internal fun SummaryScreen(state: RunState, battery: BatteryUse? = null, done: () -> Unit) {
+internal fun SummaryScreen(
+    state: RunState,
+    battery: BatteryUse? = null,
+    done: () -> Unit,
+    notice: String? = null
+) {
     val totals = state.totals
     val units = state.workoutSettings.runSettings.units
     val imperial = units == DisplayUnits.IMPERIAL
@@ -285,6 +290,7 @@ internal fun SummaryScreen(state: RunState, battery: BatteryUse? = null, done: (
             Notice(pluralStringResource(R.plurals.summary_laps, state.laps.size, state.laps.size))
         }
         battery?.let { use -> Notice(batteryText(use)) }
+        notice?.let { Notice(it) }
         SummarySaveStatus(state)
         CompactButton(stringResource(R.string.summary_done), Modifier.fillMaxWidth(), done)
     }

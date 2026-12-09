@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import com.runpro.core.model.CalibrationAdvice
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.RunMode
@@ -15,14 +16,20 @@ import com.runpro.core.model.SourceId
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
 
-/** Pre-run settings, saved immediately by the host. Numeric editors commit only on Save. */
+/**
+ * Pre-run settings, saved immediately by the host. Numeric editors commit only on Save. A pending GPS suggestion
+ * for the indoor calibration ([advice], #220) is shown beside it and applied or dismissed only by the runner.
+ */
 @Composable
 internal fun SettingsScreen(
     settings: RunSettings,
     update: (RunSettings) -> Unit,
     close: () -> Unit,
-    openDiagnostics: () -> Unit = {}
+    openDiagnostics: () -> Unit = {},
+    advice: CalibrationAdvice = CalibrationAdvice(),
+    updateAdvice: (CalibrationAdvice) -> Unit = {}
 ) {
+    val suggestion = advice.suggestionFor(SourceId.HEALTH_SERVICES)
     var editing by remember { mutableStateOf<ProfileField?>(null) }
     var showingZonesAlerts by remember { mutableStateOf(false) }
     var editingCalibration by remember { mutableStateOf(false) }
@@ -42,30 +49,20 @@ internal fun SettingsScreen(
             } else if (showingZonesAlerts) {
                 ZonesAndAlertsScreen(settings, update) { showingZonesAlerts = false }
             } else if (editingCalibration) {
-                // The watch's own (step-based) distance, applied only to indoor runs (#219).
-                CalibrationFactorEditor(
-                    title = { stringResource(R.string.settings_indoor_calibration, it) },
-                    factor = settings.calibration.factorOf(SourceId.HEALTH_SERVICES),
-                    save = {
-                        update(
-                            settings.copy(
-                                calibration = settings.calibration.with(
-                                    SourceId.HEALTH_SERVICES,
-                                    it
-                                )
-                            )
-                        )
-                    },
-                    close = { editingCalibration = false }
-                )
+                WatchCalibrationEditor(settings, update, advice, updateAdvice) {
+                    editingCalibration = false
+                }
             } else {
                 ListScreen(
                     title = stringResource(R.string.settings_title),
                     choices = settingsChoices(settings, update, { editing = it }, {
                         showingZonesAlerts = true
-                    }, { editingCalibration = true }, openDiagnostics),
+                    }, { editingCalibration = true }, openDiagnostics, advice),
                     close = close,
-                    notes = listOf(
+                    notes = listOfNotNull(
+                        suggestion?.let {
+                            stringResource(R.string.settings_indoor_suggestion_note)
+                        },
                         stringResource(R.string.settings_next_run),
                         stringResource(R.string.settings_run_mode_note),
                         stringResource(R.string.settings_indoor_calibration_note),
@@ -79,6 +76,32 @@ internal fun SettingsScreen(
     }
 }
 
+/** The watch's own (step-based) distance, applied only to indoor runs (#219), with its GPS suggestion (#220). */
+@Composable
+private fun WatchCalibrationEditor(
+    settings: RunSettings,
+    update: (RunSettings) -> Unit,
+    advice: CalibrationAdvice,
+    updateAdvice: (CalibrationAdvice) -> Unit,
+    close: () -> Unit
+) {
+    CalibrationFactorEditor(
+        title = { stringResource(R.string.settings_indoor_calibration, it) },
+        factor = settings.calibration.factorOf(SourceId.HEALTH_SERVICES),
+        save = {
+            update(
+                settings.copy(
+                    calibration = settings.calibration.with(SourceId.HEALTH_SERVICES, it)
+                )
+            )
+        },
+        close = close,
+        suggestion = advice.suggestionFor(SourceId.HEALTH_SERVICES),
+        dismiss = { updateAdvice(advice.dismiss(SourceId.HEALTH_SERVICES)) },
+        unit = settings.units.distance
+    )
+}
+
 @Composable
 private fun settingsChoices(
     settings: RunSettings,
@@ -86,7 +109,8 @@ private fun settingsChoices(
     edit: (ProfileField) -> Unit,
     zones: () -> Unit,
     calibration: () -> Unit,
-    diagnostics: () -> Unit
+    diagnostics: () -> Unit,
+    advice: CalibrationAdvice
 ): List<MenuChoice> = buildList {
     val dark = settings.theme == DisplayTheme.DARK
     val themeName =
@@ -104,7 +128,7 @@ private fun settingsChoices(
         }
     )
     add(runModeChoice(settings, update))
-    add(indoorCalibrationChoice(settings, calibration))
+    add(indoorCalibrationChoice(settings, calibration, advice))
     add(unitsChoice(settings, update))
     ProfileField.entries.forEach { field ->
         add(MenuChoice(stringResource(field.label, profileValue(settings, field))) { edit(field) })
@@ -161,14 +185,16 @@ private fun runModeChoice(settings: RunSettings, update: (RunSettings) -> Unit):
     }
 }
 
-/** The watch's own distance factor for indoor runs (#219, ADR 0039). */
+/** The watch's own distance factor for indoor runs (#219, ADR 0039), with a pending GPS suggestion (#220). */
 @Composable
-private fun indoorCalibrationChoice(settings: RunSettings, edit: () -> Unit): MenuChoice {
+private fun indoorCalibrationChoice(
+    settings: RunSettings,
+    edit: () -> Unit,
+    advice: CalibrationAdvice
+): MenuChoice {
     val factor = settings.calibration.factorOf(SourceId.HEALTH_SERVICES)
-    return MenuChoice(
-        stringResource(R.string.settings_indoor_calibration, calibrationFactorLabel(factor)),
-        click = edit
-    )
+    val label = calibrationRowLabel(factor, advice.suggestionFor(SourceId.HEALTH_SERVICES))
+    return MenuChoice(stringResource(R.string.settings_indoor_calibration, label), click = edit)
 }
 
 @Composable

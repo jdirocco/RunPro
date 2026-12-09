@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import com.runpro.core.model.CalibrationAdvice
+import com.runpro.core.model.CalibrationSuggestion
 import com.runpro.core.model.Distance
 import com.runpro.core.model.HeartRate
 import com.runpro.core.model.Lap
@@ -64,6 +66,8 @@ class RunProScreenTest {
     private var dataScreensOpened = 0
     private var diagnosticsOpened = 0
     private var savedCount = 0
+    private val savedRuns = mutableListOf<RunId?>()
+    private var calibrationAdvice = CalibrationAdvice()
     private val discardedRuns = mutableListOf<RunId>()
     private val runState = MutableStateFlow(RunState())
     private val exercise = MutableStateFlow(ExerciseStatus())
@@ -79,7 +83,8 @@ class RunProScreenTest {
             advice = emptyList(),
             backgroundLocationSkipped = false,
             strapPaired = strapPaired,
-            footpodPaired = footpodPaired
+            footpodPaired = footpodPaired,
+            calibrationAdvice = calibrationAdvice
         )
         val actions = SetupActions(
             {},
@@ -90,7 +95,10 @@ class RunProScreenTest {
             openHistory = { historyOpened++ },
             openDataScreens = { dataScreensOpened++ },
             openDiagnostics = { diagnosticsOpened++ },
-            saveRun = { savedCount++ },
+            saveRun = {
+                savedCount++
+                savedRuns += it
+            },
             discardRun = discardedRuns::add,
             selectRunMode = selectedModes::add,
             calibrateRun = { id, target -> calibrations += id to target }
@@ -505,6 +513,31 @@ class RunProScreenTest {
         shows("Free run")
         click("History")
         assertEquals(1, historyOpened)
+    }
+
+    @Test
+    fun `Save sends the run id for review and the summary mentions its GPS suggestion (#220)`() {
+        val id = RunId("run-gps")
+        val footpod = SourceId.ble("11:22:33:44:55:66").value
+        val watch = SourceId.HEALTH_SERVICES.value
+        calibrationAdvice = CalibrationAdvice()
+            .with(CalibrationSuggestion(footpod, 1.042, id.value, 5210.0, 5000.0))
+            .with(CalibrationSuggestion(watch, 1.03, "older-run", 5150.0, 5000.0))
+        runState.value = running().copy(
+            phase = RunPhase.STOPPED,
+            journalSaved = true,
+            run = Run(id, listOf(RunEvent.Started(Timestamp(0, 0))))
+        )
+        show()
+
+        click("Save")
+
+        assertEquals(listOf<RunId?>(id), savedRuns)
+        shows("GPS suggests foot sensor ×1.042 · Sensors")
+        // Only this run's suggestion, and nothing to answer: Done still just closes the summary.
+        compose.onNodeWithText("GPS suggests indoor", substring = true).assertDoesNotExist()
+        click("Done")
+        assertEquals(listOf(ServiceCommand.DISMISS), commands)
     }
 
     @Test

@@ -14,14 +14,16 @@ import com.runpro.core.ble.SensorCheckResult
 import com.runpro.core.ble.SensorWarning
 import com.runpro.core.ble.SignalStrength
 import com.runpro.core.ble.signalStrength
+import com.runpro.core.model.CalibrationAdvice
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DistanceCalibration
+import com.runpro.core.model.DistanceUnit
 import com.runpro.core.model.SourcePriorities
 import com.runpro.wear.CalibrationFactorEditor
 import com.runpro.wear.ListScreen
 import com.runpro.wear.MenuChoice
 import com.runpro.wear.R
-import com.runpro.wear.calibrationFactorLabel
+import com.runpro.wear.calibrationRowLabel
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
 
@@ -41,7 +43,10 @@ data class SensorScreenState(
     val priorities: SourcePriorities = SourcePriorities(),
     val theme: DisplayTheme = DisplayTheme.DARK,
     /** Distance and speed factors of the next runs (#219): a footpod or Stryd has its own. */
-    val calibration: DistanceCalibration = DistanceCalibration()
+    val calibration: DistanceCalibration = DistanceCalibration(),
+    /** Pending GPS calibration suggestions (#220), applied or dismissed only by the runner. */
+    val advice: CalibrationAdvice = CalibrationAdvice(),
+    val distanceUnit: DistanceUnit = DistanceUnit.KILOMETER
 )
 
 class SensorActions(
@@ -54,13 +59,14 @@ class SensorActions(
     val forget: (BleSensorKind) -> Unit = {},
     val updatePriorities: (SourcePriorities) -> Unit = {},
     val updateCalibration: (DistanceCalibration) -> Unit = {},
+    val updateAdvice: (CalibrationAdvice) -> Unit = {},
     val close: () -> Unit = {}
 )
 
 /**
  * Scan, pair, rename, inspect (battery, signal, conflict warnings) and forget one HR strap and one
- * foot sensor (footpod or Stryd), view, edit or reset the foot sensor's calibration (#219), and configure
- * per-metric source priorities (#18).
+ * foot sensor (footpod or Stryd), view, edit or reset the foot sensor's calibration (#219) or apply a GPS
+ * suggestion for it (#220), and configure per-metric source priorities (#18).
  */
 @Composable
 fun SensorScreen(state: SensorScreenState, actions: SensorActions) {
@@ -137,7 +143,10 @@ private fun SensorCalibrationEditor(
         title = { stringResource(R.string.sensors_calibration, it) },
         factor = state.calibration.factorOf(sensor.source),
         save = { actions.updateCalibration(state.calibration.with(sensor.source, it)) },
-        close = close
+        close = close,
+        suggestion = state.advice.suggestionFor(sensor.source),
+        dismiss = { actions.updateAdvice(state.advice.dismiss(sensor.source)) },
+        unit = state.distanceUnit
     )
 }
 
@@ -156,6 +165,9 @@ private fun MainSensorMenu(
         notes = listOfNotNull(
             if (!state.bluetoothAllowed) stringResource(R.string.permission_bluetooth) else null,
             state.message?.let { stringResource(it) },
+            stringResource(R.string.sensors_suggestion_note).takeIf {
+                state.paired.any { state.advice.suggestionFor(it.source) != null }
+            },
             stringResource(R.string.sensors_next_run)
         )
     )
@@ -227,7 +239,10 @@ private fun SensorDetail(
             MenuChoice(
                 stringResource(
                     R.string.sensors_calibration,
-                    calibrationFactorLabel(state.calibration.factorOf(sensor.source))
+                    calibrationRowLabel(
+                        state.calibration.factorOf(sensor.source),
+                        state.advice.suggestionFor(sensor.source)
+                    )
                 ),
                 click = calibrate
             ).takeIf { sensor.kind != BleSensorKind.HEART_RATE },

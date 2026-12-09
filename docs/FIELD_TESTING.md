@@ -44,6 +44,7 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
 | F13 | Fused location near buildings (#96, see below) | GPS ready during warm-up where Health Services stays acquiring; no distance while standing; switch events; battery %/h |
 | F15 | Treadmill run in indoor mode (#218, see below) | No GPS, treadmill exercise type, distance vs treadmill display, FIT `treadmill`, Strava trainer, Health Connect treadmill |
 | F16 | Indoor calibration (#219, see below) | Calibrate & save corrects the run and the next runs; manual factors in Settings and Sensors |
+| F17 | GPS calibration suggestion (#220, see below) | An open-sky outdoor run suggests the footpod/Stryd factor; an indoor run suggests the watch's; nothing changes until applied |
 | F9 | Start a workout in Gear Tracker (or another Health Services app), then a RunPro run; during it start a workout in the other app again | RunPro takes over at its start; when the other app takes over, the run keeps recording (timer, strap) without wrist HR and GPS, and the log shows it |
 
 ## Crash and force-stop recovery (F3/F4, #199)
@@ -520,6 +521,26 @@ trace on.
 
 Report the build, distances (RunPro before and after calibration vs treadmill) per speed, the factors shown,
 and screenshots of the picker and Strava. No field result is claimed by #219.
+
+## GPS calibration suggestion check (#220)
+
+Open sky (track or park, no tall buildings or dense trees), footpod or Stryd paired, debug trace on.
+
+1. Note **Sensors → footpod → Calibration** (e.g. ×1.000). Run at least 3 km outdoors at a steady pace, with one
+   manual pause, Stop and **Save**. If the footpod's distance differs from GPS by 1 % or more the summary shows
+   "GPS suggests foot sensor ×… · Sensors"; Sensors shows a note and the row `Calibration: ×1.000 · GPS ×…`.
+2. Open it: the detail page says the GPS and footpod distances. **Dismiss GPS**: the factor is unchanged and the
+   suggestion is gone. Repeat the run and **Apply GPS ×…**: the factor is saved and shown on the phone (#223).
+3. A third run with the applied factor should make no suggestion (within 1 %). Compare the footpod's distance with
+   the GPS track on Strava.
+4. Watch indoor: after an outdoor run with good GPS (step 1, any cadence source), run at least 2 km on a treadmill
+   without footpod at a similar cadence and **Save** (not Calibrate & save). **Settings → Indoor calibration**
+   may show a GPS suggestion; compare it with the treadmill's distance before applying.
+5. A short run, a run under trees or between buildings, Discard, an automatic stop and Calibrate & save must not
+   make a suggestion out of nowhere; the run reaches the phone in every case.
+
+Report the build, the GPS, footpod and treadmill distances, the suggested and applied factors and the
+screenshots. No field result is claimed by #220.
 
 ## Always-on and battery budget check (#26)
 

@@ -98,6 +98,9 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
 - Calibration (#219, ADR 0039): `RunSettings.calibration` holds a factor per source (footpod/Stryd always, the
   watch only indoors), snapshotted at Start. The engine scales counted distance steps and admitted speeds of
   each source; the journal keeps raw samples.
+- GPS-assisted suggestions (#220, ADR 0040): after Save, `CalibrationAdvisor` (`GpsCalibration` analysis) reads
+  the stopped journal before the sync and keeps per-source suggestions (footpod/Stryd vs GPS; watch indoor stride
+  vs the outdoor GPS stride) in watch-only preferences. Only the runner applies them, in Sensors or Settings.
 
 ## IMU capture (`:core:recording` imu / `:core:journal` / `:wear` imu)
 

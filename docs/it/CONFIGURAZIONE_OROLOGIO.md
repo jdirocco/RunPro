@@ -336,6 +336,15 @@ calibrazione dell’orologio in **Impostazioni → Calibrazione indoor** (vale s
 del footpod o dello Stryd in **Sensori → il sensore → Calibrazione** (vale per ogni corsa). Le modifiche valgono
 dalla corsa successiva. La prova fisica è *Indoor calibration check (#219)* in `docs/FIELD_TESTING.md`.
 
+**Suggerimenti dal GPS (#220).** Quando salvi una corsa all’aperto con GPS buono (almeno 1 km e 5 minuti di
+tratti regolari, precisione entro 10 m), RunPro confronta la distanza del footpod o dello Stryd con il GPS. Se
+differisce di almeno l’1 %, il riepilogo mostra «Il GPS suggerisce sensore da piede ×… · Sensori» e in
+**Sensori → il sensore → Calibrazione** trovi **Applica GPS ×…** e **Ignora GPS** (una pagina spiega le distanze
+misurate). Per l’orologio indoor il suggerimento arriva dopo una corsa sul tapis roulant salvata con **Salva**, con
+una cadenza simile a quella dell’ultima corsa all’aperto, in **Impostazioni → Calibrazione indoor**. Nulla cambia
+finché non scegli tu; un sensore dimenticato perde il suo suggerimento. La prova fisica è *GPS calibration
+suggestion check (#220)* in `docs/FIELD_TESTING.md`.
+
 ### Giri automatici e allenamenti strutturati
 
 **Corsa libera.** Apri **Allenamenti** dalla Home: in fondo all'elenco, sotto **Opzioni di ogni corsa**,
