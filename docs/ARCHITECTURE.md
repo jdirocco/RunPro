@@ -532,6 +532,15 @@ zone previews, Run & Alerts, Sensor Priorities, Display & Advanced) backed by `P
 (`runpro-phone-config` thread, R6) and `PhoneWatchConfigListenerService` (`DATA_CHANGED` on
 `/runpro/config/watch`). BLE pairings and the selected workout stay watch-local.
 
+**Phone data screens editor (#225, ADR 0038).** `WatchTabScreen` opens `PhoneDataScreensScreen` from the
+Watch overview. `DataScreensEditor` previews the watch's 1/1+1/1+2/2+2/1+2+2 row layouts; bounded immutable
+page operations and the scope → metric → statistic picker use `:core:model`'s `DataScreens` and
+`DataField` catalog. Each edit transforms only `dataScreens` in the latest saved configuration on
+`PhoneWatchConfigSyncer`'s serial worker. The sync adapter and listener are shared with #224; there is
+one phone config store and one Data Layer item, with no polling or new recording dependencies.
+A fresh phone waits for the watch snapshot, failed publishes keep durable pending edits, and Refresh
+retries them. Watch-originated updates reload the editor; changing pages closes an open field picker.
+
 ## Diagnostics and sensor log (`:core:ble` / `:core:sync` / `:wear` diagnostics / `:mobile`, #20)
 
 ```

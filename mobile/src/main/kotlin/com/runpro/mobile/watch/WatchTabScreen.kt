@@ -33,6 +33,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.runpro.core.model.DataScreens
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.ImuMode
@@ -48,6 +49,7 @@ private val NavCardShape = RoundedCornerShape(12.dp)
 internal enum class WatchSection {
     PROFILE_ZONES,
     RUN_ALERTS,
+    DATA_SCREENS,
     SENSOR_PRIORITIES,
     DISPLAY_ADVANCED
 }
@@ -65,58 +67,83 @@ internal fun WatchTabScreen(onTogglePhoneTheme: () -> Unit, modifier: Modifier =
     }
 
     val syncVersion = uiState.syncState.last?.updatedAtEpochMillis
-    when (section) {
-        null -> WatchOverviewScreen(
+    val activeSection = section
+    if (activeSection == null) {
+        WatchOverviewScreen(
             uiState = uiState,
             onRefresh = { PhoneWatchConfigSyncer.refresh(context) },
             onSelectSection = { section = it },
             onTogglePhoneTheme = onTogglePhoneTheme,
             modifier = modifier
         )
+    } else {
+        WatchSectionContent(
+            section = activeSection,
+            uiState = uiState,
+            syncVersion = syncVersion,
+            onUpdate = { transform -> PhoneWatchConfigSyncer.updateConfig(context, transform) },
+            onBack = { section = null },
+            modifier = modifier
+        )
+    }
+}
 
+@Suppress("LongParameterList")
+@Composable
+private fun WatchSectionContent(
+    section: WatchSection,
+    uiState: PhoneWatchConfigUiState,
+    syncVersion: Long?,
+    onUpdate: ((WatchConfig) -> WatchConfig) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    when (section) {
         WatchSection.PROFILE_ZONES -> ProfileAndZonesScreen(
             settings = uiState.config.runSettings,
             syncVersion = syncVersion,
             awaitingWatch = uiState.awaitingWatch,
             onSaveProfile = { profile ->
-                PhoneWatchConfigSyncer.updateConfig(context) { current ->
+                onUpdate { current ->
                     current.copy(runSettings = current.runSettings.copy(profile = profile))
                 }
             },
             onChangeHrZoneMethod = { method ->
-                PhoneWatchConfigSyncer.updateConfig(context) { current ->
+                onUpdate { current ->
                     current.copy(runSettings = current.runSettings.copy(hrZoneMethod = method))
                 }
             },
-            onBack = { section = null }
+            onBack = onBack
         )
 
         WatchSection.RUN_ALERTS -> RunAndAlertsScreen(
             config = uiState.config,
             syncVersion = syncVersion,
             awaitingWatch = uiState.awaitingWatch,
-            onUpdate = { transform -> PhoneWatchConfigSyncer.updateConfig(context, transform) },
-            onBack = { section = null }
+            onUpdate = onUpdate,
+            onBack = onBack
         )
+
+        WatchSection.DATA_SCREENS -> PhoneDataScreensScreen(onBack = onBack, modifier = modifier)
 
         WatchSection.SENSOR_PRIORITIES -> SensorPrioritiesScreen(
             priorities = uiState.config.runSettings.sourcePriorities,
             awaitingWatch = uiState.awaitingWatch,
             onUpdate = { priorities ->
-                PhoneWatchConfigSyncer.updateConfig(context) { current ->
+                onUpdate { current ->
                     current.copy(
                         runSettings = current.runSettings.copy(sourcePriorities = priorities)
                     )
                 }
             },
-            onBack = { section = null }
+            onBack = onBack
         )
 
         WatchSection.DISPLAY_ADVANCED -> DisplayAndAdvancedScreen(
             config = uiState.config,
             awaitingWatch = uiState.awaitingWatch,
-            onUpdate = { transform -> PhoneWatchConfigSyncer.updateConfig(context, transform) },
-            onBack = { section = null }
+            onUpdate = onUpdate,
+            onBack = onBack
         )
     }
 }
@@ -143,39 +170,43 @@ private fun WatchOverviewScreen(
         )
 
         WatchConnectionCard(uiState = uiState, onRefresh = onRefresh)
-
         val config = uiState.config
         SectionNavigationCard(
-            title = stringResource(R.string.watch_section_profile),
-            summary = profileSectionSummary(config),
-            testTag = "watch-nav-profile",
-            onClick = { onSelectSection(WatchSection.PROFILE_ZONES) }
-        )
+            stringResource(R.string.watch_section_profile),
+            profileSectionSummary(config),
+            "watch-nav-profile"
+        ) { onSelectSection(WatchSection.PROFILE_ZONES) }
         SectionNavigationCard(
-            title = stringResource(R.string.watch_section_run_alerts),
-            summary = runAlertsSectionSummary(config),
-            testTag = "watch-nav-run-alerts",
-            onClick = { onSelectSection(WatchSection.RUN_ALERTS) }
-        )
+            stringResource(R.string.watch_section_run_alerts),
+            runAlertsSectionSummary(config),
+            "watch-nav-run-alerts"
+        ) { onSelectSection(WatchSection.RUN_ALERTS) }
+        val pageCount = config.dataScreens.pages.size
         SectionNavigationCard(
-            title = stringResource(R.string.watch_section_sensor_priorities),
-            summary = sensorPrioritiesSummary(config.runSettings.sourcePriorities),
-            testTag = "watch-nav-priorities",
-            onClick = { onSelectSection(WatchSection.SENSOR_PRIORITIES) }
-        )
+            stringResource(R.string.screens_title),
+            pluralStringResource(
+                R.plurals.screens_summary,
+                pageCount,
+                pageCount,
+                DataScreens.MAX_PAGES
+            ),
+            "watch-nav-data-screens"
+        ) { onSelectSection(WatchSection.DATA_SCREENS) }
         SectionNavigationCard(
-            title = stringResource(R.string.watch_section_display_advanced),
-            summary = displayAdvancedSummary(config),
-            testTag = "watch-nav-display",
-            onClick = { onSelectSection(WatchSection.DISPLAY_ADVANCED) }
-        )
+            stringResource(R.string.watch_section_sensor_priorities),
+            sensorPrioritiesSummary(config.runSettings.sourcePriorities),
+            "watch-nav-priorities"
+        ) { onSelectSection(WatchSection.SENSOR_PRIORITIES) }
+        SectionNavigationCard(
+            stringResource(R.string.watch_section_display_advanced),
+            displayAdvancedSummary(config),
+            "watch-nav-display"
+        ) { onSelectSection(WatchSection.DISPLAY_ADVANCED) }
 
         WatchSectionCard(title = stringResource(R.string.watch_phone_theme_title)) {
             OutlinedButton(
                 onClick = onTogglePhoneTheme,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
                 Text(stringResource(R.string.phone_toggle_theme))
             }

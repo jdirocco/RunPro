@@ -534,6 +534,21 @@ unchanged (R1/R2/R4/R7).
   battery use with GPS and a strap) are the owner *Always-on and battery budget check (#26)* in
   `FIELD_TESTING.md`; no field result is claimed.
 
+## Phone data screens editor evidence (#225, ADR 0038)
+
+- `DataScreensEditingTest` and `DataScreensEditorTest` cover 1–10 pages, 1–5 fields, ordered moves,
+  deletion bounds, duplicates, all five preview layouts and catalog-derived scope/metric/statistic
+  filtering. `PhoneDataScreensEntryTest` exercises the Watch entry, a saved field edit and recreation
+  on API 30/34; both phone themes are exercised by the editor tests.
+- `DataScreensSyncTest` queues page edits against the latest config, preserves other settings, reloads
+  saved edits, retries offline updates and receives newer watch pages. A watch reconciler defers phone
+  pages during a run and applies them afterwards (R2/R4); existing
+  `WatchConfigListenerServiceTest` proves the actual watch preference/active-run isolation.
+- `PhoneWatchConfigSyncTest` checks bootstrap safety, listener routing, stale/invalid rejection and
+  off-main-thread persistence and Data Layer writes (R6). Recording, journal, BLE and export code is
+  unchanged (R1/R3/R5/R7/R8). The physical scenario is *Phone data screens editor check (#225)* in
+  `FIELD_TESTING.md`; no physical result is claimed.
+
 ## Phone Runs tab evidence (#222, ADR 0038)
 
 - R3: `PhoneRunFilesTest` verifies exact-byte MediaStore publication and cleanup after failed writes /

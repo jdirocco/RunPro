@@ -96,7 +96,9 @@ RunPro compare nell'elenco app dell'orologio.
 
 Aprendo RunPro sul telefono trovi **Corse** (cronologia e Strava), **Allenamenti** (condivisione e invio
 all’orologio) e **Orologio** (scelta del tema scuro/chiaro del telefono). Il tema scuro è predefinito.
-La configurazione di corsa rimane nelle impostazioni sull’orologio.
+In **Orologio → Schermate dati** puoi configurare le pagine dell’orologio dal telefono. Alla prima
+apertura, apri RunPro anche sull’orologio e premi **Sincronizza**: il telefono attende le impostazioni
+esistenti prima di abilitare le modifiche, senza sostituirle con quelle predefinite.
 
 Le corse finite passano dall'orologio al telefono tramite il Data Layer di Wear OS. Funziona solo se le due app
 hanno lo stesso id (`com.runpro.wear`, anche quella del telefono) e sono firmate con la stessa chiave: installa
@@ -504,6 +506,21 @@ passo soglia del profilo (zone 1–5). Senza il valore di profilo o la misura at
 gli altri valori mancanti, per esempio la potenza senza sensore compatibile,
 restano `--`. La prova fisica, inclusa la leggibilità della disposizione di Gear Tracker, è
 *Data screens check (#23)* in `docs/FIELD_TESTING.md`.
+
+### Schermate dati dal telefono (#225)
+
+Apri **Orologio → Schermate dati** sul telefono. Le anteprime seguono la disposizione delle pagine
+sull’orologio: puoi aggiungere fino a dieci pagine, spostarle con **Su/Giù** ed eliminarle mantenendone
+almeno una. **+/−** cambiano il numero di campi (da uno a cinque). Tocca un campo per scegliere
+**Corsa / Giro corrente / Giro precedente / Split**, poi metrica e statistica; **Annulla** conserva
+il campo precedente. Le modifiche vengono salvate automaticamente, mantenendo le altre impostazioni.
+
+Se la sincronizzazione fallisce, le pagine rimangono salvate sul telefono: premi **Sincronizza** dopo
+aver ristabilito il collegamento. Il salvataggio nel Data Layer può attendere l’orologio scollegato;
+non è una conferma che l’orologio abbia già applicato le modifiche. Le modifiche ricevute durante
+riscaldamento, corsa o pausa attendono la fine della corsa e valgono per la successiva. Le modifiche
+fatte sull’orologio aggiornano anche il telefono. Prova fisica: *Phone data screens editor check (#225)*
+in `docs/FIELD_TESTING.md`.
 
 ### Registrazione IMU (accelerometro e giroscopio)
 
