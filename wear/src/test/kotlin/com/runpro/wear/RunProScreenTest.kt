@@ -342,6 +342,8 @@ class RunProScreenTest {
         show()
         controls()
         click("Lap")
+        compose.onNodeWithTag("run-controls-overlay").assertDoesNotExist()
+        controls()
         click("Pause")
         assertEquals(listOf(ServiceCommand.LAP, ServiceCommand.PAUSE), commands)
         compose.onNodeWithContentDescription("Diagnostics").performClick()

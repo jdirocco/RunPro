@@ -95,6 +95,7 @@ internal fun RunControlsOverlay(
 /**
  * Four fixed equal wedges: Pause/Resume top, Stop right, Lap bottom, Mute alerts left; Cancel in the centre.
  * While steps remain ([nextStep]), the lap wedge says **Next step**: a lap ends the step (ADR 0025).
+ * Lap / Next step also closes the controls, returning to the data page they were opened from.
  */
 @Composable
 internal fun RunControls(
@@ -140,7 +141,7 @@ internal fun RunControls(
         tag = "control-lap",
         enabled = !paused,
         maxLabelLines = 2
-    ) { actions.command(ServiceCommand.LAP) }
+    ) { actions.command(ServiceCommand.LAP).also { close() } }
     val mute = RadialAction(
         label = stringResource(
             if (alertsMuted) R.string.run_unmute_alerts else R.string.run_mute_alerts
