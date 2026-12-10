@@ -93,6 +93,26 @@ class RunControlsTest {
     }
 
     @Test
+    fun `lap closes the controls and returns to the data page they were opened from`() {
+        val state = MutableStateFlow(RunState(phase = RunPhase.RUNNING))
+        compose.setContent {
+            RunProScreen(
+                SetupState(ServicePermissions.readiness(emptySet()), emptyList(), false),
+                state,
+                MutableStateFlow(ExerciseStatus()),
+                actions
+            )
+        }
+        compose.onNodeWithTag("previous-page").performClick()
+        compose.onNodeWithText("3 / 3").assertIsDisplayed()
+        compose.onNodeWithTag("open-controls").performClick()
+        touch("control-lap")
+        assertEquals(listOf(ServiceCommand.LAP), commands)
+        compose.onNodeWithTag("run-controls-overlay").assertDoesNotExist()
+        compose.onNodeWithText("3 / 3").assertIsDisplayed()
+    }
+
+    @Test
     fun `four fixed wedges and cancel fit the round screen with usable targets and full labels`() {
         checkLayout("Mute alerts", "Enable alerts", "Cancel")
     }

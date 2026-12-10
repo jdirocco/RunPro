@@ -224,7 +224,8 @@ il GPS pronto e tocca **Avvia** (puoi avviare anche prima: la distanza parte qua
 rinuncia da solo: spegne GPS e notifica per non scaricare la batteria (una corsa avviata non viene mai
 interrotta). Durante la corsa vedi tempo, distanza, passo e battito; uno swipe dal basso su qualsiasi
 pagina (o un tocco sulla maniglia in basso) apre il cerchio dei comandi in quattro spicchi fissi:
-**Pausa**/**Riprendi** in alto, **Stop** a destra, **Giro**/**Avanti** in basso (spento in pausa)
+**Pausa**/**Riprendi** in alto, **Stop** a destra, **Giro**/**Avanti** in basso (spento in pausa;
+dopo il tocco il pannello si chiude e torni alla pagina dati da cui l'avevi aperto)
 e **Disattiva avvisi** a sinistra. Al centro **Annulla** chiude soltanto il pannello e torna alla stessa
 pagina: non ferma né elimina mai la corsa. Puoi chiuderlo anche con uno swipe verso il basso,
 toccando la maniglia in alto o con Indietro. **Diagnostica** resta raggiungibile dal pulsante tondo a
