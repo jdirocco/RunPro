@@ -109,6 +109,12 @@ internal object TargetTokens {
 
     fun isWatts(token: String): Boolean = WATTS.matches(token)
 
+    /** [token] has the bpm form, whatever its values (syntax highlighting). */
+    fun isBpm(token: String): Boolean = BPM.matches(token)
+
+    /** [token] has the cadence form, whatever its values (syntax highlighting). */
+    fun isCadence(token: String): Boolean = CADENCE.matches(token)
+
     /** `150-160bpm`, `155bpm`, `<150bpm`, `>170bpm`; null when [token] is not a bpm target. */
     fun bpm(token: String, original: String): StepTarget? {
         val match = BPM.matchEntire(token) ?: return null

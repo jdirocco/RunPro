@@ -142,3 +142,16 @@ an independent cache snapshot exposed only through a non-exported FileProvider w
 access. Local deletion prunes summary cache entries on the next scan. Export ledgers retain remote
 identity/hash history to recognize retransmissions and avoid duplicate Strava uploads / Health Connect
 inserts; phone deletion never requests remote deletion. All file operations use worker dispatchers.
+
+## Workouts tab implementation (#226)
+
+The library stores workout **text**, not model JSON: one `<id>.txt` per workout in `files/workouts`, saved
+verbatim (also with errors, so drafts are never lost) by temp file + fsync + rename. Ids are slugs fixed at
+creation, so renaming a workout updates the same watch item. What is sent is always the parse of the current
+text. FIT imports and workouts sent before the library existed are converted to text by
+`WorkoutTextWriter`; text cannot hold every FIT value exactly (paces round to whole seconds, an intensity
+not implied by a cue or section becomes a cue keyword), and the editor shows the result before anything is
+sent. Edits save after a short pause in typing, on Save, on leaving the editor and when the activity stops.
+Multi-select delete asks for confirmation, deletes from the watch first (`DataClient` delete) and from the
+phone only when that worked. The preview resolves targets with the profile synced from the watch (#224) and
+says so when none has synced.

@@ -7,8 +7,10 @@ import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import com.runpro.core.sync.PhoneWorkoutSender
+import com.runpro.core.sync.PhoneWorkouts
 import com.runpro.core.sync.WorkoutDataTransport
 import com.runpro.core.sync.WorkoutLibrary
+import com.runpro.core.sync.WorkoutSourceLibrary
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ExecutionException
@@ -28,7 +30,7 @@ object WorkoutSyncRunner {
         Thread(runnable, "runpro-workout-sync").apply { isDaemon = true }
     }
 
-    /** Where [WorkoutShareScreen] runs I/O and transfer work; tests replace it to run inline. */
+    /** Where the Workouts tab runs I/O and transfer work; tests replace it to run inline. */
     internal var dispatcher: CoroutineDispatcher = executor.asCoroutineDispatcher()
 
     /** Builds the sender; tests replace it with one backed by a fake [WorkoutDataTransport]. */
@@ -38,6 +40,15 @@ object WorkoutSyncRunner {
     fun sentDir(context: Context): File = File(context.filesDir, "sent-workouts")
 
     fun sender(context: Context): PhoneWorkoutSender = senderFactory(context.applicationContext)
+
+    /** The phone's authored workout texts (`files/workouts`, #226). */
+    fun libraryDir(context: Context): File = File(context.filesDir, "workouts")
+
+    /** Library, import, watch sync and delete of the Workouts tab (#226). Call its methods on [dispatcher]. */
+    fun workouts(context: Context): PhoneWorkouts = PhoneWorkouts(
+        WorkoutSourceLibrary(libraryDir(context.applicationContext).toPath()),
+        sender(context)
+    )
 
     private fun defaultSender(context: Context): PhoneWorkoutSender = PhoneWorkoutSender(
         sentLibrary = WorkoutLibrary(sentDir(context).toPath()),

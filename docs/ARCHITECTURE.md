@@ -509,13 +509,24 @@ with `schemaVersion = 1` and `sentAtEpochMillis` at Wearable `DataClient` paths 
 (plain slugs verbatim, other ids as reversible `u-<hex>`). `WorkoutImporter` and `WorkoutSummaryFormatter`
 parse shared text (#149) and FIT workout files (#151) and format expanded steps or line-numbered errors.
 In `:mobile`, `MainActivity` routes share (`ACTION_SEND`, `ACTION_SEND_MULTIPLE`) and "Open with"
-(`ACTION_VIEW`) intents to the Workouts tab with no editor, one **Send to watch** button, and a sent-workouts list
-(`files/sent-workouts`) with **Delete from watch** backed by `PhoneWorkoutSender` and
-`DataLayerWorkoutTransport` on `runpro-workout-sync`. In `:wear`, `WorkoutSyncListenerService` listens on
+(`ACTION_VIEW`) intents to the Workouts tab; sends go through `PhoneWorkoutSender` and
+`DataLayerWorkoutTransport` on `runpro-workout-sync`, which records sent workouts in `files/sent-workouts`. In `:wear`, `WorkoutSyncListenerService` listens on
 `DATA_CHANGED` for `/runpro/workouts`, writes/deletes through `WorkoutSyncInbox` into `WorkoutLibrary` with
 the same atomic rules (rejecting unknown schema versions without crashing), and bumps
 `WatchWorkoutSync.revision` so `MainActivity` refreshes; runs in progress are never touched. Decisions:
 ADR 0010 addendum and ADR 0025.
+
+**Phone Workouts tab (#226, ADR 0038).** `:core:model` holds the editor logic as pure Kotlin:
+`WorkoutSyntax` (highlighting tokens with the parser's rules), `WorkoutCompletions` (caret completions),
+`WorkoutSnippet` (blocks and templates), `WorkoutTextWriter` (model to text, so FIT imports and earlier sent
+workouts become editable text) and `estimate()` (preview totals with targets resolved against a profile).
+`PhoneWorkouts` and `WorkoutSourceLibrary` (`:core:sync`) keep the phone library as one `<id>.txt` per
+workout in `files/workouts` (temp file, fsync, rename; text kept verbatim even with errors; ids fixed at
+creation), import shared text/FIT, send the parsed text through `PhoneWorkoutSender`, and delete selected
+workouts from the watch first and the phone second. In `:mobile`, `WorkoutsController` runs all of it on
+`runpro-workout-sync`; `WorkoutsTab` renders the library (multi-select, confirmation dialog) and the
+Compose editor (line numbers, `WorkoutHighlightTransformation`, completion bar, snippets, tappable errors,
+preview resolved with the profile synced by `PhoneWatchConfigSyncer`).
 
 **Watch configuration sync (#223, #224, ADR 0038).** `WatchConfigSyncProtocol` (`:core:sync`) encodes a
 `WatchConfigSnapshot` (`RunSettings`, auto-lap distance, `DataScreens`, `ImuMode`, plus `updatedAtEpochMillis`

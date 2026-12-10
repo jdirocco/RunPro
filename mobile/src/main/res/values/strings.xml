@@ -52,28 +52,72 @@
         <item quantity="other">Uploaded %1$d runs, %2$d already on Strava, %3$d still processing, %4$d failed.</item>
     </plurals>
     <string name="strava_workouts_button">Workouts on watch</string>
-    <string name="workouts_title">Workouts for watch</string>
-    <string name="workouts_hint">Share workout text or a .fit workout file to RunPro to preview its steps and send it to your watch.</string>
+    <string name="workouts_title">Workout library</string>
+    <string name="workouts_empty">No workouts yet. Write one, start from a template, or share a .txt or .fit workout to RunPro.</string>
+    <string name="workouts_new">New workout</string>
+    <string name="workouts_templates">From a template</string>
+    <string name="workouts_template_threshold">Threshold 3×2km</string>
+    <string name="workouts_template_kilometers">6×1km</string>
+    <string name="workouts_template_quarters">10×400m</string>
+    <string name="workouts_select">Select</string>
+    <string name="workouts_cancel">Cancel</string>
+    <string name="workouts_delete">Delete</string>
+    <plurals name="workouts_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="workouts_delete_title">Delete workouts?</string>
+    <plurals name="workouts_delete_message">
+        <item quantity="one">Delete %1$d workout from this phone and from the watch? This cannot be undone.</item>
+        <item quantity="other">Delete %1$d workouts from this phone and from the watch? This cannot be undone.</item>
+    </plurals>
+    <string name="workouts_watch_not_sent">Not on watch</string>
+    <string name="workouts_watch_on">On watch</string>
+    <string name="workouts_watch_changed">Changed since sent</string>
+    <plurals name="workouts_error_count">
+        <item quantity="one">%1$d error</item>
+        <item quantity="other">%1$d errors</item>
+    </plurals>
+    <string name="workouts_item_summary">%1$s · %2$s</string>
+    <string name="workouts_back">‹ Workouts</string>
+    <string name="workouts_save">Save</string>
+    <string name="workouts_saved">Saved</string>
     <string name="workouts_send_to_watch">Send to watch</string>
-    <string name="workouts_sent_title">Workouts sent to watch</string>
-    <string name="workouts_sent_empty">No workouts sent to the watch yet.</string>
-    <string name="workouts_sent_item">%1$s — %2$s</string>
-    <string name="workouts_delete_from_watch">Delete from watch</string>
-    <string name="workouts_delete_from_watch_for">Delete %1$s from watch</string>
-    <string name="workouts_parse_failed_title">Could not parse %1$s</string>
+    <string name="workouts_editor_label">Workout text</string>
+    <string name="workouts_insert_warmup">+ Warm-up</string>
+    <string name="workouts_insert_repeat">+ Repeats</string>
+    <string name="workouts_insert_cooldown">+ Cool-down</string>
+    <string name="workouts_completions_all">All…</string>
+    <string name="workouts_valid">Valid workout · ready to send</string>
+    <string name="workouts_error_line">Line %1$d: %2$s</string>
+    <string name="workouts_preview_title">Preview</string>
+    <string name="workouts_estimate_time">Time %1$s</string>
+    <string name="workouts_estimate_time_estimated">Time ≈ %1$s</string>
+    <string name="workouts_estimate_distance">Distance %1$s</string>
+    <string name="workouts_estimate_distance_estimated">Distance ≈ %1$s</string>
+    <plurals name="workouts_estimate_unknown_time">
+        <item quantity="one">+ %1$d step of unknown time</item>
+        <item quantity="other">+ %1$d steps of unknown time</item>
+    </plurals>
+    <plurals name="workouts_estimate_unknown_distance">
+        <item quantity="one">+ %1$d step of unknown distance</item>
+        <item quantity="other">+ %1$d steps of unknown distance</item>
+    </plurals>
+    <string name="workouts_estimate_note">≈ uses the middle of pace targets. Zones and percentages resolve with the watch profile.</string>
+    <string name="workouts_profile_missing">The watch profile has not synced yet: zones and percentages cannot be resolved. Open the Watch tab to sync.</string>
+    <plurals name="workouts_status_imported">
+        <item quantity="one">Imported %1$d workout.</item>
+        <item quantity="other">Imported %1$d workouts.</item>
+    </plurals>
+    <string name="workouts_status_import_failed">Could not import %1$s: %2$s</string>
     <string name="workouts_status_sending">Sending to watch…</string>
     <string name="workouts_status_sent_one">Sent %1$s to watch. It will appear on the next sync.</string>
-    <plurals name="workouts_status_sent_many">
-        <item quantity="one">Sent %1$d workout to watch. It will appear on the next sync.</item>
-        <item quantity="other">Sent %1$d workouts to watch. They will appear on the next sync.</item>
-    </plurals>
     <string name="workouts_status_send_failed">Could not send %1$s: %2$s</string>
-    <plurals name="workouts_status_send_partial">
-        <item quantity="one">Sent %1$d workout, %2$d failed.</item>
-        <item quantity="other">Sent %1$d workouts, %2$d failed.</item>
+    <string name="workouts_status_invalid">Fix the errors before sending.</string>
+    <plurals name="workouts_status_deleted">
+        <item quantity="one">Deleted %1$d workout.</item>
+        <item quantity="other">Deleted %1$d workouts.</item>
     </plurals>
-    <string name="workouts_status_deleting">Deleting %1$s from watch…</string>
-    <string name="workouts_status_deleted">Deleted %1$s from watch.</string>
     <string name="workouts_status_delete_failed">Could not delete %1$s: %2$s</string>
     <string name="workouts_status_error">Workout action failed (%1$s).</string>
     <string name="phone_runs">Runs</string>

@@ -34,7 +34,8 @@ object WorkoutTextParser {
         return document.finish(fallbackName.trim().ifEmpty { DEFAULT_NAME }, id)
     }
 
-    internal fun slug(name: String): String =
+    /** The default workout id for [name]: lowercase ASCII letters and digits joined by `-`. */
+    fun slug(name: String): String =
         name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "workout" }
 }
 
