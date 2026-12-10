@@ -17,6 +17,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.wear.compose.material3.MaterialTheme
+import com.runpro.core.model.CalibrationAdvice
+import com.runpro.core.model.CalibrationSuggestion
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.DisplayUnits
 import com.runpro.core.model.DistanceCalibration
@@ -37,6 +39,14 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [30], qualifiers = "w227dp-h227dp")
 class SettingsScreenTest {
     @get:Rule val compose = createComposeRule()
+
+    private val watchSuggestion = CalibrationSuggestion(
+        SourceId.HEALTH_SERVICES.value,
+        1.035,
+        "run-indoor",
+        5175.0,
+        5000.0
+    )
 
     @Test
     fun `the default run mode toggles between outdoor and indoor (#218)`() {
@@ -63,6 +73,39 @@ class SettingsScreenTest {
         compose.browseTo("Indoor calibration: ×0.995").performClick()
         compose.browseTo("Reset ×1.000").performClick()
         assertEquals(DistanceCalibration(), settings.calibration)
+    }
+
+    @Test
+    fun `a GPS suggestion for the indoor calibration is applied or dismissed (#220)`() {
+        var settings by mutableStateOf(RunSettings())
+        var advice by mutableStateOf(CalibrationAdvice().with(watchSuggestion))
+        compose.setContent {
+            SettingsScreen(
+                settings,
+                { settings = it },
+                {},
+                advice = advice,
+                updateAdvice = { advice = it }
+            )
+        }
+        compose.browseTo("GPS suggests a new indoor calibration", substring = true)
+        compose.browseTo("Indoor calibration: ×1.000 · GPS ×1.035").performClick()
+        compose.browseTo(
+            "A run with good GPS measured 5.17 km where this source measured 5.00 km",
+            substring = true
+        )
+        compose.browseTo("Dismiss GPS").performClick()
+        assertNull(advice.suggestionFor(SourceId.HEALTH_SERVICES))
+        assertEquals(DistanceCalibration(), settings.calibration)
+        compose.browseTo("Cancel").performClick()
+        compose.browseTo("Indoor calibration: ×1.000").assertIsDisplayed()
+
+        advice = CalibrationAdvice().with(watchSuggestion)
+        compose.browseTo("Indoor calibration: ×1.000 · GPS ×1.035").performClick()
+        compose.browseTo("Apply GPS ×1.035").performClick()
+        assertEquals(1.035, settings.calibration.factorOf(SourceId.HEALTH_SERVICES), 1e-9)
+        assertNull(advice.suggestionFor(SourceId.HEALTH_SERVICES))
+        compose.browseTo("Indoor calibration: ×1.035").assertIsDisplayed()
     }
 
     @Test

@@ -431,4 +431,12 @@
     <string name="settings_indoor_calibration_note">La calibrazione indoor moltiplica distanza e passo dell\'orologio nelle corse sul tapis roulant; \"Calibra e salva\" dopo una corsa sul tapis roulant la imposta per te.</string>
     <string name="sensors_calibration">Calibrazione: %1$s</string>
     <string name="sensors_calibration_note">La calibrazione moltiplica distanza e passo di questo sensore in ogni corsa.</string>
+    <string name="calibration_with_suggestion">%1$s · GPS %2$s</string>
+    <string name="calibration_apply_suggestion">Applica GPS %1$s</string>
+    <string name="calibration_dismiss_suggestion">Ignora GPS</string>
+    <string name="calibration_suggestion_detail">Una corsa con buon GPS ha misurato %1$s dove questa sorgente ha misurato %2$s: il GPS suggerisce %3$s. Applicalo o tieni il tuo; non cambia nulla finché non scegli.</string>
+    <string name="sensors_suggestion_note">Il GPS suggerisce una nuova calibrazione del sensore da piede: apri il sensore, poi Calibrazione.</string>
+    <string name="settings_indoor_suggestion_note">Il GPS suggerisce una nuova calibrazione indoor (dal tuo passo all\'aperto): apri Calibrazione indoor.</string>
+    <string name="summary_footpod_suggestion">Il GPS suggerisce sensore da piede %1$s · Sensori</string>
+    <string name="summary_watch_suggestion">Il GPS suggerisce indoor %1$s · Impostazioni</string>
 </resources>

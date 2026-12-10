@@ -136,6 +136,14 @@ delivery, warning readability and platform shutdown are the owner scenario F11; 
 - Physical accuracy of the factors and the post-run flow on the watch are the owner check *Indoor calibration
   check (#219)*; no field result is claimed.
 
+## GPS calibration suggestion evidence (#220, ADR 0040)
+
+- `GpsCalibrationTest`: the analysis reads the journal only (its bytes unchanged) and skips unfinished runs; a
+  suggestion never changes the saved calibration (R1: a run only uses factors applied before its start).
+- `WatchCalibrationAdviceTest`: the review runs under the storage lock off the main thread (R6) and requests the
+  phone sync afterwards even when the journal is missing or cannot be analysed (R3).
+- Physical accuracy is the owner check *GPS calibration suggestion check (#220)*; no field result is claimed.
+
 ## Phone sync evidence
 
 - `PhoneSyncTest` sends 20 runs through an in-process link that fails half of the exchanges (phone out of

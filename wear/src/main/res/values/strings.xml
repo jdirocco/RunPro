@@ -428,4 +428,13 @@
     <string name="settings_indoor_calibration_note">Indoor calibration multiplies the watch distance and pace of treadmill runs; \"Calibrate &amp; save\" after a treadmill run sets it for you.</string>
     <string name="sensors_calibration">Calibration: %1$s</string>
     <string name="sensors_calibration_note">The calibration multiplies this sensor\'s distance and pace in every run.</string>
+    <!-- GPS-assisted calibration suggestions (#220) -->
+    <string name="calibration_with_suggestion">%1$s · GPS %2$s</string>
+    <string name="calibration_apply_suggestion">Apply GPS %1$s</string>
+    <string name="calibration_dismiss_suggestion">Dismiss GPS</string>
+    <string name="calibration_suggestion_detail">A run with good GPS measured %1$s where this source measured %2$s: GPS suggests %3$s. Apply it or keep yours; nothing changes until you choose.</string>
+    <string name="sensors_suggestion_note">GPS suggests a new foot sensor calibration: open the sensor, then Calibration.</string>
+    <string name="settings_indoor_suggestion_note">GPS suggests a new indoor calibration (from your outdoor stride): open Indoor calibration.</string>
+    <string name="summary_footpod_suggestion">GPS suggests foot sensor %1$s · Sensors</string>
+    <string name="summary_watch_suggestion">GPS suggests indoor %1$s · Settings</string>
 </resources>

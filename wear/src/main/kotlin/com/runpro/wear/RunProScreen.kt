@@ -38,9 +38,11 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.runpro.core.model.CalibrationAdvice
 import com.runpro.core.model.Distance
 import com.runpro.core.model.ImuMode
 import com.runpro.core.model.RunEvent
+import com.runpro.core.model.SourceId
 import com.runpro.core.model.StopReason
 import com.runpro.core.recording.RunCalibration
 import com.runpro.core.recording.RunPhase
@@ -156,7 +158,7 @@ private fun StoppedHost(
         decision == StopDecision.ASK -> SaveOrDiscardScreen(
             state = state,
             save = {
-                actions.saveRun()
+                actions.saveRun(state.run?.id)
                 onDecision(StopDecision.SAVED)
             },
             discard = { onDecision(StopDecision.CONFIRM_DISCARD) },
@@ -198,9 +200,25 @@ private fun StoppedHost(
                 state.copy(totals = state.totals.copy(distance = Distance(it)))
             } ?: state,
             batteryUse,
-            done = dismiss
+            done = dismiss,
+            notice = suggestionNotice(setup.calibrationAdvice, state)
         )
     }
+}
+
+/** The GPS calibration suggestion this run made (#220), if any: a line on the summary, never a prompt. */
+@Composable
+private fun suggestionNotice(advice: CalibrationAdvice, state: RunState): String? {
+    val runId = state.run?.id?.value
+    val suggestion = advice.suggestions.firstOrNull { it.runId == runId } ?: return null
+    return stringResource(
+        if (suggestion.source == SourceId.HEALTH_SERVICES.value) {
+            R.string.summary_watch_suggestion
+        } else {
+            R.string.summary_footpod_suggestion
+        },
+        calibrationFactorLabel(suggestion.factor)
+    )
 }
 
 private fun isAutomaticStop(state: RunState): Boolean {

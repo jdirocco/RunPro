@@ -15,6 +15,8 @@ import com.runpro.core.ble.PairedSensor
 import com.runpro.core.ble.ScannedSensor
 import com.runpro.core.ble.SensorCheckResult
 import com.runpro.core.ble.SensorWarning
+import com.runpro.core.model.CalibrationAdvice
+import com.runpro.core.model.CalibrationSuggestion
 import com.runpro.core.model.DistanceCalibration
 import com.runpro.core.model.SourcePreference
 import com.runpro.core.model.SourcePriorities
@@ -110,6 +112,42 @@ class SensorScreenTest {
         compose.browseTo("Reset ×1.000").performClick()
         assertEquals(DistanceCalibration(), state.calibration)
         compose.browseTo("Calibration: ×1.000").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a GPS suggestion for a foot sensor is shown, applied or dismissed (#220)`() {
+        val footpod = PairedSensor("AA:BB:CC:DD:EE:02", BleSensorKind.FOOTPOD, "Pod")
+        val suggestion = CalibrationSuggestion(footpod.source.value, 1.042, "run-1", 5210.0, 5000.0)
+        var state by mutableStateOf(
+            SensorScreenState(
+                paired = listOf(strap, footpod),
+                bluetoothAllowed = true,
+                advice = CalibrationAdvice().with(suggestion)
+            )
+        )
+        compose.setContent {
+            SensorScreen(
+                state,
+                SensorActions(
+                    updateCalibration = { state = state.copy(calibration = it) },
+                    updateAdvice = { state = state.copy(advice = it) }
+                )
+            )
+        }
+        compose.browseTo("GPS suggests a new foot sensor calibration", substring = true)
+        compose.browseTo("Footpod: Pod").performClick()
+        compose.browseTo("Calibration: ×1.000 · GPS ×1.042").performClick()
+        compose.browseTo("Dismiss GPS").performClick()
+        assertEquals(CalibrationAdvice(), state.advice)
+        assertEquals(DistanceCalibration(), state.calibration)
+        compose.browseTo("Cancel").performClick()
+
+        state = state.copy(advice = CalibrationAdvice().with(suggestion))
+        compose.browseTo("Calibration: ×1.000 · GPS ×1.042").performClick()
+        compose.browseTo("Apply GPS ×1.042").performClick()
+        assertEquals(1.042, state.calibration.factorOf(footpod.source), 1e-9)
+        assertEquals(CalibrationAdvice(), state.advice)
+        compose.browseTo("Calibration: ×1.042").assertIsDisplayed()
     }
 
     @Test

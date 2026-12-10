@@ -23,12 +23,14 @@ import com.runpro.core.ble.ScannedSensor
 import com.runpro.core.ble.SensorCheckResult
 import com.runpro.core.ble.SensorWarning
 import com.runpro.core.ble.SourceDiagnostic
+import com.runpro.core.model.CalibrationAdvice
 import com.runpro.core.model.DistanceCalibration
 import com.runpro.core.model.SourcePriorities
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.service.RunPermission
 import com.runpro.core.recording.service.ServiceStartPolicy
 import com.runpro.wear.AndroidPermissions
+import com.runpro.wear.CalibrationAdvicePreferences
 import com.runpro.wear.R
 import com.runpro.wear.RecordingService
 import com.runpro.wear.WorkoutPreferences
@@ -115,6 +117,7 @@ class SensorActivity : ComponentActivity() {
                     forget = ::forget,
                     updatePriorities = ::updatePriorities,
                     updateCalibration = ::updateCalibration,
+                    updateAdvice = ::updateAdvice,
                     close = ::finish
                 )
             )
@@ -156,6 +159,8 @@ class SensorActivity : ComponentActivity() {
             priorities = savedSettings.sourcePriorities,
             theme = savedSettings.theme,
             calibration = savedSettings.calibration,
+            advice = CalibrationAdvicePreferences.load(this),
+            distanceUnit = savedSettings.units.distance,
             statuses = inspected
         )
     }
@@ -280,6 +285,11 @@ class SensorActivity : ComponentActivity() {
             factors.reset(sensor.source)
         }
         if (calibration != state.calibration) updateCalibration(calibration)
+        // And so does its pending GPS suggestion (#220).
+        val advice = removed.fold(state.advice) { pending, sensor ->
+            pending.dismiss(sensor.source)
+        }
+        if (advice != state.advice) updateAdvice(advice)
         state = state.copy(
             paired = remaining,
             searching = null,
@@ -298,6 +308,12 @@ class SensorActivity : ComponentActivity() {
             current.copy(runSettings = current.runSettings.copy(calibration = calibration))
         )
         state = state.copy(calibration = calibration)
+    }
+
+    /** The runner applied or dismissed a GPS suggestion (#220). */
+    private fun updateAdvice(advice: CalibrationAdvice) {
+        CalibrationAdvicePreferences.save(this, advice)
+        state = state.copy(advice = advice)
     }
 
     private fun updatePriorities(priorities: SourcePriorities) {

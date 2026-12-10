@@ -27,6 +27,7 @@ import androidx.core.content.edit
 import androidx.wear.ambient.AmbientLifecycleObserver
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.SourceDiagnostic
+import com.runpro.core.model.CalibrationAdvice
 import com.runpro.core.model.Distance
 import com.runpro.core.model.ImuMode
 import com.runpro.core.model.RunId
@@ -111,6 +112,7 @@ class MainActivity : ComponentActivity() {
     private var showingDataScreens by mutableStateOf(false)
     private var showingDiagnostics by mutableStateOf(false)
     private var dataScreens by mutableStateOf(DataScreens.DEFAULT)
+    private var calibrationAdvice by mutableStateOf(CalibrationAdvice())
     private lateinit var history: WatchHistory
     private lateinit var workouts: WatchWorkouts
 
@@ -345,15 +347,7 @@ class MainActivity : ComponentActivity() {
                 theme = theme
             )
         } else if (showingSettings && canShowHistory) {
-            SettingsScreen(
-                workoutSettings.runSettings,
-                update = {
-                    workoutSettings = workoutSettings.copy(runSettings = it)
-                    WorkoutPreferences.save(this, workoutSettings)
-                },
-                close = { showingSettings = false },
-                openDiagnostics = { showingDiagnostics = true }
-            )
+            SettingsContent()
         } else if (showingHistory && canShowHistory) {
             RunHistoryHost(
                 historyState = history.state,
@@ -368,6 +362,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Settings, with the pending GPS calibration suggestion for the watch (#220). */
+    @Composable
+    private fun SettingsContent() {
+        SettingsScreen(
+            workoutSettings.runSettings,
+            update = {
+                workoutSettings = workoutSettings.copy(runSettings = it)
+                WorkoutPreferences.save(this, workoutSettings)
+            },
+            close = { showingSettings = false },
+            openDiagnostics = { showingDiagnostics = true },
+            advice = calibrationAdvice,
+            updateAdvice = {
+                calibrationAdvice = it
+                CalibrationAdvicePreferences.save(this, it)
+            }
+        )
+    }
+
     @Composable
     private fun RunScreen() {
         val library by workouts.state.collectAsState()
@@ -380,7 +393,8 @@ class MainActivity : ComponentActivity() {
                 imuMode,
                 strapPaired,
                 footpodPaired,
-                library
+                library,
+                calibrationAdvice
             ),
             runState,
             exercise,
@@ -435,7 +449,15 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent(this, SensorActivity::class.java))
         },
         openDiagnostics = { showingDiagnostics = true },
-        saveRun = { PhoneSync.request(this) },
+        // Reviewed for GPS calibration suggestions (#220), then sent: the review requests the sync itself.
+        saveRun = { runId ->
+            if (runId == null) {
+                PhoneSync.request(this)
+            } else {
+                WatchCalibrationAdvisor(this, requestSync = { PhoneSync.request(this) })
+                    .review(runId) { calibrationAdvice = it }
+            }
+        },
         discardRun = history::delete,
         // The calibration requests the sync itself, once it is in the journal (#219).
         calibrateRun = { runId, target ->
@@ -502,6 +524,7 @@ class MainActivity : ComponentActivity() {
     private fun refresh() {
         // The runner comes back here from the sensors screen (paired sensors & source priorities).
         workoutSettings = WorkoutPreferences.load(this)
+        calibrationAdvice = CalibrationAdvicePreferences.load(this)
         val paired = BlePreferences.load(this)
         strapPaired = paired.any { it.kind == BleSensorKind.HEART_RATE }
         footpodPaired = paired.any {
@@ -552,7 +575,9 @@ data class SetupState(
     /** A footpod (or Stryd) is paired: an indoor warm-up says when it is not streaming yet (#218). */
     val footpodPaired: Boolean = false,
     /** The workout library (#153). */
-    val library: WorkoutLibraryState = WorkoutLibraryState()
+    val library: WorkoutLibraryState = WorkoutLibraryState(),
+    /** Pending GPS calibration suggestions (#220): the summary of the run that made one mentions it. */
+    val calibrationAdvice: CalibrationAdvice = CalibrationAdvice()
 )
 
 class SetupActions(
@@ -570,7 +595,8 @@ class SetupActions(
     val openDiagnostics: () -> Unit = {},
     val refreshWorkouts: () -> Unit = {},
     val deleteWorkout: (String) -> Unit = {},
-    val saveRun: () -> Unit = {},
+    /** Save: the stopped run (null if unknown) is reviewed for calibration suggestions (#220), then sent. */
+    val saveRun: (RunId?) -> Unit = {},
     val discardRun: (RunId) -> Unit = {},
     /** "Calibrate and save" (#219): corrects the stopped run to the treadmill's distance, then sends it. */
     val calibrateRun: (RunId, Distance) -> Unit = { _, _ -> },

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.runpro.core.model.CalibrationSuggestion
 import com.runpro.core.model.Distance
 import com.runpro.core.model.DistanceCalibration
 import com.runpro.core.model.DistanceUnit
@@ -148,22 +149,41 @@ private fun TargetStepper(hundredths: Long, step: (Int) -> Unit) {
 
 /**
  * Views, edits and resets one source's calibration factor (#219): ±0.005 per tap, Save keeps it, Reset goes back
- * to 1.000. [title] receives the factor being edited.
+ * to 1.000. [title] receives the factor being edited. A pending GPS [suggestion] (#220) comes first: Apply saves its
+ * factor and [dismiss] drops it; the detail page says what it was measured on.
  */
 @Composable
 internal fun CalibrationFactorEditor(
     title: @Composable (String) -> String,
     factor: Double,
     save: (Double) -> Unit,
-    close: () -> Unit
+    close: () -> Unit,
+    suggestion: CalibrationSuggestion? = null,
+    dismiss: () -> Unit = {},
+    unit: DistanceUnit = DistanceUnit.KILOMETER
 ) {
     var value by remember(factor) { mutableDoubleStateOf(factor) }
     val change: (Double) -> Unit = {
         value = DistanceCalibration.normalize(value + it)
     }
+    val suggested = suggestion?.let {
+        listOf(
+            MenuChoice(
+                stringResource(
+                    R.string.calibration_apply_suggestion,
+                    calibrationFactorLabel(it.factor)
+                )
+            ) {
+                save(it.factor)
+                dismiss()
+                close()
+            },
+            MenuChoice(stringResource(R.string.calibration_dismiss_suggestion), click = dismiss)
+        )
+    }.orEmpty()
     PagedMenu(
         title = title(calibrationFactorLabel(value)),
-        choices = listOf(
+        choices = suggested + listOf(
             MenuChoice(stringResource(R.string.settings_increase)) { change(FACTOR_STEP) },
             MenuChoice(stringResource(R.string.settings_decrease)) { change(-FACTOR_STEP) },
             MenuChoice(stringResource(R.string.settings_save)) {
@@ -177,9 +197,35 @@ internal fun CalibrationFactorEditor(
         ),
         close = close,
         closeLabel = stringResource(R.string.history_cancel),
+        notes = listOfNotNull(suggestion?.let { suggestionDetail(it, unit) }),
         perPage = 4
     )
 }
+
+/** What a suggestion was measured on, in the display unit. */
+@Composable
+private fun suggestionDetail(suggestion: CalibrationSuggestion, unit: DistanceUnit): String {
+    val unitLabel = stringResource(
+        if (unit == DistanceUnit.MILE) R.string.unit_mi else R.string.unit_km
+    )
+    return stringResource(
+        R.string.calibration_suggestion_detail,
+        "${displayDistance(Distance(suggestion.referenceMeters), unit)} $unitLabel",
+        "${displayDistance(Distance(suggestion.measuredMeters), unit)} $unitLabel",
+        calibrationFactorLabel(suggestion.factor)
+    )
+}
+
+/** The factor as a menu row shows it, with the pending GPS [suggestion] if any (#220). */
+@Composable
+internal fun calibrationRowLabel(factor: Double, suggestion: CalibrationSuggestion?): String =
+    suggestion?.let {
+        stringResource(
+            R.string.calibration_with_suggestion,
+            calibrationFactorLabel(factor),
+            calibrationFactorLabel(it.factor)
+        )
+    } ?: calibrationFactorLabel(factor)
 
 /** A factor as the watch shows it: `×1.042`. */
 internal fun calibrationFactorLabel(factor: Double): String = "×%.3f".format(Locale.US, factor)
