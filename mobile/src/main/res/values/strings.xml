@@ -79,7 +79,6 @@
     <string name="phone_runs">Runs</string>
     <string name="phone_workouts">Workouts</string>
     <string name="phone_watch">Watch</string>
-    <string name="phone_watch_hint">Configure running settings on your watch. Phone configuration is coming soon.</string>
     <string name="phone_toggle_theme">Switch dark / light theme</string>
     <string name="phone_watch_title">Watch settings</string>
     <string name="runs_refresh">Refresh runs</string>
@@ -108,4 +107,146 @@
     <string name="runs_action_failed">Run action failed (%1$s).</string>
     <string name="health_connect_status_granted">Health Connect permissions granted. Ready to sync.</string>
     <string name="health_connect_title">Health Connect</string>
+
+    <!-- Watch tab & settings (#224) -->
+    <string name="watch_back">Back</string>
+    <string name="watch_sync_now">Sync now</string>
+    <string name="watch_syncing">Syncing…</string>
+    <string name="watch_status_card_title">Watch connection &amp; sync</string>
+    <string name="watch_status_checking">Checking watch connection…</string>
+    <string name="watch_status_connected">Connected: %1$s</string>
+    <string name="watch_status_connected_nearby">Connected nearby: %1$s</string>
+    <string name="watch_status_disconnected">Watch not connected</string>
+    <string name="watch_status_unknown">Watch status unknown</string>
+    <string name="watch_status_error">Watch connection unavailable</string>
+    <string name="watch_last_sync">Last sync: %1$s · %2$s</string>
+    <string name="watch_sync_pending">Pending sync to watch</string>
+    <string name="watch_sync_up_to_date">Synced with watch</string>
+    <string name="watch_origin_watch">Watch</string>
+    <string name="watch_origin_phone">Phone</string>
+    <string name="watch_awaiting_bootstrap">Waiting for initial configuration from your watch. Open RunPro on the watch and tap Sync now before editing so watch settings are not overwritten.</string>
+    <string name="watch_sync_error">Sync failed: %1$s</string>
+    <string name="watch_phone_theme_title">Phone app appearance</string>
+    <string name="watch_section_profile">Profile &amp; Zones</string>
+    <string name="watch_section_profile_summary_empty">Max HR, LTHR, threshold pace and live zones</string>
+    <string name="watch_section_run_alerts">Run &amp; Alerts</string>
+    <string name="watch_section_sensor_priorities">Sensor Priorities</string>
+    <plurals name="watch_section_sensor_priorities_summary">
+        <item quantity="one">%1$d of %2$d external-first · BLE pairing stays on watch</item>
+        <item quantity="other">%1$d of %2$d external-first · BLE pairing stays on watch</item>
+    </plurals>
+    <string name="watch_section_display_advanced">Display &amp; Advanced</string>
+
+    <!-- Profile & Zones -->
+    <string name="watch_profile_card_title">Runner profile</string>
+    <string name="watch_profile_max_hr">Max HR (bpm)</string>
+    <string name="watch_profile_resting_hr">Resting HR (bpm)</string>
+    <string name="watch_profile_lthr">LTHR (bpm)</string>
+    <string name="watch_profile_threshold_pace">Threshold pace (%1$s)</string>
+    <string name="watch_profile_weight">Weight (%1$s)</string>
+    <string name="watch_profile_pace_hint">m:ss (e.g. 4:30)</string>
+    <string name="watch_profile_save">Save profile</string>
+    <string name="watch_hr_zone_method_title">HR zone method</string>
+    <string name="watch_hr_method_max_hr">Max HR</string>
+    <string name="watch_hr_method_lthr">LTHR</string>
+    <string name="watch_hr_zones_title">HR zones (%1$s)</string>
+    <string name="watch_hr_zones_missing_max">Enter a valid Max HR (60–250 bpm) to preview the 5 HR zones.</string>
+    <string name="watch_hr_zones_missing_lthr">Enter a valid LTHR (60–250 bpm) to preview the 5 HR zones.</string>
+    <string name="watch_pace_zones_title">Pace zones (%1$s)</string>
+    <string name="watch_pace_zones_missing">Enter a valid threshold pace to preview the 5 pace zones.</string>
+    <string name="watch_zone_col_zone">Zone</string>
+    <string name="watch_zone_col_percent">%</string>
+    <string name="watch_zone_col_range">Range</string>
+    <string name="watch_zone_label">Z%1$d</string>
+    <string name="watch_hr_zone_range">%1$d–%2$d bpm</string>
+    <string name="watch_hr_zone_open">%1$d+ bpm</string>
+    <string name="watch_pace_zone_slow">Slower than %1$s</string>
+    <string name="watch_pace_zone_fast">Faster than %1$s</string>
+    <string name="watch_pace_zone_range">%1$s–%2$s</string>
+    <string name="watch_unit_pace_km">min/km</string>
+    <string name="watch_unit_pace_mi">min/mi</string>
+    <string name="watch_unit_kg">kg</string>
+    <string name="watch_unit_lb">lb</string>
+
+    <!-- Run & Alerts -->
+    <string name="watch_run_card_title">Run settings</string>
+    <string name="watch_units_label">Display units</string>
+    <string name="watch_units_metric">Metric (km, kg)</string>
+    <string name="watch_units_imperial">Imperial (mi, lb)</string>
+    <string name="watch_run_mode_label">Default run mode</string>
+    <string name="watch_run_mode_outdoor">Outdoor (GPS)</string>
+    <string name="watch_run_mode_indoor">Indoor (treadmill)</string>
+    <string name="watch_auto_lap_label">Auto-lap</string>
+    <string name="watch_auto_lap_off">Off</string>
+    <string name="watch_auto_lap_meters">%1$d m</string>
+    <string name="watch_auto_lap_custom">Custom auto-lap (m, empty = off)</string>
+    <string name="watch_auto_lap_apply">Apply auto-lap</string>
+    <string name="watch_auto_pause_label">Auto-pause</string>
+    <string name="watch_auto_pause_note">Pauses after 5 s below 0.5 m/s; resumes at 1 m/s. Sensor silence keeps recording.</string>
+    <string name="watch_countdown_label">Start countdown</string>
+    <string name="watch_countdown_off">Off</string>
+    <string name="watch_seconds_short">%1$d s</string>
+    <string name="watch_countdown_decrease">Decrease countdown</string>
+    <string name="watch_countdown_increase">Increase countdown</string>
+    <string name="watch_alerts_card_title">Alerts</string>
+    <string name="watch_alert_hr_low">HR low (bpm)</string>
+    <string name="watch_alert_hr_high">HR high (bpm)</string>
+    <string name="watch_alert_pace_fast">Pace fast (%1$s)</string>
+    <string name="watch_alert_pace_slow">Pace slow (%1$s)</string>
+    <string name="watch_alert_copy_hr_zone">Copy from HR zone</string>
+    <string name="watch_alert_copy_pace_zone">Copy from pace zone</string>
+    <string name="watch_alert_cooldown">Alert cooldown (s)</string>
+    <string name="watch_alert_save">Save alerts</string>
+    <string name="watch_alert_sensor_label">Sensor alerts</string>
+    <string name="watch_alert_sensor_note">Notify when a paired strap or footpod disconnects or reconnects.</string>
+    <string name="watch_alert_gps_label">GPS alerts</string>
+    <string name="watch_alert_gps_note">Notify when GPS fix is lost or recovered.</string>
+
+    <!-- Sensor Priorities -->
+    <string name="watch_priorities_note">Choose which source wins when both report during a run. The other remains as automatic fallback. Pair and manage BLE sensors directly on the watch.</string>
+    <string name="watch_priority_hr">Heart rate</string>
+    <string name="watch_priority_cadence">Cadence</string>
+    <string name="watch_priority_distance">Distance</string>
+    <string name="watch_priority_speed">Speed &amp; pace</string>
+    <string name="watch_priority_external_hr">External (Strap → Wrist)</string>
+    <string name="watch_priority_watch_hr">Watch (Wrist → Strap)</string>
+    <string name="watch_priority_external_cadence">External (Pod → Watch)</string>
+    <string name="watch_priority_watch_cadence">Watch (Watch → Pod)</string>
+    <string name="watch_priority_external_gps">External (Pod → GPS)</string>
+    <string name="watch_priority_watch_gps">Watch (GPS → Pod)</string>
+
+    <!-- Display & Advanced -->
+    <string name="watch_display_card_title">Watch display</string>
+    <string name="watch_theme_label">Watch theme</string>
+    <string name="watch_theme_dark">OLED Dark</string>
+    <string name="watch_theme_light">Sunlight Light</string>
+    <string name="watch_theme_note">Ambient always-on mode on the watch always stays dark.</string>
+    <string name="watch_keep_screen_on">Keep screen on</string>
+    <string name="watch_keep_screen_on_note">Keeps the watch awake during warm-up and runs when Always On Display is off (uses more battery).</string>
+    <string name="watch_advanced_card_title">Sensors &amp; diagnostics</string>
+    <string name="watch_imu_mode_label">IMU capture mode</string>
+    <string name="watch_imu_off">Off</string>
+    <string name="watch_imu_accel">Accelerometer</string>
+    <string name="watch_imu_accel_gyro">Accel + Gyro</string>
+    <string name="watch_imu_note">Writes 50 Hz motion data into a separate watch stream without affecting the run journal.</string>
+    <string name="watch_debug_trace">Debug trace</string>
+    <string name="watch_debug_trace_note">Stores raw sensor data, including location, on the watch for debugging.</string>
+
+    <!-- Validation errors -->
+    <string name="watch_err_invalid_number">Enter a valid number.</string>
+    <string name="watch_err_invalid_pace">Use m:ss format (e.g. 4:30).</string>
+    <string name="watch_err_max_hr_range">Must be between 60 and 250 bpm.</string>
+    <string name="watch_err_resting_hr_range">Must be between 20 and 150 bpm.</string>
+    <string name="watch_err_lthr_range">Must be between 60 and 250 bpm.</string>
+    <string name="watch_err_threshold_pace_range">Must be between 2:00 and 15:00 min/km.</string>
+    <string name="watch_err_weight_range">Must be between 20 and 300 kg.</string>
+    <string name="watch_err_resting_below_max">Resting HR must be below Max HR.</string>
+    <string name="watch_err_resting_below_lthr">Resting HR must be below LTHR.</string>
+    <string name="watch_err_lthr_below_max">LTHR must be below Max HR.</string>
+    <string name="watch_err_hr_alert_range">Must be between 40 and 250 bpm.</string>
+    <string name="watch_err_hr_low_below_high">HR low must be below HR high.</string>
+    <string name="watch_err_pace_alert_range">Must be between 2:00 and 30:00 min/km.</string>
+    <string name="watch_err_pace_fast_faster_slow">Fast pace must be faster than slow pace.</string>
+    <string name="watch_err_cooldown_range">Must be between 5 and 300 s.</string>
+    <string name="watch_err_auto_lap_range">Must be between 50 and 50000 m.</string>
 </resources>

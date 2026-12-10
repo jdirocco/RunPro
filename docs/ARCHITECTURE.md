@@ -514,7 +514,7 @@ the same atomic rules (rejecting unknown schema versions without crashing), and 
 `WatchWorkoutSync.revision` so `MainActivity` refreshes; runs in progress are never touched. Decisions:
 ADR 0010 addendum and ADR 0025.
 
-**Watch configuration sync (#223, ADR 0038).** `WatchConfigSyncProtocol` (`:core:sync`) encodes a
+**Watch configuration sync (#223, #224, ADR 0038).** `WatchConfigSyncProtocol` (`:core:sync`) encodes a
 `WatchConfigSnapshot` (`RunSettings`, auto-lap distance, `DataScreens`, `ImuMode`, plus `updatedAtEpochMillis`
 and `origin`) as canonical JSON with `schemaVersion = 1` at `/runpro/config/watch`; each device owns one
 `DataClient` item there. `WatchConfigSync` reconciles with Last-Write-Wins (strictly newer applies), keeps a
@@ -523,7 +523,11 @@ watch's snapshot first). In `:wear`, the preference objects' `save` queues `Watc
 `runpro-config` thread, which publishes the saved configuration when it changed; `WatchConfigListenerService`
 applies phone snapshots on the Data Layer thread (deferred while `RunTileState.phase` needs the foreground
 or an unstopped journal exists), mirrors them on the watch's item, and bumps `WatchConfigSyncer.revision`
-so `MainActivity` reloads its settings. BLE pairings and the selected workout stay watch-local.
+so `MainActivity` reloads its settings. In `:mobile`, the Watch tab (`WatchTabScreen`) shows watch reachability,
+last sync timestamp/origin, manual sync, and four configuration screens (Profile & Zones with live 5 HR/pace
+zone previews, Run & Alerts, Sensor Priorities, Display & Advanced) backed by `PhoneWatchConfigSyncer`
+(`runpro-phone-config` thread, R6) and `PhoneWatchConfigListenerService` (`DATA_CHANGED` on
+`/runpro/config/watch`). BLE pairings and the selected workout stay watch-local.
 
 ## Diagnostics and sensor log (`:core:ble` / `:core:sync` / `:wear` diagnostics / `:mobile`, #20)
 

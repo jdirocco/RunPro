@@ -214,8 +214,12 @@ Watch behaviour (real GPS and wrist HR, another app taking over) is a field resu
   run is preparing, running or paused, or while an unstopped journal waits for recovery, is only stored as
   pending: preferences stay unchanged and a started run keeps its Start settings; it applies after the run
   (R1, R2, R4). Recording, journal, BLE and FIT export paths are unchanged (R3, R5, R7, R8).
-- Delivery over the real Wearable Data Layer needs the phone Watch tab (#224) and is an owner field check;
-  no field result is claimed.
+- `PhoneWatchConfigSyncTest`, `WatchTabScreenTest` and `WatchConfigValidationTest` (`:mobile`, #224) verify
+  the phone Watch tab's `DATA_CHANGED` filter on `/runpro/config/watch`, watch-bootstrap safety (no default
+  push before receiving the watch's initial snapshot), off-main-thread `DataClient` reads/writes and preference
+  persistence (R6), pending-push retry, live HR/pace zone previews, input validation bounds, and bidirectional
+  UI reflection of watch-originated updates. Delivery over the real Wearable Data Layer remains an owner field
+  check; no field result is claimed.
 
 ## IMU capture evidence
 

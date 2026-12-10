@@ -85,7 +85,6 @@
     <string name="phone_runs">Corse</string>
     <string name="phone_workouts">Allenamenti</string>
     <string name="phone_watch">Orologio</string>
-    <string name="phone_watch_hint">Configura le impostazioni di corsa sull’orologio. La configurazione dal telefono sarà disponibile prossimamente.</string>
     <string name="phone_toggle_theme">Cambia tema scuro / chiaro</string>
     <string name="phone_watch_title">Impostazioni orologio</string>
     <string name="runs_refresh">Aggiorna corse</string>
@@ -115,4 +114,147 @@
     <string name="runs_action_failed">Operazione non riuscita (%1$s).</string>
     <string name="health_connect_status_granted">Permessi Health Connect concessi. Pronto per sincronizzare.</string>
     <string name="health_connect_title">Health Connect</string>
+
+    <!-- Scheda Orologio e impostazioni (#224) -->
+    <string name="watch_back">Indietro</string>
+    <string name="watch_sync_now">Sincronizza</string>
+    <string name="watch_syncing">Sincronizzazione…</string>
+    <string name="watch_status_card_title">Connessione e sincronizzazione</string>
+    <string name="watch_status_checking">Controllo connessione orologio…</string>
+    <string name="watch_status_connected">Connesso: %1$s</string>
+    <string name="watch_status_connected_nearby">Connesso vicino: %1$s</string>
+    <string name="watch_status_disconnected">Orologio non connesso</string>
+    <string name="watch_status_unknown">Stato orologio sconosciuto</string>
+    <string name="watch_status_error">Connessione orologio non disponibile</string>
+    <string name="watch_last_sync">Ultima sincronizzazione: %1$s · %2$s</string>
+    <string name="watch_sync_pending">Invio all\'orologio in attesa</string>
+    <string name="watch_sync_up_to_date">Sincronizzato con l\'orologio</string>
+    <string name="watch_origin_watch">Orologio</string>
+    <string name="watch_origin_phone">Telefono</string>
+    <string name="watch_awaiting_bootstrap">In attesa della configurazione iniziale dall\'orologio. Apri RunPro sull\'orologio e tocca Sincronizza prima di modificare, per non sovrascrivere le impostazioni dell\'orologio.</string>
+    <string name="watch_sync_error">Sincronizzazione non riuscita: %1$s</string>
+    <string name="watch_phone_theme_title">Aspetto app telefono</string>
+    <string name="watch_section_profile">Profilo e zone</string>
+    <string name="watch_section_profile_summary_empty">FC max, FC soglia, passo soglia e zone live</string>
+    <string name="watch_section_run_alerts">Corsa e avvisi</string>
+    <string name="watch_section_sensor_priorities">Priorità sensori</string>
+    <plurals name="watch_section_sensor_priorities_summary">
+        <item quantity="one">%1$d su %2$d esterno prima · associazione BLE sull\'orologio</item>
+        <item quantity="many">%1$d su %2$d esterno prima · associazione BLE sull\'orologio</item>
+        <item quantity="other">%1$d su %2$d esterno prima · associazione BLE sull\'orologio</item>
+    </plurals>
+    <string name="watch_section_display_advanced">Schermo e avanzate</string>
+
+    <!-- Profilo e zone -->
+    <string name="watch_profile_card_title">Profilo atleta</string>
+    <string name="watch_profile_max_hr">FC massima (bpm)</string>
+    <string name="watch_profile_resting_hr">FC a riposo (bpm)</string>
+    <string name="watch_profile_lthr">FC soglia (bpm)</string>
+    <string name="watch_profile_threshold_pace">Passo soglia (%1$s)</string>
+    <string name="watch_profile_weight">Peso (%1$s)</string>
+    <string name="watch_profile_pace_hint">m:ss (es. 4:30)</string>
+    <string name="watch_profile_save">Salva profilo</string>
+    <string name="watch_hr_zone_method_title">Metodo zone FC</string>
+    <string name="watch_hr_method_max_hr">FC max</string>
+    <string name="watch_hr_method_lthr">FC soglia</string>
+    <string name="watch_hr_zones_title">Zone FC (%1$s)</string>
+    <string name="watch_hr_zones_missing_max">Inserisci una FC massima valida (60–250 bpm) per vedere le 5 zone FC.</string>
+    <string name="watch_hr_zones_missing_lthr">Inserisci una FC soglia valida (60–250 bpm) per vedere le 5 zone FC.</string>
+    <string name="watch_pace_zones_title">Zone passo (%1$s)</string>
+    <string name="watch_pace_zones_missing">Inserisci un passo soglia valido per vedere le 5 zone passo.</string>
+    <string name="watch_zone_col_zone">Zona</string>
+    <string name="watch_zone_col_percent">%</string>
+    <string name="watch_zone_col_range">Intervallo</string>
+    <string name="watch_zone_label">Z%1$d</string>
+    <string name="watch_hr_zone_range">%1$d–%2$d bpm</string>
+    <string name="watch_hr_zone_open">%1$d+ bpm</string>
+    <string name="watch_pace_zone_slow">Più lento di %1$s</string>
+    <string name="watch_pace_zone_fast">Più veloce di %1$s</string>
+    <string name="watch_pace_zone_range">%1$s–%2$s</string>
+    <string name="watch_unit_pace_km">min/km</string>
+    <string name="watch_unit_pace_mi">min/mi</string>
+    <string name="watch_unit_kg">kg</string>
+    <string name="watch_unit_lb">lb</string>
+
+    <!-- Corsa e avvisi -->
+    <string name="watch_run_card_title">Impostazioni corsa</string>
+    <string name="watch_units_label">Unità di misura</string>
+    <string name="watch_units_metric">Metriche (km, kg)</string>
+    <string name="watch_units_imperial">Imperiali (mi, lb)</string>
+    <string name="watch_run_mode_label">Modalità predefinita</string>
+    <string name="watch_run_mode_outdoor">Outdoor (GPS)</string>
+    <string name="watch_run_mode_indoor">Indoor (tapis roulant)</string>
+    <string name="watch_auto_lap_label">Giro automatico</string>
+    <string name="watch_auto_lap_off">Disattivato</string>
+    <string name="watch_auto_lap_meters">%1$d m</string>
+    <string name="watch_auto_lap_custom">Giro personalizzato (m, vuoto = disattivato)</string>
+    <string name="watch_auto_lap_apply">Applica giro</string>
+    <string name="watch_auto_pause_label">Pausa automatica</string>
+    <string name="watch_auto_pause_note">Pausa dopo 5 s sotto 0,5 m/s; riparte a 1 m/s. Senza dati dei sensori continua a registrare.</string>
+    <string name="watch_countdown_label">Conto alla rovescia</string>
+    <string name="watch_countdown_off">Spento</string>
+    <string name="watch_seconds_short">%1$d s</string>
+    <string name="watch_countdown_decrease">Diminuisci conto alla rovescia</string>
+    <string name="watch_countdown_increase">Aumenta conto alla rovescia</string>
+    <string name="watch_alerts_card_title">Avvisi</string>
+    <string name="watch_alert_hr_low">FC bassa (bpm)</string>
+    <string name="watch_alert_hr_high">FC alta (bpm)</string>
+    <string name="watch_alert_pace_fast">Passo veloce (%1$s)</string>
+    <string name="watch_alert_pace_slow">Passo lento (%1$s)</string>
+    <string name="watch_alert_copy_hr_zone">Copia da zona FC</string>
+    <string name="watch_alert_copy_pace_zone">Copia da zona passo</string>
+    <string name="watch_alert_cooldown">Intervallo avvisi (s)</string>
+    <string name="watch_alert_save">Salva avvisi</string>
+    <string name="watch_alert_sensor_label">Avvisi sensori</string>
+    <string name="watch_alert_sensor_note">Avvisa quando fascia o footpod si disconnette o si riconnette.</string>
+    <string name="watch_alert_gps_label">Avvisi GPS</string>
+    <string name="watch_alert_gps_note">Avvisa quando il segnale GPS si perde o torna disponibile.</string>
+
+    <!-- Priorità sensori -->
+    <string name="watch_priorities_note">Scegli quale fonte vince quando entrambe inviano dati in corsa. L\'altra resta di riserva. L\'associazione dei sensori BLE rimane sull\'orologio.</string>
+    <string name="watch_priority_hr">Frequenza cardiaca</string>
+    <string name="watch_priority_cadence">Cadenza</string>
+    <string name="watch_priority_distance">Distanza</string>
+    <string name="watch_priority_speed">Velocità e passo</string>
+    <string name="watch_priority_external_hr">Esterno (Fascia → Polso)</string>
+    <string name="watch_priority_watch_hr">Orologio (Polso → Fascia)</string>
+    <string name="watch_priority_external_cadence">Esterno (Pod → Orologio)</string>
+    <string name="watch_priority_watch_cadence">Orologio (Orologio → Pod)</string>
+    <string name="watch_priority_external_gps">Esterno (Pod → GPS)</string>
+    <string name="watch_priority_watch_gps">Orologio (GPS → Pod)</string>
+
+    <!-- Schermo e avanzate -->
+    <string name="watch_display_card_title">Schermo orologio</string>
+    <string name="watch_theme_label">Tema orologio</string>
+    <string name="watch_theme_dark">Scuro OLED</string>
+    <string name="watch_theme_light">Chiaro luce solare</string>
+    <string name="watch_theme_note">La modalità Always-On sull\'orologio rimane sempre scura.</string>
+    <string name="watch_keep_screen_on">Tieni schermo acceso</string>
+    <string name="watch_keep_screen_on_note">Mantiene lo schermo acceso durante preparazione e corsa quando Always-On Display è spento (consuma più batteria).</string>
+    <string name="watch_advanced_card_title">Sensori e diagnostica</string>
+    <string name="watch_imu_mode_label">Acquisizione IMU</string>
+    <string name="watch_imu_off">Spento</string>
+    <string name="watch_imu_accel">Accelerometro</string>
+    <string name="watch_imu_accel_gyro">Accel. + giroscopio</string>
+    <string name="watch_imu_note">Registra i dati di movimento a 50 Hz in un flusso separato senza influire sul giornale della corsa.</string>
+    <string name="watch_debug_trace">Traccia di debug</string>
+    <string name="watch_debug_trace_note">Salva i dati grezzi dei sensori, inclusa la posizione, sull\'orologio per la diagnosi.</string>
+
+    <!-- Errori di validazione -->
+    <string name="watch_err_invalid_number">Inserisci un numero valido.</string>
+    <string name="watch_err_invalid_pace">Usa il formato m:ss (es. 4:30).</string>
+    <string name="watch_err_max_hr_range">Deve essere tra 60 e 250 bpm.</string>
+    <string name="watch_err_resting_hr_range">Deve essere tra 20 e 150 bpm.</string>
+    <string name="watch_err_lthr_range">Deve essere tra 60 e 250 bpm.</string>
+    <string name="watch_err_threshold_pace_range">Deve essere tra 2:00 e 15:00 min/km.</string>
+    <string name="watch_err_weight_range">Deve essere tra 20 e 300 kg.</string>
+    <string name="watch_err_resting_below_max">La FC a riposo deve essere inferiore alla FC massima.</string>
+    <string name="watch_err_resting_below_lthr">La FC a riposo deve essere inferiore alla FC soglia.</string>
+    <string name="watch_err_lthr_below_max">La FC soglia deve essere inferiore alla FC massima.</string>
+    <string name="watch_err_hr_alert_range">Deve essere tra 40 e 250 bpm.</string>
+    <string name="watch_err_hr_low_below_high">La FC bassa deve essere inferiore alla FC alta.</string>
+    <string name="watch_err_pace_alert_range">Deve essere tra 2:00 e 30:00 min/km.</string>
+    <string name="watch_err_pace_fast_faster_slow">Il passo veloce deve essere più rapido del passo lento.</string>
+    <string name="watch_err_cooldown_range">Deve essere tra 5 e 300 s.</string>
+    <string name="watch_err_auto_lap_range">Deve essere tra 50 e 50000 m.</string>
 </resources>
