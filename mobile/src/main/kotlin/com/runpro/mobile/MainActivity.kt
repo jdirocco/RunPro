@@ -26,20 +26,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
-import androidx.core.os.BundleCompat
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.sync.strava.StravaConfig
 import com.runpro.mobile.strava.StravaScreen
 import com.runpro.mobile.theme.PhoneTheme
 import com.runpro.mobile.watch.WatchTabScreen
-import com.runpro.mobile.workouts.WorkoutShareScreen
+import com.runpro.mobile.workouts.WorkoutsController
+import com.runpro.mobile.workouts.WorkoutsTab
 
 /** Single launcher and external-intent owner. The shell never starts a background service. */
 class MainActivity : ComponentActivity() {
     private var selectedTab by mutableStateOf(PhoneTab.RUNS)
     private lateinit var strava: StravaScreen
-    private lateinit var workouts: WorkoutShareScreen
-    private var workoutIntent: Intent? = null
+    private lateinit var workouts: WorkoutsController
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val theme = if (getPreferences(MODE_PRIVATE).getBoolean(LIGHT_THEME, false)) {
@@ -53,20 +52,12 @@ class MainActivity : ComponentActivity() {
             PhoneTab.entries.firstOrNull { it.name == name }
         } ?: PhoneTab.RUNS
         strava = StravaScreen(this) { selectedTab = PhoneTab.WORKOUTS }
-        workouts = WorkoutShareScreen(this)
-        if (savedInstanceState == null) {
-            route(intent)
-        } else {
-            workoutIntent = BundleCompat.getParcelable(
-                savedInstanceState,
-                WORKOUT_INTENT,
-                Intent::class.java
-            )
-            workouts.loadIntent(workoutIntent)
-        }
+        workouts = WorkoutsController(this)
+        // A share is imported once: after recreation it is already in the library.
+        if (savedInstanceState == null) route(intent) else workouts.restoreState(savedInstanceState)
         setContent {
             PhoneTheme(theme) {
-                PhoneShell(selectedTab, { selectedTab = it }, strava.view, workouts.view) {
+                PhoneShell(selectedTab, { selectedTab = it }, strava.view, workouts) {
                     getPreferences(MODE_PRIVATE).edit {
                         putBoolean(LIGHT_THEME, theme != DisplayTheme.LIGHT)
                     }
@@ -81,6 +72,11 @@ class MainActivity : ComponentActivity() {
         strava.onResume()
     }
 
+    override fun onStop() {
+        workouts.flush()
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -92,22 +88,18 @@ class MainActivity : ComponentActivity() {
             isOAuthCallback(incoming) -> {
                 selectedTab = PhoneTab.RUNS
                 strava.completeOAuth(requireNotNull(incoming))
-                if (workoutIntent == null) workouts.loadIntent(null)
             }
 
             isWorkoutIntent(incoming) -> {
                 selectedTab = PhoneTab.WORKOUTS
-                workoutIntent = incoming
-                workouts.loadIntent(incoming)
+                workouts.import(requireNotNull(incoming))
             }
-
-            else -> workouts.loadIntent(workoutIntent)
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(TAB, selectedTab.name)
-        outState.putParcelable(WORKOUT_INTENT, workoutIntent)
+        workouts.saveState(outState)
         super.onSaveInstanceState(outState)
     }
 
@@ -133,7 +125,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TAB = "phoneTab"
-        const val WORKOUT_INTENT = "workoutIntent"
         const val LIGHT_THEME = "lightTheme"
     }
 }
@@ -171,7 +162,7 @@ private fun PhoneShell(
     selected: PhoneTab,
     onSelect: (PhoneTab) -> Unit,
     runsView: android.view.View,
-    workoutsView: android.view.View,
+    workouts: WorkoutsController,
     onToggleTheme: () -> Unit
 ) {
     Scaffold(
@@ -194,10 +185,7 @@ private fun PhoneShell(
                 modifier = Modifier.fillMaxSize().padding(padding)
             )
 
-            PhoneTab.WORKOUTS -> AndroidView(
-                factory = { workoutsView },
-                modifier = Modifier.fillMaxSize().padding(padding)
-            )
+            PhoneTab.WORKOUTS -> WorkoutsTab(workouts, Modifier.fillMaxSize().padding(padding))
 
             PhoneTab.WATCH -> WatchTabScreen(
                 onTogglePhoneTheme = onToggleTheme,

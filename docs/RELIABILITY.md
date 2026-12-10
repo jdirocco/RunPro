@@ -202,11 +202,19 @@ Watch behaviour (real GPS and wrist HR, another app taking over) is a field resu
 - Phone workout sharing (#154, ADR 0010 addendum): `WorkoutSyncProtocolTest`, `WorkoutSyncInboxTest` and
   `WorkoutImportTest` (`:core:sync`) verify versioned canonical JSON encoding, unknown schema version
   rejection without crashing, path-id consistency, and atomic watch library storage/rollback.
-  `WorkoutSyncListenerServiceTest` (`:wear`) and `WorkoutShareActivityTest` (`:mobile`) verify `DataClient`
+  `WorkoutSyncListenerServiceTest` (`:wear`) and `WorkoutsTabTest` (`:mobile`) verify `DataClient`
   intent filters, off-main-thread I/O (R6), and that incoming workout updates or deletions never alter a
   run in progress (R2). Recording, journal, BLE and FIT export paths are unchanged (R1–R8). Delivery over
   the real Wearable Data Layer is an owner field check (`docs/FIELD_TESTING.md`, F9); no field result is
   claimed.
+
+- Phone Workouts tab (#226, ADR 0038): `PhoneWorkoutsTest` (`:core:sync`) proves the phone library never
+  loses authored text: saves are atomic (a failure before the rename keeps the previous text, no stray file),
+  leftovers of a killed save are removed, drafts with errors are stored verbatim, and a failed watch delete
+  keeps the workout on the phone. `WorkoutsTabTest` (`:mobile`) runs the editor and library off the main
+  thread (R6) and checks that a pending edit survives activity recreation. Workouts reach the watch only
+  through the existing `/runpro/workouts/<key>` path, so runs in progress keep their snapshot (R2).
+  Recording, journal, BLE and FIT export are unchanged (R1, R3–R5, R7, R8).
 
 ## Watch configuration sync evidence (#223, ADR 0038)
 

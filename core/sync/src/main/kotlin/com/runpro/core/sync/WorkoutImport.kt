@@ -4,6 +4,7 @@ import com.runpro.core.fit.FitWorkoutImportResult
 import com.runpro.core.fit.FitWorkoutImporter
 import com.runpro.core.model.workout.CadenceTarget
 import com.runpro.core.model.workout.ExpandedStep
+import com.runpro.core.model.workout.ResolvedTarget
 import com.runpro.core.model.workout.StepEnd
 import com.runpro.core.model.workout.StepIntensity
 import com.runpro.core.model.workout.StepTarget
@@ -43,11 +44,27 @@ sealed interface SharedWorkoutInput {
     }
 }
 
-/** Result of parsing a single shared workout input; never contains a partial workout. */
-sealed interface WorkoutImportResult {
-    data class Parsed(val workout: StructuredWorkout, val sourceLabel: String) : WorkoutImportResult
+/** Shared workout text and the name it gets when it has no `name:` line (#226): what the editor opens. */
+data class ImportedText(val text: String, val fallbackName: String)
 
-    data class Failed(val sourceLabel: String, val errors: List<String>) : WorkoutImportResult
+/**
+ * Result of parsing a single shared workout input; never contains a partial workout. [text] is the shared text
+ * verbatim (null for FIT files), so the phone editor can open it, even with errors.
+ */
+sealed interface WorkoutImportResult {
+    val text: ImportedText?
+
+    data class Parsed(
+        val workout: StructuredWorkout,
+        val sourceLabel: String,
+        override val text: ImportedText? = null
+    ) : WorkoutImportResult
+
+    data class Failed(
+        val sourceLabel: String,
+        val errors: List<String>,
+        override val text: ImportedText? = null
+    ) : WorkoutImportResult
 }
 
 /**
@@ -95,11 +112,17 @@ object WorkoutImporter {
         fallbackName: String,
         sourceLabel: String
     ): WorkoutImportResult = when (val result = WorkoutTextParser.parse(text, fallbackName)) {
-        is WorkoutParseResult.Success -> WorkoutImportResult.Parsed(result.workout, sourceLabel)
+        is WorkoutParseResult.Success ->
+            WorkoutImportResult.Parsed(
+                result.workout,
+                sourceLabel,
+                ImportedText(text, fallbackName)
+            )
 
         is WorkoutParseResult.Failure -> WorkoutImportResult.Failed(
             sourceLabel,
-            result.errors.map { "Line ${it.line}: ${it.message}" }
+            result.errors.map { "Line ${it.line}: ${it.message}" },
+            ImportedText(text, fallbackName)
         )
     }
 
@@ -152,8 +175,8 @@ object WorkoutSummaryFormatter {
     fun formatTotals(workout: StructuredWorkout): String {
         val totals = workout.totals()
         return listOfNotNull(
-            totals.seconds.takeIf { it > 0 }?.let(::formatDuration),
-            totals.meters.takeIf { it > 0.0 }?.let(::formatDistance),
+            totals.seconds.takeIf { it > 0 }?.let(::duration),
+            totals.meters.takeIf { it > 0.0 }?.let(::distance),
             totals.lapSteps.takeIf { it > 0 }?.let { count ->
                 if (count == 1) "1 lap step" else "$count lap steps"
             },
@@ -188,8 +211,8 @@ object WorkoutSummaryFormatter {
     }
 
     fun formatEnd(end: StepEnd): String = when (end) {
-        is StepEnd.Time -> formatDuration(end.seconds)
-        is StepEnd.Distance -> formatDistance(end.meters)
+        is StepEnd.Time -> duration(end.seconds)
+        is StepEnd.Distance -> distance(end.meters)
         StepEnd.Lap -> "Lap button"
     }
 
@@ -213,6 +236,28 @@ object WorkoutSummaryFormatter {
         )
     }
 
+    /** A target made concrete for the synced profile (#226), or why it could not be. */
+    fun formatResolved(target: ResolvedTarget): String = when (target) {
+        is ResolvedTarget.HeartRateBounds -> formatBpm(target.minBpm, target.maxBpm)
+
+        is ResolvedTarget.PaceBounds -> {
+            val fastest = target.fastestSecondsPerKm
+            val slowest = target.slowestSecondsPerKm
+            when {
+                fastest != null && slowest != null -> formatPaceRange(fastest, slowest)
+                fastest != null -> "≥ ${formatPace(fastest)} /km"
+                slowest != null -> "≤ ${formatPace(slowest)} /km"
+                else -> "—"
+            }
+        }
+
+        is ResolvedTarget.Unresolved -> target.reason
+    }
+
+    fun formatDuration(totalSeconds: Int): String = duration(totalSeconds)
+
+    fun formatDistance(meters: Double): String = distance(meters)
+
     fun formatCadence(cadence: CadenceTarget): String = if (cadence.minSpm == cadence.maxSpm) {
         "${cadence.minSpm} spm"
     } else {
@@ -225,7 +270,7 @@ private const val SECONDS_PER_HOUR = 3600
 private const val METERS_PER_KM = 1000.0
 private const val WHOLE_TOLERANCE = 1e-6
 
-private fun formatDuration(totalSeconds: Int): String {
+private fun duration(totalSeconds: Int): String {
     val hours = totalSeconds / SECONDS_PER_HOUR
     val minutes = (totalSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE
     val seconds = totalSeconds % SECONDS_PER_MINUTE
@@ -236,7 +281,7 @@ private fun formatDuration(totalSeconds: Int): String {
     }
 }
 
-private fun formatDistance(meters: Double): String {
+private fun distance(meters: Double): String {
     if (meters < METERS_PER_KM) {
         return "${meters.roundToInt()} m"
     }

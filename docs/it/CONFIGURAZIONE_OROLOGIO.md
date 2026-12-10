@@ -94,7 +94,7 @@ RunPro compare nell'elenco app dell'orologio.
 
 ### App RunPro sul telefono (sincronizzazione delle corse)
 
-Aprendo RunPro sul telefono trovi **Corse** (cronologia e Strava), **Allenamenti** (condivisione e invio
+Aprendo RunPro sul telefono trovi **Corse** (cronologia e Strava), **Allenamenti** (editor, libreria e invio
 all’orologio) e **Orologio** (scelta del tema scuro/chiaro del telefono). Il tema scuro è predefinito.
 In **Orologio → Schermate dati** puoi configurare le pagine dell’orologio dal telefono. Alla prima
 apertura, apri RunPro anche sull’orologio e premi **Sincronizza**: il telefono attende le impostazioni

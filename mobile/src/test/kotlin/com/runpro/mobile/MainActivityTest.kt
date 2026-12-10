@@ -4,22 +4,21 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
-import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.core.view.children
 import com.runpro.mobile.strava.StravaUploadRunner
 import com.runpro.mobile.workouts.WorkoutSyncRunner
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -43,6 +42,7 @@ class MainActivityTest {
         StravaUploadRunner.dispatcher = Dispatchers.Unconfined
         WorkoutSyncRunner.dispatcher = Dispatchers.Unconfined
         context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE).edit().clear().commit()
+        WorkoutSyncRunner.libraryDir(context).deleteRecursively()
     }
 
     @After
@@ -66,7 +66,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun `new share selects Workouts and preview survives tab changes and recreation`() {
+    fun `new share selects Workouts and the editor survives tab changes and recreation`() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         compose.onNodeWithText("Watch").performClick()
         controller.newIntent(share("Tempo"))
@@ -76,9 +76,12 @@ class MainActivityTest {
         controller.recreate()
         compose.onNodeWithText("Workouts").assertIsSelected()
         compose.waitForIdle()
-        val preview = controller.get().findViewById<LinearLayout>(R.id.workouts_incoming_list)
-        assertTrue(preview.children.filterIsInstance<TextView>().any { it.text == "Tempo" })
-        assertTrue(controller.get().findViewById<Button>(R.id.workouts_send_button).isEnabled)
+        val editor = compose.onNodeWithTag("workout_editor").fetchSemanticsNode()
+        assertEquals(
+            "name: Tempo\n- 20m Z2 HR",
+            editor.config[SemanticsProperties.EditableText].text
+        )
+        compose.onNodeWithText("Send to watch").assertIsEnabled()
         controller.destroy()
     }
 

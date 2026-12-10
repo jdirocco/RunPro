@@ -2,9 +2,10 @@
 
 Guida breve per il proprietario. Il riferimento completo (in inglese) è `docs/WORKOUT_SYNTAX.md`.
 
-RunPro non ha un editor di allenamenti nell'app. Gli allenamenti si scrivono come testo nel formato di
-intervals.icu (oppure si importano come file FIT) e si condividono dal telefono all'orologio. Un
-allenamento di corsa scritto in intervals.icu con le forme qui sotto funziona senza modifiche.
+Gli allenamenti si scrivono come testo nel formato di intervals.icu, direttamente nell'app sul telefono
+(scheda **Allenamenti**, vedi sotto) oppure altrove, e si inviano dal telefono all'orologio; si possono anche
+importare file FIT. Un allenamento di corsa scritto in intervals.icu con le forme qui sotto funziona senza
+modifiche. Sull'orologio non c'è un editor.
 
 ## Esempio
 
@@ -65,14 +66,35 @@ registrata non è un FIT workout. Dettagli tecnici: `docs/FIT_WORKOUTS.md`.
 
 ## Condivisione dal telefono all'orologio
 
-Sul telefono, condividi il testo dell'allenamento (dall'editor HTML, da intervals.icu o da un'altra app)
-oppure un file `.txt` o `.fit` verso **Send workout to RunPro** (funziona anche **Apri con** su file di
-testo e `.fit`, e la condivisione multipla di più file). L'app mostra l'elenco completo dei passi espansi
-(oppure gli errori numerati per riga/passo, senza editor) e un solo pulsante **Send to watch**. La
+Nella scheda **Allenamenti** del telefono c'è la libreria degli allenamenti (#226). **Nuovo allenamento**
+apre l'editor vuoto; **Da un modello** parte da una seduta pronta (Soglia 3×2km, 6×1km, 10×400m). L'editor:
+
+- numera le righe e colora intestazioni, ripetute, testo del passo, durata/distanza, obiettivi e cadenza;
+  le righe con un errore sono evidenziate in rosso;
+- sopra il testo propone i completamenti per la posizione del cursore (dopo `Z2 ` offre `HR`/`Pace`, dopo
+  `90-95%` offre `% HR`/`% LTHR`/`% Pace`, dopo un numero le unità); **Tutti…** li mostra tutti;
+- i pulsanti **+ Riscaldamento**, **+ Ripetute**, **+ Defaticamento** inseriscono un blocco dopo la riga
+  del cursore;
+- sotto il testo controlla l'allenamento mentre scrivi: tocca un errore per selezionare la sua riga;
+- l'**Anteprima** mostra tempo e distanza (≈ quando stimati dal centro degli obiettivi di passo) e tutti i
+  passi espansi con l'obiettivo calcolato dal profilo sincronizzato dall'orologio (scheda **Orologio**);
+  senza profilo sincronizzato zone e percentuali restano non risolte e l'app lo segnala.
+
+Il testo si salva da solo poco dopo che smetti di scrivere, con **Salva**, quando torni all'elenco e quando
+l'app va in background: ogni salvataggio scrive un file temporaneo e lo rinomina, quindi non si perde
+mai un allenamento, nemmeno con errori (i file sono in `files/workouts/`, uno `.txt` per allenamento).
+**Invia all'orologio** invia il testo corrente, solo se è valido; nell'elenco ogni allenamento indica
+**Sull'orologio**, **Modificato dopo l'invio** o **Non sull'orologio**.
+
+Puoi anche condividere testo o un file `.txt`/`.fit` verso RunPro (funziona anche **Apri con** e la
+condivisione multipla): l'allenamento entra nella libreria (un file FIT diventa testo modificabile) e, se è
+uno solo, si apre nell'editor. Condividere di nuovo lo stesso testo non crea un doppione. La
 sincronizzazione usa il Wearable Data Layer (`DataClient`): se l'orologio è fuori portata, l'allenamento
-arriva appena torna connesso, senza mai toccare una corsa già avviata. Dalla schermata principale dell'app
-telefono (**Workouts on watch**) puoi vedere gli allenamenti già inviati e rimuoverli dall'orologio con
-**Delete from watch**.
+arriva appena torna connesso, senza mai toccare una corsa già avviata.
+
+Per eliminare: **Seleziona** (o tieni premuto un allenamento), scegli gli allenamenti, **Elimina** e conferma.
+Ogni allenamento viene tolto prima dall'orologio e poi dal telefono; se la rimozione dall'orologio non
+riesce resta sul telefono e selezionato, così puoi riprovare.
 
 ## Sull'orologio
 
@@ -87,6 +109,6 @@ allenamenti strutturati* di `docs/it/CONFIGURAZIONE_OROLOGIO.md`.
 
 RunPro apre una sola schermata con le schede **Corse**, **Allenamenti** e **Orologio**.
 La condivisione di testo o file FIT e «Apri con RunPro» aprono direttamente **Allenamenti**:
-controlla i passi e premi **Invia all’orologio** come prima. La gestione Strava è in **Corse**;
+l'allenamento entra nella libreria e si apre nell'editor (vedi sopra). La gestione Strava è in **Corse**;
 il ritorno dall’autorizzazione Strava apre questa scheda. **Orologio** permette di scegliere
 il tema scuro o chiaro del telefono; le impostazioni di corsa si modificano ancora sull’orologio.

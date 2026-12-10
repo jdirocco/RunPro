@@ -56,30 +56,79 @@
         <item quantity="other">%1$d corse caricate, %2$d già su Strava, %3$d in elaborazione, %4$d non riuscite.</item>
     </plurals>
     <string name="strava_workouts_button">Allenamenti sull’orologio</string>
-    <string name="workouts_title">Allenamenti per l’orologio</string>
-    <string name="workouts_hint">Condividi con RunPro il testo di un allenamento o un file .fit per vedere i passi e inviarlo all’orologio.</string>
+    <string name="workouts_title">Libreria allenamenti</string>
+    <string name="workouts_empty">Ancora nessun allenamento. Scrivine uno, parti da un modello o condividi con RunPro un allenamento .txt o .fit.</string>
+    <string name="workouts_new">Nuovo allenamento</string>
+    <string name="workouts_templates">Da un modello</string>
+    <string name="workouts_template_threshold">Soglia 3×2km</string>
+    <string name="workouts_template_kilometers">6×1km</string>
+    <string name="workouts_template_quarters">10×400m</string>
+    <string name="workouts_select">Seleziona</string>
+    <string name="workouts_cancel">Annulla</string>
+    <string name="workouts_delete">Elimina</string>
+    <plurals name="workouts_selected">
+        <item quantity="one">%1$d selezionato</item>
+        <item quantity="many">%1$d selezionati</item>
+        <item quantity="other">%1$d selezionati</item>
+    </plurals>
+    <string name="workouts_delete_title">Eliminare gli allenamenti?</string>
+    <plurals name="workouts_delete_message">
+        <item quantity="one">Eliminare %1$d allenamento da questo telefono e dall’orologio? L’operazione non si può annullare.</item>
+        <item quantity="many">Eliminare %1$d allenamenti da questo telefono e dall’orologio? L’operazione non si può annullare.</item>
+        <item quantity="other">Eliminare %1$d allenamenti da questo telefono e dall’orologio? L’operazione non si può annullare.</item>
+    </plurals>
+    <string name="workouts_watch_not_sent">Non sull’orologio</string>
+    <string name="workouts_watch_on">Sull’orologio</string>
+    <string name="workouts_watch_changed">Modificato dopo l’invio</string>
+    <plurals name="workouts_error_count">
+        <item quantity="one">%1$d errore</item>
+        <item quantity="many">%1$d errori</item>
+        <item quantity="other">%1$d errori</item>
+    </plurals>
+    <string name="workouts_item_summary">%1$s · %2$s</string>
+    <string name="workouts_back">‹ Allenamenti</string>
+    <string name="workouts_save">Salva</string>
+    <string name="workouts_saved">Salvato</string>
     <string name="workouts_send_to_watch">Invia all’orologio</string>
-    <string name="workouts_sent_title">Allenamenti inviati all’orologio</string>
-    <string name="workouts_sent_empty">Nessun allenamento ancora inviato all’orologio.</string>
-    <string name="workouts_sent_item">%1$s — %2$s</string>
-    <string name="workouts_delete_from_watch">Elimina dall’orologio</string>
-    <string name="workouts_delete_from_watch_for">Elimina %1$s dall’orologio</string>
-    <string name="workouts_parse_failed_title">Impossibile leggere %1$s</string>
+    <string name="workouts_editor_label">Testo dell’allenamento</string>
+    <string name="workouts_insert_warmup">+ Riscaldamento</string>
+    <string name="workouts_insert_repeat">+ Ripetute</string>
+    <string name="workouts_insert_cooldown">+ Defaticamento</string>
+    <string name="workouts_completions_all">Tutti…</string>
+    <string name="workouts_valid">Allenamento valido · pronto da inviare</string>
+    <string name="workouts_error_line">Riga %1$d: %2$s</string>
+    <string name="workouts_preview_title">Anteprima</string>
+    <string name="workouts_estimate_time">Tempo %1$s</string>
+    <string name="workouts_estimate_time_estimated">Tempo ≈ %1$s</string>
+    <string name="workouts_estimate_distance">Distanza %1$s</string>
+    <string name="workouts_estimate_distance_estimated">Distanza ≈ %1$s</string>
+    <plurals name="workouts_estimate_unknown_time">
+        <item quantity="one">+ %1$d passo di durata ignota</item>
+        <item quantity="many">+ %1$d passi di durata ignota</item>
+        <item quantity="other">+ %1$d passi di durata ignota</item>
+    </plurals>
+    <plurals name="workouts_estimate_unknown_distance">
+        <item quantity="one">+ %1$d passo di distanza ignota</item>
+        <item quantity="many">+ %1$d passi di distanza ignota</item>
+        <item quantity="other">+ %1$d passi di distanza ignota</item>
+    </plurals>
+    <string name="workouts_estimate_note">≈ usa il centro degli obiettivi di passo. Zone e percentuali si risolvono con il profilo dell’orologio.</string>
+    <string name="workouts_profile_missing">Il profilo dell’orologio non è ancora sincronizzato: zone e percentuali non si possono risolvere. Apri la scheda Orologio per sincronizzare.</string>
+    <plurals name="workouts_status_imported">
+        <item quantity="one">%1$d allenamento importato.</item>
+        <item quantity="many">%1$d allenamenti importati.</item>
+        <item quantity="other">%1$d allenamenti importati.</item>
+    </plurals>
+    <string name="workouts_status_import_failed">Impossibile importare %1$s: %2$s</string>
     <string name="workouts_status_sending">Invio all’orologio…</string>
     <string name="workouts_status_sent_one">%1$s inviato all’orologio. Apparirà alla prossima sincronizzazione.</string>
-    <plurals name="workouts_status_sent_many">
-        <item quantity="one">%1$d allenamento inviato all’orologio. Apparirà alla prossima sincronizzazione.</item>
-        <item quantity="many">%1$d allenamenti inviati all’orologio. Appariranno alla prossima sincronizzazione.</item>
-        <item quantity="other">%1$d allenamenti inviati all’orologio. Appariranno alla prossima sincronizzazione.</item>
-    </plurals>
     <string name="workouts_status_send_failed">Impossibile inviare %1$s: %2$s</string>
-    <plurals name="workouts_status_send_partial">
-        <item quantity="one">%1$d allenamento inviato, %2$d non riusciti.</item>
-        <item quantity="many">%1$d allenamenti inviati, %2$d non riusciti.</item>
-        <item quantity="other">%1$d allenamenti inviati, %2$d non riusciti.</item>
+    <string name="workouts_status_invalid">Correggi gli errori prima di inviare.</string>
+    <plurals name="workouts_status_deleted">
+        <item quantity="one">%1$d allenamento eliminato.</item>
+        <item quantity="many">%1$d allenamenti eliminati.</item>
+        <item quantity="other">%1$d allenamenti eliminati.</item>
     </plurals>
-    <string name="workouts_status_deleting">Eliminazione di %1$s dall’orologio…</string>
-    <string name="workouts_status_deleted">%1$s eliminato dall’orologio.</string>
     <string name="workouts_status_delete_failed">Impossibile eliminare %1$s: %2$s</string>
     <string name="workouts_status_error">Operazione allenamento non riuscita (%1$s).</string>
     <string name="phone_runs">Corse</string>
