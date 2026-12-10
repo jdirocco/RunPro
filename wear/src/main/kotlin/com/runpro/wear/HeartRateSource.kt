@@ -20,7 +20,7 @@ import com.runpro.wear.theme.RunProTheme
 
 /** Source comes from the engine's decision, including fallback and silence while paused. */
 @Composable
-internal fun HeartRateSource(state: RunState) {
+internal fun HeartRateSource(state: RunState, compact: Boolean = false) {
     val source = state.activeSources[Metric.HEART_RATE]
     val label = when {
         source == null -> R.string.source_no_heart_rate
@@ -33,7 +33,9 @@ internal fun HeartRateSource(state: RunState) {
         MaterialTheme.colorScheme.onBackground
     }
     Row(
-        horizontalArrangement = Arrangement.spacedBy(RunProSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(
+            if (compact) RunProSpacing.xs else RunProSpacing.sm
+        ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (source != null) {
@@ -41,7 +43,7 @@ internal fun HeartRateSource(state: RunState) {
                 painterResource(if (source.isBle) R.drawable.ic_strap else R.drawable.ic_wrist),
                 contentDescription = stringResource(label),
                 colorFilter = ColorFilter.tint(tint),
-                modifier = Modifier.size(ICON_SIZE.dp)
+                modifier = Modifier.size((if (compact) COMPACT_ICON_SIZE else ICON_SIZE).dp)
             )
         }
         val bpm = state.current.heartRate?.bpm
@@ -51,10 +53,16 @@ internal fun HeartRateSource(state: RunState) {
             } else {
                 stringResource(R.string.source_heart_rate, bpm)
             },
-            style = MaterialTheme.typography.titleSmall,
-            color = tint
+            style = if (compact) {
+                MaterialTheme.typography.labelSmall
+            } else {
+                MaterialTheme.typography.titleSmall
+            },
+            color = tint,
+            maxLines = 1
         )
     }
 }
 
 private const val ICON_SIZE = 20
+private const val COMPACT_ICON_SIZE = 14

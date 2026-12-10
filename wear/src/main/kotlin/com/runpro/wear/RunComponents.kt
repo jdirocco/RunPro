@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,6 +25,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
@@ -73,13 +76,52 @@ internal fun QuietButton(label: String, onClick: () -> Unit) {
 
 /** A smaller secondary button for fixed screens where every row counts. */
 @Composable
-internal fun CompactButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun CompactButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    height: Dp = COMPACT_BUTTON_HEIGHT.dp,
+    onClick: () -> Unit
+) {
+    val horizontalPadding = if (height <
+        COMPACT_BUTTON_HEIGHT.dp
+    ) {
+        RunProSpacing.xs
+    } else {
+        RunProSpacing.sm
+    }
     FilledTonalButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = COMPACT_BUTTON_HEIGHT.dp),
+        modifier = modifier.height(height),
+        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = RunProSpacing.xs)
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** A shorter primary button for crowded fixed screens (such as warm-up on a 192 dp display). */
+@Composable
+internal fun CompactPrimaryButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    height: Dp = COMPACT_BUTTON_HEIGHT.dp,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(height),
         contentPadding = PaddingValues(horizontal = RunProSpacing.sm, vertical = RunProSpacing.xs)
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -125,6 +167,8 @@ internal fun ControlButton(
     }
 }
 
+internal enum class BannerSize { NORMAL, COMPACT, DENSE }
+
 /** Flat high-contrast status banner for paused state, resource warnings and critical errors. */
 @Composable
 internal fun StatusBanner(
@@ -133,42 +177,75 @@ internal fun StatusBanner(
     containerColor: Color,
     contentColor: Color,
     tag: String? = null,
-    compact: Boolean = false
+    size: BannerSize = BannerSize.NORMAL
 ) {
+    val shape = if (size ==
+        BannerSize.DENSE
+    ) {
+        MaterialTheme.shapes.small
+    } else {
+        MaterialTheme.shapes.medium
+    }
+    val border = if (size ==
+        BannerSize.DENSE
+    ) {
+        RunProSpacing.hairline
+    } else {
+        RunProSpacing.accentBorder
+    }
+    val horizontalPad = when (size) {
+        BannerSize.NORMAL -> RunProSpacing.md
+        BannerSize.COMPACT -> RunProSpacing.sm
+        BannerSize.DENSE -> RunProSpacing.xs
+    }
+    val verticalPad = when (size) {
+        BannerSize.NORMAL -> RunProSpacing.sm
+        BannerSize.COMPACT -> RunProSpacing.xs
+        BannerSize.DENSE -> DENSE_BANNER_VERTICAL_PADDING.dp
+    }
     val base = Modifier
         .fillMaxWidth()
-        .background(containerColor, MaterialTheme.shapes.medium)
-        .border(RunProSpacing.accentBorder, accentColor, MaterialTheme.shapes.medium)
-        .padding(
-            horizontal = if (compact) RunProSpacing.sm else RunProSpacing.md,
-            vertical = if (compact) RunProSpacing.xs else RunProSpacing.sm
-        )
+        .background(containerColor, shape)
+        .border(border, accentColor, shape)
+        .padding(horizontal = horizontalPad, vertical = verticalPad)
     Box(
         modifier = if (tag != null) base.testTag(tag) else base,
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            style = if (compact) {
-                MaterialTheme.typography.labelMedium
-            } else {
-                MaterialTheme.typography.titleSmall
+            style = when (size) {
+                BannerSize.NORMAL -> MaterialTheme.typography.titleSmall
+                BannerSize.COMPACT -> MaterialTheme.typography.labelMedium
+                BannerSize.DENSE -> MaterialTheme.typography.labelSmall
             },
             color = contentColor,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            maxLines = if (size == BannerSize.DENSE) DENSE_BANNER_MAX_LINES else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
 @Composable
-internal fun ResourceBanner(text: String, critical: Boolean, compact: Boolean = false) {
+internal fun ResourceBanner(
+    text: String,
+    critical: Boolean,
+    compact: Boolean = false,
+    dense: Boolean = false
+) {
     val palette = RunProTheme.palette
+    val size = when {
+        dense -> BannerSize.DENSE
+        compact -> BannerSize.COMPACT
+        else -> BannerSize.NORMAL
+    }
     StatusBanner(
         text = text,
         accentColor = if (critical) palette.danger else palette.warning,
         containerColor = if (critical) palette.dangerContainer else palette.warningContainer,
         contentColor = if (critical) palette.onDangerContainer else palette.onWarningContainer,
-        compact = compact
+        size = size
     )
 }
 
@@ -189,4 +266,6 @@ internal fun SummaryMetric(value: String, unit: String, modifier: Modifier = Mod
 }
 
 private const val CONTROL_ICON_SIZE = 18
-private const val COMPACT_BUTTON_HEIGHT = 40
+internal const val COMPACT_BUTTON_HEIGHT = 40
+private const val DENSE_BANNER_VERTICAL_PADDING = 2
+private const val DENSE_BANNER_MAX_LINES = 2

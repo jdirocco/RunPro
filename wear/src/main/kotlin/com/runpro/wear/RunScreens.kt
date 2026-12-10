@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -63,38 +65,100 @@ internal fun WarmUpScreen(
     strapPaired: Boolean = false,
     footpodPaired: Boolean = false
 ) {
+    val strapConnecting = strapPaired && state.activeSources[Metric.HEART_RATE]?.isBle != true
+    val hasBanner = state.resources.lowBattery || state.resources.lowStorage || state.journalFailed
+    val noticeLines = (if (state.workoutSettings.structuredWorkout != null) 1 else 0) +
+        (if (strapConnecting) 1 else 0) +
+        (if (warmUpNote(status) != null) 1 else 0)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight <= WARMUP_COMPACT_MAX_HEIGHT.dp || hasBanner || noticeLines >= 2
+        val gap = if (compact) WARMUP_COMPACT_GAP.dp else RunProSpacing.xs
+        val actionHeight =
+            if (compact) WARMUP_COMPACT_ACTION_HEIGHT.dp else COMPACT_BUTTON_HEIGHT.dp
+        Column(
+            modifier = Modifier.fillMaxSize().padding(
+                horizontal = (if (compact) WARMUP_COMPACT_SIDE else SCREEN_SIDE).dp,
+                vertical = (if (compact) WARMUP_COMPACT_TOP else SCREEN_TOP).dp
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)
+        ) {
+            WarmUpStatus(
+                status = status,
+                state = state,
+                strapConnecting = strapConnecting,
+                footpodPaired = footpodPaired,
+                compact = compact,
+                selectRunMode = actions.selectRunMode,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            StartCountdown(countdownSeconds, compact = compact) {
+                actions.command(ServiceCommand.START)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(RunProSpacing.xs)) {
+                CompactButton(
+                    stringResource(R.string.warmup_cancel),
+                    Modifier.weight(1f),
+                    height = actionHeight
+                ) {
+                    actions.command(ServiceCommand.CANCEL)
+                }
+                CompactButton(
+                    stringResource(R.string.diagnostics_title),
+                    Modifier.weight(1f),
+                    height = actionHeight,
+                    onClick = actions.openDiagnostics
+                )
+            }
+        }
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun WarmUpStatus(
+    status: ExerciseStatus,
+    state: RunState,
+    strapConnecting: Boolean,
+    footpodPaired: Boolean,
+    compact: Boolean,
+    selectRunMode: (RunMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val mode = state.workoutSettings.runSettings.runMode
+    val gap = if (compact) WARMUP_COMPACT_GAP.dp else RunProSpacing.xs
     Column(
-        modifier = Modifier.fillMaxSize().padding(
-            horizontal = SCREEN_SIDE.dp,
-            vertical = SCREEN_TOP.dp
-        ),
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(RunProSpacing.xs, Alignment.CenterVertically)
+        verticalArrangement = Arrangement.spacedBy(gap)
     ) {
-        ResourceNotices(state, beforeStart = true)
+        ResourceNotices(state, beforeStart = true, dense = compact)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RunModeChip(mode, status.gps, indoorPace(state, footpodPaired)) {
-                actions.selectRunMode(it)
-            }
+            RunModeChip(mode, status.gps, indoorPace(state, footpodPaired), compact, selectRunMode)
             SensorChip(
                 R.drawable.ic_heart,
                 stringResource(R.string.warmup_heart_rate),
-                status.heartRate
+                status.heartRate,
+                compact = compact
             )
         }
-        HeartRateSource(state)
+        HeartRateSource(state, compact = compact)
         state.workoutSettings.structuredWorkout?.let {
-            Notice(stringResource(R.string.workout_mode, it.name))
+            Notice(stringResource(R.string.workout_mode, it.name), maxLines = 1)
         }
-        if (strapPaired && state.activeSources[Metric.HEART_RATE]?.isBle != true) {
-            Notice(stringResource(R.string.warmup_strap_connecting))
+        if (strapConnecting) {
+            Notice(stringResource(R.string.warmup_strap_connecting), maxLines = 1)
         }
-        warmUpNote(status)?.let { Notice(stringResource(it)) }
+        warmUpNote(status)?.let {
+            Notice(
+                stringResource(it),
+                maxLines = if (compact) WARMUP_NOTE_MAX_LINES else Int.MAX_VALUE
+            )
+        }
         if (state.journalFailed) {
             val palette = RunProTheme.palette
             StatusBanner(
@@ -102,18 +166,7 @@ internal fun WarmUpScreen(
                 accentColor = palette.danger,
                 containerColor = palette.dangerContainer,
                 contentColor = palette.onDangerContainer,
-                compact = true
-            )
-        }
-        StartCountdown(countdownSeconds) { actions.command(ServiceCommand.START) }
-        Row(horizontalArrangement = Arrangement.spacedBy(RunProSpacing.xs)) {
-            CompactButton(stringResource(R.string.warmup_cancel), Modifier.weight(1f)) {
-                actions.command(ServiceCommand.CANCEL)
-            }
-            CompactButton(
-                stringResource(R.string.diagnostics_title),
-                Modifier.weight(1f),
-                actions.openDiagnostics
+                size = if (compact) BannerSize.DENSE else BannerSize.COMPACT
             )
         }
     }
@@ -157,7 +210,7 @@ internal fun RunScreen(
                     containerColor = palette.warningContainer,
                     contentColor = palette.onWarningContainer,
                     tag = "paused-banner",
-                    compact = true
+                    size = BannerSize.COMPACT
                 )
             }
             state.laps.lastOrNull()?.let { lap ->
@@ -286,7 +339,11 @@ internal fun SummaryScreen(state: RunState, battery: BatteryUse? = null, done: (
         }
         battery?.let { use -> Notice(batteryText(use)) }
         SummarySaveStatus(state)
-        CompactButton(stringResource(R.string.summary_done), Modifier.fillMaxWidth(), done)
+        CompactButton(
+            stringResource(R.string.summary_done),
+            Modifier.fillMaxWidth(),
+            onClick = done
+        )
     }
 }
 
@@ -328,32 +385,40 @@ private fun batteryText(use: BatteryUse): String {
 
 /** Resource policy belongs to the engine; these messages only explain its published state. */
 @Composable
-internal fun ResourceNotices(state: RunState, beforeStart: Boolean) {
+internal fun ResourceNotices(state: RunState, beforeStart: Boolean, dense: Boolean = false) {
     val resources = state.resources
     if (resources.lowBattery) {
         val critical = beforeStart &&
             (resources.batteryPercent ?: Int.MAX_VALUE) <= ResourceState.BATTERY_STOP_PERCENT
         val text = if (critical) R.string.resource_start_battery else R.string.resource_low_battery
-        ResourceBanner(stringResource(text), critical = critical, compact = true)
+        ResourceBanner(stringResource(text), critical = critical, compact = true, dense = dense)
     }
     if (resources.lowStorage) {
         val critical = beforeStart && resources.availableBytes == 0L
         val text = if (critical) R.string.resource_start_storage else R.string.resource_low_storage
-        ResourceBanner(stringResource(text), critical = critical, compact = true)
+        ResourceBanner(stringResource(text), critical = critical, compact = true, dense = dense)
     }
 }
 
 /** A short line of secondary information, centred and quiet. */
 @Composable
-internal fun Notice(text: String) {
+internal fun Notice(text: String, maxLines: Int = Int.MAX_VALUE) {
     Text(
         text = text,
         modifier = Modifier.fillMaxWidth().testTag("notice"),
         textAlign = TextAlign.Center,
         style = MaterialTheme.typography.labelSmall,
-        color = RunProTheme.palette.labelMuted
+        color = RunProTheme.palette.labelMuted,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis
     )
 }
 
 private const val SCREEN_SIDE = 18
 private const val SCREEN_TOP = 8
+private const val WARMUP_COMPACT_MAX_HEIGHT = 210
+private const val WARMUP_COMPACT_SIDE = 16
+private const val WARMUP_COMPACT_TOP = 4
+private const val WARMUP_COMPACT_GAP = 2
+private const val WARMUP_COMPACT_ACTION_HEIGHT = 32
+private const val WARMUP_NOTE_MAX_LINES = 2
