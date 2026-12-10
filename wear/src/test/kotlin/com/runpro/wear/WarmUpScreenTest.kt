@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.runpro.core.model.HeartRate
 import com.runpro.core.model.Metric
 import com.runpro.core.model.RunMode
@@ -20,8 +21,10 @@ import com.runpro.core.recording.RunState
 import com.runpro.core.recording.exercise.ExerciseStatus
 import com.runpro.core.recording.exercise.Readiness
 import com.runpro.core.recording.service.RunPermission
+import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.core.recording.service.ServicePermissions
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -40,13 +43,16 @@ class WarmUpScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val commands = mutableListOf<ServiceCommand>()
+
     private fun show(
         state: RunState,
         status: ExerciseStatus =
             ExerciseStatus(gps = Readiness.WAITING, heartRate = Readiness.READY),
         strapPaired: Boolean = true,
         footpodPaired: Boolean = false
-    ) {
+    ): MutableStateFlow<RunState> {
+        val runState = MutableStateFlow(state)
         val setup = SetupState(
             ServicePermissions.readiness(RunPermission.entries.toSet()),
             advice = emptyList(),
@@ -57,11 +63,12 @@ class WarmUpScreenTest {
         compose.setContent {
             RunProScreen(
                 setup = setup,
-                runState = MutableStateFlow(state),
+                runState = runState,
                 exercise = MutableStateFlow(status),
-                actions = SetupActions({}, {}, {}, {}, {})
+                actions = SetupActions({}, {}, {}, {}, commands::add)
             )
         }
+        return runState
     }
 
     private fun assertFitsInRoot(vararg texts: String) {
@@ -145,5 +152,66 @@ class WarmUpScreenTest {
         compose.onNodeWithText("HR strap: connecting").assertIsDisplayed()
         compose.onNodeWithText("Start").assertIsDisplayed()
         compose.onNodeWithText("Back").assertIsDisplayed()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the busiest warm-up shows Start and Back on the 192 dp display (#227)`() {
+        show(
+            state = RunState(
+                phase = RunPhase.PREPARING,
+                current = CurrentValues(heartRate = HeartRate(72)),
+                activeSources = mapOf(Metric.HEART_RATE to SourceId.HEALTH_SERVICES),
+                workoutSettings = WorkoutSettings(structuredWorkout = PREVIEW_WORKOUT),
+                resources = ResourceState(batteryPercent = 15, availableBytes = 100_000_000)
+            )
+        )
+
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        assertFitsInRoot(
+            "Low battery: 15% or less.",
+            "Workout: Threshold 3x2km",
+            "HR strap: connecting",
+            "Start",
+            "Back",
+            "Diagnostics"
+        )
+        compose.onNodeWithText("Start").performClick()
+        compose.onNodeWithText("Back").performClick()
+        assertEquals(listOf(ServiceCommand.START, ServiceCommand.CANCEL), commands)
+    }
+
+    @Test
+    fun `the warm-up says the paired strap is not streaming yet while the wrist is used`() {
+        val runState = show(
+            state = RunState(
+                phase = RunPhase.PREPARING,
+                current = CurrentValues(heartRate = HeartRate(72)),
+                activeSources = mapOf(Metric.HEART_RATE to SourceId.HEALTH_SERVICES)
+            ),
+            status = ExerciseStatus(heartRate = Readiness.READY)
+        )
+
+        compose.onNodeWithContentDescription("Wrist HR").assertIsDisplayed()
+        compose.onNodeWithText("HR strap: connecting").assertIsDisplayed()
+
+        runState.value = runState.value.copy(
+            activeSources = mapOf(Metric.HEART_RATE to SourceId.ble("A0:9E:1A:D6:D2:10"))
+        )
+        compose.onNodeWithContentDescription("HR strap").assertIsDisplayed()
+        compose.onNodeWithText("HR strap: connecting").assertDoesNotExist()
+    }
+
+    @Test
+    fun `without a paired strap the warm-up shows only the heart rate source`() {
+        show(
+            state = RunState(
+                phase = RunPhase.PREPARING,
+                activeSources = mapOf(Metric.HEART_RATE to SourceId.HEALTH_SERVICES)
+            ),
+            strapPaired = false
+        )
+        compose.onNodeWithContentDescription("Wrist HR").assertIsDisplayed()
+        compose.onNodeWithText("HR strap: connecting").assertDoesNotExist()
     }
 }
