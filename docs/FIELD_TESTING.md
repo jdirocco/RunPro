@@ -593,3 +593,26 @@ JVM/Robolectric tests do not claim any battery or display result.
    and across timer ticks. Report observed jank/frame times and readability notes on issue #130;
    JVM/Robolectric tests do not claim physical display or watch GPU results.
 
+
+
+## Phone data screens editor check (#225)
+
+Use matching phone/watch builds and finish any run before installing.
+
+1. On a fresh phone installation, open **Watch → Data screens** before opening RunPro on the watch:
+   editing must wait for the watch snapshot. Open the watch app, then **Refresh sync** on the phone.
+   Verify the watch's existing page order and fields appear without being replaced by phone defaults.
+2. Add pages up to ten; the next Add must be disabled. Move pages up/down, delete down to one and
+   verify the last page cannot be deleted. Resize a page from one to five fields and compare each grid
+   with the watch, including the full-width first row for three/five fields.
+3. Tap slots and select Run / Current Lap / Previous Lap / Split, then a metric and statistic.
+   Check previous-lap power offers min/average/max without current or smoothing, while run power
+   also offers current and 3/5/10 s. Cancel the picker and verify the field stays unchanged.
+4. Check the same pages on the watch before the next run. Change pages on the watch and verify the
+   phone editor refreshes. Confirm unrelated profile, alerts, auto-lap and IMU settings stay intact.
+5. Disconnect the phone from the watch, edit a page, close/reopen the phone app and verify it remains.
+   Reconnect and refresh; verify it arrives on the watch. A Data Layer publish may queue while offline;
+   the phone must never claim that the watch has already applied it.
+6. During a running or paused watch run, edit phone pages. The active run must keep its pages and
+   recording; after finishing, the next run must use the new pages. Repeat in both phone themes and
+   English/Italian. Report observed results; automated tests do not establish physical delivery.
