@@ -52,7 +52,9 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
 
 1. Record for a few minutes, note distance/time/run id, force-stop RunPro and reopen it without rebooting.
    Check the fixed **Interrupted run** screen shows **Resume run** and **Save and finish**, with no
-   scrolling or fresh run replacing it. Resume must keep the original run id, distance and settings;
+   scrolling or fresh run replacing it. After a choice on a long run (≥ 50 min), note whether the progress
+   ring moves, the "about N min left" estimate against the real restore time, and that the restore is not
+   slower than before (#250). Resume must keep the original run id, distance and settings;
    a paused run stays paused. If Health Services kept RunPro's exercise, it is adopted. Complete the run
    and verify one start/stop in the journal and one FIT/History entry.
 2. Repeat, choosing **Save and finish**. The stop must be at the latest retained timestamp rather than

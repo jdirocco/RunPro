@@ -5,6 +5,7 @@ import com.runpro.core.journal.JournalReader
 import com.runpro.core.journal.JournalRecord
 import com.runpro.core.journal.JournalWriter
 import com.runpro.core.journal.MonotonicClock
+import com.runpro.core.journal.ReadProgress
 import com.runpro.core.model.StopReason
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -18,6 +19,15 @@ enum class RecoveryMode {
 
     /** Offer to save on ordinary app launch, after reboot, or when boot continuity is unknown. */
     SAVE
+}
+
+/**
+ * How far [JournalRecovery.restore] has got, as a fraction in `0..1` (#250), on the restoring thread. A restore
+ * reads the journal twice (to rebuild the run, then to find the prefix the writer continues): the first read
+ * covers `0..0.5`, the second `0.5..1`. Calls are as sparse as [ReadProgress] and never go backwards.
+ */
+fun interface RestoreProgress {
+    fun restored(fraction: Float)
 }
 
 data class RecoveryScan(val pending: List<Path>, val unreadable: Map<Path, String>)
@@ -60,16 +70,19 @@ object JournalRecovery {
     /**
      * Replays intact records without writing them again, then continues after the valid prefix. SAVE
      * closes at the latest retained timestamp, never at a timestamp from the new boot or the wall clock.
-     * No writer may be using [file]. Unknown records are refused before any mutation.
+     * No writer may be using [file]. Unknown records are refused before any mutation. [progress] only observes.
      */
+    @Suppress("LongParameterList")
     fun restore(
         file: Path,
         mode: RecoveryMode = RecoveryMode.SAVE,
         config: EngineConfig = EngineConfig(),
         clock: MonotonicClock = MonotonicClock.SYSTEM,
-        policy: JournalPolicy = JournalPolicy()
+        policy: JournalPolicy = JournalPolicy(),
+        progress: RestoreProgress? = null
     ): RecordingSession {
-        val contents = JournalReader.read(file)
+        val total = if (progress == null) 0L else Files.size(file)
+        val contents = JournalReader.read(file, progress?.let { pass(it, total, first = true) })
         require(contents.skippedRecords == 0) { "Cannot recover a journal with unknown records" }
         require(!contents.isStopped) { "The run is already stopped" }
         val start = contents.records.firstOrNull() as? JournalRecord.RunStarted
@@ -78,7 +91,9 @@ object JournalRecovery {
         val rebuilt = startedMachine(start, config)
         val last = replayJournal(contents, rebuilt)
         rebuilt.automaticLaps = mode == RecoveryMode.RESUME_SAME_BOOT
-        val session = RecordingSession(rebuilt, JournalWriter.resume(file, clock, policy))
+        val prefixProgress = progress?.let { pass(it, total, first = false) }
+        val writer = JournalWriter.resume(file, clock, policy, prefixProgress)
+        val session = RecordingSession(rebuilt, writer)
         if (mode == RecoveryMode.SAVE) {
             try {
                 session.handle(EngineInput.Stop(last, StopReason.RECOVERY))
@@ -90,4 +105,13 @@ object JournalRecovery {
         }
         return session
     }
+
+    /** One of the two reads of a restore, as half of its [RestoreProgress]. */
+    private fun pass(progress: RestoreProgress, total: Long, first: Boolean) =
+        ReadProgress { bytes ->
+            val read = if (total <= 0) 1f else (bytes.toFloat() / total).coerceIn(0f, 1f)
+            progress.restored(if (first) read / 2 else HALF + read / 2)
+        }
+
+    private const val HALF = 0.5f
 }

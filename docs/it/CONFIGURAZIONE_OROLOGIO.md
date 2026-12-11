@@ -126,6 +126,10 @@ All'apertura RunPro controlla i giornali una sola volta per processo (#212): se 
 mezzo secondo compare soltanto **Checking saved runs…**, senza titolo; **Interrupted run** compare solo
 se esiste davvero una corsa non terminata. Dopo una corsa fermata con Stop, riaccendere lo schermo
 porta subito alla Home.
+Il recupero di una corsa lunga può richiedere qualche minuto (#250): dopo la scelta la schermata spiega
+l'attesa, mostra un anello di avanzamento sul bordo e una stima approssimativa del tempo rimanente
+(per esempio **40% · about 3 min left**). La prima stima dipende dalla dimensione del giornale; dopo
+qualche secondo viene corretta con la velocità misurata sull'orologio.
 Le verifiche sull'orologio sono F3/F4 in `docs/FIELD_TESTING.md`; i test automatici non sono risultati
 misurati sul dispositivo.
 

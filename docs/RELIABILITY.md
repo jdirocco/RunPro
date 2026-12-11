@@ -50,6 +50,10 @@ persistence and recovery evidence follows below; R7 evidence is in the low-resou
   committed dropout trace's accepted samples, adapter events, run events, laps and totals after reading
   the actual engine-written journal. `RecordingServiceTest` checks the watch service writes these files
   to the phone outbox and releases reserves on stop (R1/R2/R3/R6; ADR 0032).
+- `JournalReadProgressTest` and `RecoveryProgressTest` (core) prove restore progress (#250) only observes:
+  sparse rising byte offsets (at most one per 64 KiB, ending at the valid length) and the same recovered
+  state as a restore without progress (R2/R6). The watch `RecoveryProgressTest` checks at most one screen
+  update per percent and none after the restore, and the explanation, ring and time left on 192 dp.
 - `JournalResumeTest` proves intact prefixes survive truncated/corrupt tails, no extra header is written,
   and completed or unknown-record journals are refused unchanged (R3 retention; FIT verification is below).
 

@@ -76,6 +76,15 @@ data class JournalStatus(
 )
 
 /**
+ * Told how many bytes of a journal a long read has passed (#250), on the reading thread. [JournalReader] calls it
+ * at most once per [JournalReader.PROGRESS_STEP_BYTES] and once at the end, never per record, so a progress
+ * display costs no allocation and no work per sample.
+ */
+fun interface ReadProgress {
+    fun read(bytes: Long)
+}
+
+/**
  * Reads journals written by [JournalWriter]. It keeps every record before the first damaged one: a cut tail
  * (the writer died mid-write) or a damaged record never makes reading fail, it only ends it.
  *
@@ -89,18 +98,28 @@ object JournalReader {
     private const val RUN_STARTED_TAG: Byte = 0x0a
     private const val RUN_STOPPED_TAG: Byte = 0x42
 
-    fun read(file: Path): JournalContents = Files.newInputStream(file).use(::read)
+    /** Bytes between two [ReadProgress] reports. */
+    const val PROGRESS_STEP_BYTES = 64L * 1024
+
+    fun read(file: Path, progress: ReadProgress? = null): JournalContents =
+        Files.newInputStream(file).use { read(it, progress) }
 
     /** Reads the whole journal from [input]; does not close it. */
-    fun read(input: InputStream): JournalContents = read(input, JournalFormat.MAGIC)
+    fun read(input: InputStream, progress: ReadProgress? = null): JournalContents =
+        read(input, JournalFormat.MAGIC, progress)
 
     /** Reads a file of the journal layout whose header starts with [magic] (journal or IMU stream). */
-    internal fun read(input: InputStream, magic: ByteArray): JournalContents {
+    internal fun read(
+        input: InputStream,
+        magic: ByteArray,
+        progress: ReadProgress? = null
+    ): JournalContents {
         val stream = BufferedInputStream(input, BUFFER_SIZE)
         if (!readHeader(stream, magic)) {
+            progress?.read(0)
             return JournalContents(emptyList(), JournalEnd.Truncated, validLength = 0)
         }
-        return readRecords(stream)
+        return readRecords(stream, progress)
     }
 
     fun status(file: Path): JournalStatus = Files.newInputStream(file).use(::status)
@@ -161,21 +180,29 @@ object JournalReader {
         }
     }
 
-    private fun readRecords(stream: InputStream): JournalContents {
+    private fun readRecords(stream: InputStream, progress: ReadProgress?): JournalContents {
         val records = mutableListOf<JournalRecord>()
         var skipped = 0
         var offset = JournalFormat.HEADER_SIZE.toLong()
+        var report = PROGRESS_STEP_BYTES
         while (true) {
             val end = when (val next = readRecord(stream, offset)) {
                 is Next.Payload -> {
                     decode(next.payload)?.let(records::add) ?: skipped++
                     offset += JournalFormat.RECORD_HEADER_SIZE + next.payload.size
+                    if (progress != null && offset >= report) {
+                        progress.read(offset)
+                        report = offset + PROGRESS_STEP_BYTES
+                    }
                     null
                 }
 
                 is Next.End -> next.end
             }
-            if (end != null) return JournalContents(records, end, offset, skipped)
+            if (end != null) {
+                progress?.read(offset)
+                return JournalContents(records, end, offset, skipped)
+            }
         }
     }
 

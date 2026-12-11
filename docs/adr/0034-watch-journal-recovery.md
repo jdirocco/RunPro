@@ -62,6 +62,12 @@ screen said "Interrupted run". Now:
 - The check itself never claims an interruption: the screen shows nothing for 500 ms, then a neutral
   "Checking saved runs…". **Interrupted run** appears only with a pending journal (or its restore), and
   ambient may leave a check for the watch face, since leaving no longer cuts it.
+- A restore of a long run still reads the journal twice (#250): once in `JournalRecovery.restore` to rebuild
+  the run, once in `FileJournalOutput.resume` to find the prefix the writer continues. Instead of changing
+  that path, the screen explains the wait: `JournalReader` reports its byte offset at most once per 64 KiB,
+  `RestoreProgress` maps the two reads to `0..0.5` and `0.5..1`, and `WatchRunRecovery` publishes at most
+  one state per whole percent with a time left from `RecoveryEstimate` (journal size at a conservative
+  20 kB/s, then the measured pace once 5 % took 2 s).
 
 ## Evidence
 
