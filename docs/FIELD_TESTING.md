@@ -439,7 +439,10 @@ report. JVM/Robolectric coverage does not claim physical acceptance or bezel tim
 5. Open run controls from a data page (#204). Check the four fixed wedges in running and paused states:
    Pause/Resume top, Stop right, Lap/Next step bottom, Mute alerts left. Tap **Cancel** in the centre:
    confirm the panel closes to the same data page and the run continues. Open **Diagnostics** beside
-   the top handle and return; recording must continue. Check English/Italian readability in both themes.
+   the top handle and return; recording must continue. With Always On Display off, tap the sun button
+   left of the handle (#251): it turns coloured, the panel stays open, and the screen no longer times
+   out while running or paused; tap it again and the screen times out as usual. The run, its laps and
+   its time must be unaffected, and **Settings → Keep screen on** shows the last choice after the run. Check English/Italian readability in both themes.
 6. Tap **Mute alerts** and repeat HR/pace excursions and sensor/GPS loss/return: no alert vibration or
    popup, while time, samples and source fallback continue. Close/reopen controls and turn the screen
    off/on: the wedge must still say **Enable alerts**. Tap it: no historical alert should fire; a new

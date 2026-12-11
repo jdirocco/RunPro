@@ -261,6 +261,7 @@
     <string name="run_controls_cancel">Cancel</string>
     <string name="run_mute_alerts">Mute alerts</string>
     <string name="run_unmute_alerts">Enable alerts</string>
+    <string name="run_keep_screen_on">Keep screen on</string>
 
     <string name="settings_lthr">LTHR: %1$s</string>
     <string name="settings_threshold_pace">Threshold pace: %1$s</string>

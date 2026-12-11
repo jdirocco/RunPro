@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -41,7 +42,8 @@ import kotlin.math.abs
 
 /**
  * Full-screen overlay for [RunControls], opened from any run page by swiping up from the bottom
- * and dismissed by Cancel, swiping down, tapping the top handle, or pressing Back.
+ * and dismissed by Cancel, swiping down, tapping the top handle, or pressing Back. Beside the handle,
+ * Keep screen on (left, #251) and Diagnostics (right) never move the wedges.
  */
 @Composable
 internal fun RunControlsOverlay(
@@ -50,6 +52,7 @@ internal fun RunControlsOverlay(
     askToStop: () -> Unit,
     nextStep: Boolean = false,
     alertsMuted: Boolean = false,
+    keepScreenOn: Boolean = false,
     close: () -> Unit
 ) {
     val focus = remember { FocusRequester() }
@@ -85,7 +88,13 @@ internal fun RunControlsOverlay(
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ControlsHeader(closeLabel, close, actions.openDiagnostics)
+        ControlsHeader(
+            closeLabel = closeLabel,
+            close = close,
+            keepScreenOn = keepScreenOn,
+            toggleKeepScreenOn = actions.toggleKeepScreenOn,
+            openDiagnostics = actions.openDiagnostics
+        )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             RunControls(paused, actions, askToStop, nextStep, alertsMuted, close)
         }
@@ -168,7 +177,13 @@ internal fun RunControls(
 }
 
 @Composable
-private fun ControlsHeader(closeLabel: String, close: () -> Unit, openDiagnostics: () -> Unit) {
+private fun ControlsHeader(
+    closeLabel: String,
+    close: () -> Unit,
+    keepScreenOn: Boolean,
+    toggleKeepScreenOn: () -> Unit,
+    openDiagnostics: () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -193,6 +208,14 @@ private fun ControlsHeader(closeLabel: String, close: () -> Unit, openDiagnostic
                     )
             )
         }
+        KeepScreenOnDot(
+            on = keepScreenOn,
+            toggle = toggleKeepScreenOn,
+            modifier = Modifier.offset(
+                x = -DIAGNOSTICS_OFFSET.dp,
+                y = DIAGNOSTICS_TOP_INSET.dp
+            ).size(CONTROLS_HEADER_HEIGHT.dp)
+        )
         DiagnosticsDot(
             open = openDiagnostics,
             modifier = Modifier.offset(
@@ -220,6 +243,35 @@ private fun CancelControl(close: () -> Unit) {
             style = MaterialTheme.typography.labelSmall,
             color = colors.onSurface,
             maxLines = 1
+        )
+    }
+}
+
+/**
+ * Keeps the screen awake for the rest of the run, or lets it sleep (#251). A display setting only: the tap
+ * leaves the controls open so the new state shows, and never reaches the recording (R1, R2, R6).
+ */
+@Composable
+private fun KeepScreenOnDot(on: Boolean, toggle: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val palette = RunProTheme.palette
+    val label = stringResource(R.string.run_keep_screen_on)
+    Box(
+        modifier
+            .clip(CircleShape)
+            .background(if (on) palette.infoContainer else colors.surfaceContainer)
+            .toggleable(value = on, role = Role.Switch, onValueChange = { toggle() })
+            .semantics { contentDescription = label }
+            .testTag("control-keep-screen-on"),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_screen_on),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(
+                if (on) palette.onInfoContainer else colors.onSurfaceVariant
+            ),
+            modifier = Modifier.size(DIAGNOSTICS_ICON_SIZE.dp)
         )
     }
 }
