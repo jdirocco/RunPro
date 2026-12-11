@@ -32,9 +32,13 @@ much a run used.
     RunPro moves its task to the back on entering ambient, so a forgotten setup or summary screen never
     keeps the display busy; the watch face is the cheaper always-on screen.
   - `AmbientRunHost` shows a black screen without controls: phase, run time in hours and minutes (seconds
-    would be wrong between two redraws), distance, current pace and heart rate. `AmbientRefresh`
-    (`:core:recording`, pure) lets it redraw a published state at most every 10 s, at once on a phase,
-    lap, journal or resource-warning change, and at every system ambient update (about once a minute).
+    would be wrong between two redraws), distance and current heart rate in large tabular numerals with
+    small dim units (#252: current pace was dropped to make room for the large type; the stopped run's
+    dimmed summary keeps distance, average pace and average HR, #213). The type shrinks only when a
+    workout step is shown, and more on a 192 dp screen. `AmbientRefresh` (`:core:recording`, pure) lets it
+    redraw a published state at most every 15 s (#252, was 10 s: 4 redraws a minute instead of 6), at once
+    on a phase, lap, journal or resource-warning change, and at every system ambient update (about once a
+    minute).
   - With burn-in protection the content moves by up to 4 dp at each ambient update; low-bit screens get
     white text only.
   - The interactive screens keep their saved state across ambient (`SaveableStateHolder`): the runner

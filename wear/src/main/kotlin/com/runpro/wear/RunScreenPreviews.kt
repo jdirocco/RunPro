@@ -389,3 +389,24 @@ private fun LapProgressRingSmallRoundPreview() = PreviewLapProgressRing(DisplayT
 @Preview(device = WEAR_LARGE_ROUND, showBackground = true, backgroundColor = DARK_BG)
 @Composable
 private fun AmbientRunDarkPreview() = AmbientRunScreen(previewRunState(), AmbientDisplay())
+
+/** #252: the free run keeps the full-size type on the smallest round screen. */
+@Preview(device = WEAR_SMALL_ROUND, showBackground = true, backgroundColor = DARK_BG)
+@Composable
+private fun AmbientRunSmallRoundPreview() = AmbientRunScreen(previewRunState(), AmbientDisplay())
+
+/** #252: a workout step shrinks the type so the step and its target fit too. */
+@Preview(device = WEAR_LARGE_ROUND, showBackground = true, backgroundColor = DARK_BG)
+@Composable
+private fun AmbientWorkoutPreview() = AmbientRunScreen(previewWorkoutRun(), AmbientDisplay())
+
+@Preview(device = WEAR_SMALL_ROUND, showBackground = true, backgroundColor = DARK_BG)
+@Composable
+private fun AmbientWorkoutSmallRoundPreview() =
+    AmbientRunScreen(previewWorkoutRun(), AmbientDisplay())
+
+/** #213: the stopped run's dimmed summary keeps its averages. */
+@Preview(device = WEAR_SMALL_ROUND, showBackground = true, backgroundColor = DARK_BG)
+@Composable
+private fun AmbientSummaryPreview() =
+    AmbientRunScreen(previewRunState(RunPhase.STOPPED), AmbientDisplay())

@@ -605,12 +605,12 @@ LocalBinder.state ─► MainActivity ─┬─ interactive: RunProScreen       
                                    └─ ambient (AmbientLifecycleObserver): AmbientRunHost ◄─ AmbientRefresh
 ```
 
-- Ambient: only a warm-up or a run stays on the always-on screen; otherwise RunPro gives the screen back
-  to the watch face. `AmbientRunHost` is black, without controls, with time in h:min, distance, current
-  pace and HR. `AmbientRefresh` (pure) redraws at most every 10 s, at once on phase, lap, journal or
-  resource-warning changes, and at each system ambient update; burn-in protection shifts the content by up
-  to 4 dp. Interactive screens keep their saved state (data page) across ambient. Without the Wear shared
-  library the observer is skipped and the watch face with the Ongoing Activity chip (ADR 0030) is shown.
+- Ambient: only a warm-up or a run stays on the always-on screen; otherwise RunPro gives the screen back to
+  the watch face. `AmbientRunHost` is black, without controls, with time in h:min, distance and current HR in
+  large type (#252). `AmbientRefresh` (pure) redraws at most every 15 s, at once on phase, lap, journal or
+  resource-warning changes, and at each system ambient update; burn-in protection shifts the content by up to
+  4 dp. Interactive screens keep their saved state (data page) across ambient. Without the Wear shared library
+  the observer is skipped and the watch face with the Ongoing Activity chip (ADR 0030) is shown.
 - Tile: `RunTileService` shows **Get ready** without a run, the phase and **Back to the run** during one.
   It only opens `MainActivity`; the activity sends `PREPARE` like the button, never during a run.
 - Battery budget: `BatteryBudget` (pure) measures percent per hour from the engine's own battery input and

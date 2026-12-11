@@ -23,28 +23,29 @@ class AmbientRefreshTest {
     private val machine: RecordingStateMachine = runningMachine()
 
     @Test
-    fun `the ambient screen redraws at most every ten seconds`() {
-        assertEquals(10.seconds, AmbientRefresh.DEFAULT_INTERVAL)
+    fun `the ambient screen redraws at most every fifteen seconds`() {
+        // #252: 4 redraws a minute instead of 6, still a timely HR and distance for the < 8 %/h budget (ADR 0022).
+        assertEquals(15.seconds, AmbientRefresh.DEFAULT_INTERVAL)
         val refresh = AmbientRefresh()
         assertTrue(refresh.shouldRedraw(machine.at(0), nanos(0)), "the first state is drawn")
 
-        val redrawn = (1..30).filter { second ->
+        val redrawn = (1..45).filter { second ->
             refresh.shouldRedraw(machine.at(second), nanos(second))
         }
 
-        assertEquals(listOf(10, 20, 30), redrawn)
+        assertEquals(listOf(15, 30, 45), redrawn)
     }
 
     @Test
-    fun `a once a second run state gives three redraws in thirty seconds, not thirty`() {
+    fun `a once a second run state gives four redraws in a minute, not sixty`() {
         val refresh = AmbientRefresh()
         var redraws = 0
-        (0..30).forEach { second ->
+        (0..59).forEach { second ->
             machine.feed(hr(second, 150), dist(second, second * 3.0))
             if (refresh.shouldRedraw(machine.at(second), nanos(second))) redraws++
         }
 
-        assertEquals(4, redraws) // 0, 10, 20 and 30 s
+        assertEquals(4, redraws) // 0, 15, 30 and 45 s
     }
 
     @Test
@@ -95,8 +96,8 @@ class AmbientRefreshTest {
 
         refresh.redrawn(machine.at(7), nanos(7))
 
-        assertFalse(refresh.shouldRedraw(machine.at(10), nanos(10)))
-        assertTrue(refresh.shouldRedraw(machine.at(17), nanos(17)))
+        assertFalse(refresh.shouldRedraw(machine.at(15), nanos(15)))
+        assertTrue(refresh.shouldRedraw(machine.at(22), nanos(22)))
     }
 
     @Test

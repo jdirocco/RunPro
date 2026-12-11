@@ -3,10 +3,13 @@ package com.runpro.wear.ambient
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
@@ -38,9 +42,9 @@ import kotlin.time.Duration
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The always-on run screen: black, no buttons, the run's time in minutes and the main values, redrawn at most
- * every [AmbientRefresh.interval] ([AmbientRefresh]). It only reads the service state (R6); taps wake the
- * watch into the normal run screen, so nothing here can change the run.
+ * The always-on run screen: black, no buttons, the run's time in minutes, distance and heart rate in large type
+ * (#252), redrawn at most every [AmbientRefresh.interval] ([AmbientRefresh]). It only reads the service state
+ * (R6); taps wake the watch into the normal run screen, so nothing here can change the run.
  */
 @Composable
 fun AmbientRunHost(
@@ -68,13 +72,14 @@ fun AmbientRunScreen(state: RunState, display: AmbientDisplay) {
         // Low-bit screens show only full white; others get a dimmer label colour.
         val dim = if (display.lowBit) Color.White else Color(DIM_GREY)
         val shift = burnInShift(display)
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
                 .testTag(AMBIENT_TAG),
             contentAlignment = Alignment.Center
         ) {
+            val side = if (maxWidth < maxHeight) maxWidth else maxHeight
             Column(
                 modifier = Modifier.offset(shift.first.dp, shift.second.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -82,25 +87,108 @@ fun AmbientRunScreen(state: RunState, display: AmbientDisplay) {
             ) {
                 Text(stringResource(phaseText(state.phase)), color = dim)
                 state.workout?.let { AmbientStep(it, state.workoutSettings.runSettings.units, dim) }
-                Text(
-                    ambientClock(state.totals.timer),
-                    color = Color.White,
-                    style = MaterialTheme.typography.displayMedium
-                )
-                Text(stringResource(R.string.ambient_time_unit), color = dim)
-                val imperial = state.workoutSettings.runSettings.units == DisplayUnits.IMPERIAL
                 // The stopped run is its summary (#213): averages, not the last live values.
-                val fields = if (state.phase == RunPhase.STOPPED) SUMMARY_FIELDS else AMBIENT_FIELDS
-                fields.forEach { field ->
-                    Text(
-                        "${fieldValue(field, state)} ${stringResource(unitOf(field, imperial))}",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium
+                if (state.phase == RunPhase.STOPPED) {
+                    AmbientSummary(state, dim)
+                } else {
+                    AmbientMetrics(
+                        state,
+                        ambientScale(state.workout != null, side < SMALL_SCREEN),
+                        dim
                     )
                 }
             }
         }
     }
+}
+
+/**
+ * The three values a runner reads at a glance with the wrist half down (#252): run time, distance and current
+ * heart rate in large tabular numerals, each with a small dim unit on its baseline. Current pace is left to
+ * the interactive screen: between two redraws it would be stale, and it would take the room of the large type.
+ */
+@Composable
+private fun AmbientMetrics(state: RunState, scale: AmbientScale, dim: Color) {
+    val typography = MaterialTheme.typography
+    val time = when (scale) {
+        AmbientScale.TIGHT -> typography.numeralMedium
+        else -> typography.numeralLarge
+    }
+    val metric = when (scale) {
+        AmbientScale.FULL -> typography.numeralMedium
+        else -> typography.numeralSmall
+    }
+    val imperial = state.workoutSettings.runSettings.units == DisplayUnits.IMPERIAL
+    AmbientValue(
+        ambientClock(state.totals.timer),
+        stringResource(R.string.ambient_time_unit),
+        time,
+        dim
+    )
+    AMBIENT_FIELDS.forEach { field ->
+        AmbientValue(fieldValue(field, state), stringResource(unitOf(field, imperial)), metric, dim)
+    }
+}
+
+@Composable
+private fun AmbientValue(value: String, unit: String, style: TextStyle, dim: Color) {
+    Row {
+        Text(
+            value,
+            modifier = Modifier.alignByBaseline(),
+            color = Color.White,
+            style = style,
+            maxLines = 1
+        )
+        Spacer(Modifier.width(UNIT_GAP.dp))
+        Text(
+            unit,
+            modifier = Modifier.alignByBaseline(),
+            color = dim,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1
+        )
+    }
+}
+
+/** The post-run summary (#213), dimmed: run time and the run's averages. */
+@Composable
+private fun AmbientSummary(state: RunState, dim: Color) {
+    Text(
+        ambientClock(state.totals.timer),
+        color = Color.White,
+        style = MaterialTheme.typography.displayMedium
+    )
+    Text(stringResource(R.string.ambient_time_unit), color = dim)
+    val imperial = state.workoutSettings.runSettings.units == DisplayUnits.IMPERIAL
+    SUMMARY_FIELDS.forEach { field ->
+        Text(
+            "${fieldValue(field, state)} ${stringResource(unitOf(field, imperial))}",
+            color = Color.White,
+            style = MaterialTheme.typography.titleMedium
+        )
+    }
+}
+
+/**
+ * How much the large type shrinks so nothing clips on a round screen, burn-in shift included (#252). A free
+ * run fits at full size even on a 192 dp screen; only the two lines of a workout step need room.
+ */
+internal enum class AmbientScale {
+    /** Time 36 sp, distance and HR 26 sp. */
+    FULL,
+
+    /** A workout step on a large screen: distance and HR at 22 sp. */
+    COMPACT,
+
+    /** A workout step on a small (192 dp) screen: the time at 26 sp too. */
+    TIGHT
+}
+
+internal fun ambientScale(stepShown: Boolean, smallScreen: Boolean): AmbientScale = when {
+    !stepShown -> AmbientScale.FULL
+    smallScreen -> AmbientScale.TIGHT
+    else -> AmbientScale.COMPACT
 }
 
 /**
@@ -156,8 +244,9 @@ private fun phaseText(phase: RunPhase): Int = when (phase) {
 internal const val AMBIENT_TAG = "ambient-run"
 private const val MINUTES_PER_HOUR = 60L
 private const val DIM_GREY = 0xFFB0B0B0
-private val AMBIENT_FIELDS =
-    listOf(DataField.DISTANCE, DataField.CURRENT_PACE, DataField.HEART_RATE)
+private const val UNIT_GAP = 3
+private val SMALL_SCREEN = 200.dp
+private val AMBIENT_FIELDS = listOf(DataField.DISTANCE, DataField.HEART_RATE)
 private val SUMMARY_FIELDS =
     listOf(DataField.DISTANCE, DataField.AVERAGE_PACE, DataField.AVERAGE_HEART_RATE)
 private val BURN_IN_SHIFTS = listOf(0 to 0, 4 to 4, -4 to 4, -4 to -4, 4 to -4)

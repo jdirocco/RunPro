@@ -559,10 +559,10 @@ Done when a 1 h run with watch GPS and the HR strap uses less than 8 % of the ba
 3. Charge to about 90–100 %, unplug, note the start percentage, pair the strap (see *Before a test run*),
    keep the IMU at its default and **Record debug trace** off (it adds disk writes). Start a 60-minute run
    and keep the watch in its normal use: wrist down most of the time, a glance now and then.
-4. With the wrist down the always-on screen must show the phase, h:min, distance, current pace and HR,
-   updating about every 10 s; pause and resume once and check the phase changes at once. Raise the wrist:
-   the normal run screen comes back on the same data page. The RunPro icon on the watch face must bring
-   you back to the run from the watch face.
+4. With the wrist down the always-on screen must show the phase, h:min, distance and HR in large type (no
+   current pace, #252), readable at a glance, updating about every 15 s; pause and resume once and check the
+   phase changes at once. Raise the wrist: the normal run screen comes back on the same data page. The RunPro
+   icon on the watch face must bring you back to the run from the watch face.
 5. During the run open the tile: it must show **Recording** (or **Paused**) and **Back to the run**.
 6. Stop after 60 minutes. The summary shows `Battery <start>% → <end>% · <rate> %/h`. Export the logs
    (**Settings → Diagnostics → Export logs**): the sensor log has the line
