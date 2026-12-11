@@ -409,7 +409,9 @@ RunPro non inventa valori mancanti. Le scelte restano salvate e valgono per la p
 In **Impostazioni → Zone e avvisi** scegli il metodo delle zone FC (**FC max**: 50/60/70/80/90%, oppure
 **FC soglia**: 65/85/90/95/100%), vedi le 5 zone FC e le 5 zone passo (calcolate dal passo soglia) e
 imposti gli avvisi con vibrazioni distinte: **FC alta/bassa**, **Passo veloce/lento**, **Avvisi sensori**
-(fascia/footpod perso e riconnesso), **Avvisi GPS** (segnale perso e ritrovato) e l'**Intervallo avvisi**
+(fascia/footpod perso e riconnesso; un sensore conta come collegato solo quando manda il primo dato, quindi
+un footpod che si collega ma resta muto non fa avvisi e viene ricercato sempre più di rado, fino a una volta
+al minuto), **Avvisi GPS** (segnale perso e ritrovato) e l'**Intervallo avvisi**
 (rate limit in secondi). Gli avvisi vibrano solo mentre la corsa è attiva (mai in pausa) e non fermano
 mai la registrazione. La prova fisica è *Zones and alerts check (#25)* in `docs/FIELD_TESTING.md`.
 
@@ -447,9 +449,9 @@ La prova fisica è la sezione *Settings check (#27)* in `docs/FIELD_TESTING.md`.
 ### Diagnostica ed esportazione dei log
 
 **Diagnostica** mostra dal vivo ogni fonte di dati: per ogni sensore associato lo stato del collegamento
-(`streaming` quando arrivano i dati, `backoff` mentre aspetta di riprovare), il segnale **RSSI** in dBm
+(`streaming` quando è iscritto ai dati, `backoff` mentre aspetta di riprovare), il segnale **RSSI** in dBm
 (letto ogni 5 secondi; più vicino a 0 è più forte, sotto circa −90 dBm il collegamento è debole), quante
-volte è caduto e quante si è ricollegato; per ogni fonte quanto tempo fa è arrivato l'ultimo dato
+volte è caduto e quante si è ricollegato (contano solo i collegamenti che hanno mandato almeno un dato); per ogni fonte quanto tempo fa è arrivato l'ultimo dato
 (**Silenzioso** dopo 5 secondi senza dati) e l'ultimo evento (per esempio `gps_lost`). Si apre da
 **Impostazioni**, durante la preparazione dal pulsante **Diagnostica** e durante la corsa dal pulsante
 tondo a destra della maniglia in alto nel pannello dei comandi:

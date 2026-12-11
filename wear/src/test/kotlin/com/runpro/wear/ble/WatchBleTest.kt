@@ -65,11 +65,12 @@ class WatchBleTest {
         idle()
         assertEquals(1, ports.size)
         assertEquals(BleConnectionState.STREAMING, ble.current.single().state)
-        assertEquals(listOf(SensorEvent.Connected::class), events.map { it::class })
-        assertEquals(STRAP.source, events.single().source)
+        assertTrue("connected only with the first sample (#242)", events.isEmpty())
 
         ports.single().notify(byteArrayOf(0x00, 0x8C.toByte()))
         idle()
+        assertEquals(listOf(SensorEvent.Connected::class), events.map { it::class })
+        assertEquals(STRAP.source, events.single().source)
         assertEquals(140, (samples.single() as HeartRateSample).heartRate.bpm)
     }
 

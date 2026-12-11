@@ -9,6 +9,8 @@ dependencies {
     // ImuReport reads the IMU streams copied from the watch (ADR 0012).
     implementation(project(":core:journal"))
     testImplementation(project(":core:recording"))
+    // The silent footpod field log replays GATT sessions through the real BLE link (#242).
+    testImplementation(project(":core:ble"))
 }
 
 val traces = rootProject.layout.projectDirectory.dir("testdata/traces")

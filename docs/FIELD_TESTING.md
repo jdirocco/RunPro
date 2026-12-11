@@ -34,6 +34,7 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
 | F4 | Reboot the watch during a run | Interrupted run auto-saved at last retained time, visible in History and queued for phone sync |
 | F5 | 2–3 h long run | Battery %/h (summary and sensor log, #26), no drops, file exported |
 | F6 | Track or treadmill with footpod | Footpod distance vs GPS vs real |
+| F18 | Silent footpod (#242): paired footpod in range but off the shoe (in a pocket or at the start line), 20 min run with the screen on AOD | No sensor lost/back alerts for the footpod; sensor log shows `retry in 15000/30000/60000 ms after N silent sessions` after the third silent session; battery %/h vs an F1 run. Then put the pod on the shoe: it streams within about a minute and a later dropout reconnects in < 10 s |
 | F14 | Run with a Stryd (#21, see below) | Power on the data screen and in the FIT; RunPro distance within 1 % of the Stryd app |
 | F7 | Run with the phone left at home | Watch-only GPS, sync later |
 | F9 | Auto-lap and structured workouts | Correct lap summaries, countdowns and haptics with screen on/off; pauses freeze targets (see below) |

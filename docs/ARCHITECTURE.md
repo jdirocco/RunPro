@@ -150,6 +150,7 @@ battery level gives no sample.
 Idle → Connecting → DiscoveringServices → Subscribing → Streaming
 Streaming --(no data 5 s)--> Resubscribing --(fail)--> Reconnecting
 any --(disconnect / GATT 133)--> Closing → Backoff(1,2,4,8 s, repeat 8 s) → Connecting (autoConnect=true)
+after 3 sessions that subscribed but got no notification: Backoff(15,30,60 s, repeat 60 s) until data
 ```
 
 All GATT operations go through one serial queue per device with timeouts. `BluetoothGatt.close()` is always
@@ -161,8 +162,12 @@ diagnostics screen and attached to field reports).
 callbacks, and a required `BleTransition` log sink. The adapter serializes calls and ticks at least
 every 100 ms using monotonic milliseconds. Each required measurement characteristic has its own
 five-second watchdog; resubscription must restore real notifications within one second after its last
-CCCD write. Backoff resets only after every required stream sends data. Failed close stays in Closing;
-stop cancels pending work and retries. Defaults, port contract and R8 timing limits: ADR 0033.
+CCCD write. Backoff resets only after every required stream sends data. A sensor that keeps subscribing
+without a single notification (three such sessions in a row) retries after 15, 30, then 60 s until it
+sends data (ADR 0041, #242). `BleSensorLink` reports `SensorEvent.Connected` with a session's first sample,
+not when it subscribes, so a silent session raises no connected/disconnected pair and no sensor alert.
+Failed close stays in Closing; stop cancels pending work and retries. Defaults, port contract and R8 timing
+limits: ADR 0033.
 The sensor log is persisted and exported by the diagnostics screen (#20, below).
 
 ## BLE adapter and pairing (`:core:ble` link, `:wear` ble)

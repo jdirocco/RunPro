@@ -22,23 +22,78 @@ import kotlin.test.assertTrue
 /** A [BleSensorLink] over a fake platform GATT, in virtual monotonic time. */
 class BleSensorLinkTest {
     @Test
-    fun `a strap connects, reports connected once and streams heart rate samples`() {
+    fun `a strap connects, reports connected with its first sample and streams heart rate`() {
         val rig = Rig()
         rig.link.start(rig.listener, rig.time())
         val connects = rig.port.requests.filter { it.operation == GattOperation.CONNECT }
         assertEquals(listOf(false), connects.map { it.autoConnect })
         rig.ready()
         assertEquals(BleConnectionState.STREAMING, rig.link.state)
+        assertTrue(rig.events.isEmpty(), "not connected until a sample arrives (#242)")
+        rig.advance(800)
+        rig.notify(bytes(0x00, 0x8C))
         assertEquals(
             listOf<SensorEvent>(SensorEvent.Connected(rig.time(), STRAP_SOURCE)),
             rig.events
         )
-        rig.notify(bytes(0x00, 0x8C))
+        assertEquals(listOf("event", "sample"), rig.order)
         val sample = assertIs<HeartRateSample>(rig.samples.single())
         assertEquals(HeartRate(140), sample.heartRate)
         assertEquals(STRAP_SOURCE, sample.source)
         assertEquals(rig.time(), sample.time)
+        rig.notify(bytes(0x00, 0x8D))
         assertEquals(1, rig.events.size)
+        assertEquals(2, rig.samples.size)
+    }
+
+    @Test
+    fun `a footpod that subscribes but never notifies reports no connection and no drop`() {
+        // #242: a Zwift RunPod cycled 93 times through STREAMING without one notification; every
+        // cycle reported connected then disconnected and the run alerts fired on each.
+        val rig = Rig(FOOTPOD)
+        rig.link.start(rig.listener, rig.time())
+        repeat(4) {
+            rig.ready()
+            rig.advance(5_000)
+            assertEquals(BleConnectionState.RESUBSCRIBING, rig.link.state)
+            rig.complete()
+            rig.advance(1_000)
+            assertEquals(BleConnectionState.BACKOFF, rig.link.state)
+            rig.advance(rig.backoffDelay())
+        }
+        assertTrue(rig.events.isEmpty())
+        assertTrue(rig.samples.isEmpty())
+        assertEquals(0, rig.link.status.drops)
+        assertEquals(0, rig.link.status.reconnects)
+        // A pod that cannot be heard may be read through a stale GATT cache: refresh it.
+        assertTrue(rig.port.calls.any { it.startsWith("refresh") })
+
+        rig.ready()
+        rig.notify(bytes(0x00, 0x00, 0x01, 0x55), characteristic = GattUuids.RSC_MEASUREMENT)
+        assertEquals(
+            listOf<SensorEvent>(SensorEvent.Connected(rig.time(), FOOTPOD.source)),
+            rig.events
+        )
+        rig.link.disconnected(rig.session, 8, rig.time())
+        assertEquals(SensorEvent.Disconnected(rig.time(), FOOTPOD.source, 8), rig.events.last())
+        assertEquals(1, rig.link.status.drops)
+        assertEquals(1_000L, rig.backoffDelay(), "a pod that streamed reconnects fast again (R8)")
+    }
+
+    @Test
+    fun `a link that drops after streaming silently reports the drop only once`() {
+        val rig = Rig()
+        rig.link.start(rig.listener, rig.time())
+        rig.ready()
+        rig.notify(bytes(0x00, 0x8C))
+        rig.link.disconnected(rig.session, 133, rig.time())
+        rig.advance(1_000)
+        rig.ready()
+        rig.link.disconnected(rig.session, 133, rig.time())
+        assertEquals(
+            listOf(SensorEvent.Connected::class, SensorEvent.Disconnected::class),
+            rig.events.map { it::class }
+        )
     }
 
     @Test
@@ -46,6 +101,7 @@ class BleSensorLinkTest {
         val rig = Rig()
         rig.link.start(rig.listener, rig.time())
         rig.ready()
+        rig.notify(bytes(0x00, 0x8C))
         val dropped = rig.now
         rig.link.disconnected(rig.session, 133, rig.time())
         assertEquals(SensorEvent.Disconnected(rig.time(), STRAP_SOURCE, 133), rig.events.last())
@@ -57,7 +113,7 @@ class BleSensorLinkTest {
         assertIs<SensorEvent.Connected>(rig.events.last())
         assertTrue(rig.now - dropped < 10_000, "reconnected after ${rig.now - dropped} ms")
         assertEquals(3, rig.events.size)
-        assertEquals(1, rig.samples.size)
+        assertEquals(2, rig.samples.size)
     }
 
     @Test
@@ -267,7 +323,7 @@ class BleSensorLinkTest {
         rig.notify(bytes(0x00, 0x8C), session = session)
         rig.link.disconnected(session, 0, rig.time())
         rig.advance(10_000)
-        assertEquals(1, rig.events.size)
+        assertTrue(rig.events.isEmpty())
         assertTrue(rig.samples.isEmpty())
         assertTrue(rig.port.calls.none { it.startsWith("refresh") })
 
@@ -399,6 +455,7 @@ class BleSensorLinkTest {
             assertNull(rig.link.status.rssi)
             rig.advance(1_000L shl it)
             rig.ready()
+            rig.streamFor(1_000)
         }
         val status = rig.link.status
         assertEquals(BleConnectionState.STREAMING, status.state)
@@ -454,13 +511,16 @@ class BleSensorLinkTest {
         val link = BleSensorLink(sensor, port, log::add)
         val samples = mutableListOf<Sample>()
         val events = mutableListOf<SensorEvent>()
+        val order = mutableListOf<String>()
         val listener = object : SensorListener {
             override fun onSample(sample: Sample) {
                 samples += sample
+                order += "sample"
             }
 
             override fun onEvent(event: SensorEvent) {
                 events += event
+                order += "event"
             }
         }
         var now = 0L
@@ -474,6 +534,13 @@ class BleSensorLinkTest {
                 now = minOf(end, now + TICK)
                 link.tick(time())
             }
+        }
+
+        /** The delay of the backoff just entered, from its logged transition. */
+        fun backoffDelay(): Long {
+            check(link.state == BleConnectionState.BACKOFF)
+            return log.last { "-> BACKOFF" in it.message }.message
+                .substringAfter("retry in ").substringBefore(" ms").toLong()
         }
 
         fun complete(status: Int = 0) {
@@ -597,5 +664,6 @@ class BleSensorLinkTest {
         val STRAP = PairedSensor("AA:BB:CC:DD:EE:01", BleSensorKind.HEART_RATE, "Strap")
         val STRAP_SOURCE = SourceId.ble("AA:BB:CC:DD:EE:01")
         val STRYD = PairedSensor("AA:BB:CC:DD:EE:03", BleSensorKind.STRYD, "Stryd")
+        val FOOTPOD = PairedSensor("AA:BB:CC:DD:EE:02", BleSensorKind.FOOTPOD, "RunPod")
     }
 }

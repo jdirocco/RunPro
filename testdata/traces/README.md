@@ -89,6 +89,7 @@ A trace that shows a bug goes here with a name like `YYYY-MM-DD-<short-descripti
 failure catalogue of `docs/RELIABILITY.md`. Field traces are never regenerated or edited. A trace
 whose recording was cut short is still readable: `Trace.truncated` is set and every complete
 record is kept.
+| `2026-12-11-silent-runpod.sensor.log.gz` | #242 | Galaxy Watch 5 Pro, 2026-12-11, sensor log of a 50m41s run (`sensor-000185.log` + `sensor-000186.log`, service start to service end; no debug trace was recorded) | Text sensor log (`SensorLog` format, not JSONL): Polar H10 streaming, Zwift RunPod with 229 GATT sessions, 92 subscribed without a notification and 136 connect timeouts. Read by `SilentFootpodReplayTest` |
 | `2026-12-01-stale-window-backup-dropped.jsonl.gz` | #145 | Galaxy Watch 5 Pro, 2026-12-01, full 52 min run (run 2 of #14) | Polar H10 from 50 s, Health Services batched up to 180 s late with the screen off, live fused location (skips about one second in four), 55 speed and 39 location round trips |
 
 ## Diagnostic schedules
