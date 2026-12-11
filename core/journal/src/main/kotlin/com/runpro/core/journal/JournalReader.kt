@@ -39,6 +39,11 @@ data class JournalContents(
         (it as? JournalRecord.RunStarted)?.runId
     }
 
+    /** Wall-clock start time of the run, or null when the journal has no [JournalRecord.RunStarted]. */
+    val startedAtMillis: Long? get() = records.firstNotNullOfOrNull {
+        (it as? JournalRecord.RunStarted)?.time?.wallClockMillis
+    }
+
     /** The run start followed by the other run events, in recording order. */
     val runEvents: List<RunEvent>
         get() = records.mapNotNull { record ->
@@ -61,9 +66,14 @@ data class JournalContents(
 }
 
 /**
- * What startup needs to know about a journal (#202): the same [runId] and [isStopped] as [JournalContents].
+ * What startup and fast history listing need to know about a journal (#202, #244): the same [runId],
+ * [isStopped] and [startedAtMillis] as [JournalContents].
  */
-data class JournalStatus(val runId: RunId?, val isStopped: Boolean)
+data class JournalStatus(
+    val runId: RunId?,
+    val isStopped: Boolean,
+    val startedAtMillis: Long? = null
+)
 
 /**
  * Reads journals written by [JournalWriter]. It keeps every record before the first damaged one: a cut tail
@@ -105,13 +115,18 @@ object JournalReader {
         if (!readHeader(stream, JournalFormat.MAGIC)) return JournalStatus(null, isStopped = false)
         val records = IntactPayloads(stream)
         var runId: RunId? = null
+        var startedAtMillis: Long? = null
         var stopped = false
         var length = records.next()
         while (length > 0) {
             val payload = records.buffer
             when (payload[0]) {
                 RUN_STARTED_TAG -> if (runId == null) {
-                    runId = (decode(payload.copyOf(length)) as? JournalRecord.RunStarted)?.runId
+                    val started = decode(payload.copyOf(length)) as? JournalRecord.RunStarted
+                    if (started != null) {
+                        runId = started.runId
+                        startedAtMillis = started.time.wallClockMillis
+                    }
                 }
 
                 RUN_STOPPED_TAG -> if (!stopped) {
@@ -121,7 +136,7 @@ object JournalReader {
             }
             length = records.next()
         }
-        return JournalStatus(runId, stopped)
+        return JournalStatus(runId, stopped, startedAtMillis)
     }
 
     /** False when the input ends inside the header; throws when it is not a readable file of [magic]. */

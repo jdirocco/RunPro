@@ -17,11 +17,17 @@ class JournalStatusTest {
     private val bytes = journalBytes(everyRecord)
 
     @Test
-    fun `an intact journal has the run id and the stop of the full read`() {
-        assertEquals(JournalStatus(RUN_ID, isStopped = true), status(bytes))
+    fun `an intact journal has the run id, start time and stop of the full read`() {
+        assertEquals(
+            JournalStatus(RUN_ID, isStopped = true, startedAtMillis = at(0).wallClockMillis),
+            status(bytes)
+        )
         assertEquals(expected(bytes), status(bytes))
         val running = journalBytes(listOf(started(), samples(hr(1, 140))))
-        assertEquals(JournalStatus(RUN_ID, isStopped = false), status(running))
+        assertEquals(
+            JournalStatus(RUN_ID, isStopped = false, startedAtMillis = at(0).wallClockMillis),
+            status(running)
+        )
     }
 
     @Test
@@ -68,7 +74,10 @@ class JournalStatusTest {
             }
             add(event(RunEvent.Stopped(at(7_201), StopReason.USER)))
         }
-        assertEquals(JournalStatus(RUN_ID, isStopped = true), status(journalBytes(records)))
+        assertEquals(
+            JournalStatus(RUN_ID, isStopped = true, startedAtMillis = at(0).wallClockMillis),
+            status(journalBytes(records))
+        )
     }
 
     @Test
@@ -83,7 +92,7 @@ class JournalStatusTest {
 
     private fun expected(journal: ByteArray): JournalStatus =
         JournalReader.read(ByteArrayInputStream(journal)).let {
-            JournalStatus(it.runId, it.isStopped)
+            JournalStatus(it.runId, it.isStopped, it.startedAtMillis)
         }
 
     private fun frame(payload: ByteArray): ByteArray {

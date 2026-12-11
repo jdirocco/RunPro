@@ -15,6 +15,14 @@
     <string name="run_get_ready">Get ready</string>
     <string name="home_workout">Workouts</string>
     <string name="home_setup">Setup checks</string>
+    <plurals name="home_finalizing">
+        <item quantity="one">Finalizing run…</item>
+        <item quantity="other">Finalizing %1$d runs…</item>
+    </plurals>
+    <plurals name="home_finalizing_description">
+        <item quantity="one">Run saved, finalizing FIT export. Tap to open History.</item>
+        <item quantity="other">%1$d runs saved, finalizing FIT export. Tap to open History.</item>
+    </plurals>
     <string name="run_lap_button">Lap</string>
     <string name="run_lap">Lap %1$d · %2$s</string>
     <string name="unit_km">km</string>
@@ -152,7 +160,13 @@
     <string name="history_back">Back</string>
     <string name="history_cancel">Cancel</string>
     <string name="history_row_metrics">%1$s · %2$s</string>
-    <string name="history_sync_pending_export">Pending export</string>
+    <string name="history_sync_pending_export">Finalizing run…</string>
+    <string name="history_finalizing_saved">Saved on watch</string>
+    <string name="history_finalizing_detail">Your run is safely saved on the watch. Details appear once FIT export finishes.</string>
+    <plurals name="history_finalizing_banner">
+        <item quantity="one">Run saved · exporting FIT</item>
+        <item quantity="other">%1$d runs saved · exporting FIT</item>
+    </plurals>
     <string name="history_sync_waiting_phone">Waiting for phone</string>
     <string name="history_sync_synced">Synced</string>
     <string name="history_sync_export_failed">Export failed</string>

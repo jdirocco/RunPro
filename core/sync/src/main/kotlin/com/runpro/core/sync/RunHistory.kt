@@ -1,14 +1,10 @@
 package com.runpro.core.sync
 
 import com.runpro.core.fit.ExportVerificationException
-import com.runpro.core.fit.FitActivity
-import com.runpro.core.fit.FitDecoder
 import com.runpro.core.fit.FitExporter
 import com.runpro.core.fit.FitFormatException
 import com.runpro.core.journal.JournalContents
 import com.runpro.core.journal.JournalReader
-import com.runpro.core.journal.JournalRecord
-import com.runpro.core.journal.JournalStatus
 import com.runpro.core.model.Cadence
 import com.runpro.core.model.Distance
 import com.runpro.core.model.HeartRate
@@ -16,13 +12,9 @@ import com.runpro.core.model.LapTrigger
 import com.runpro.core.model.Pace
 import com.runpro.core.model.RunId
 import com.runpro.core.recording.EngineConfig
-import com.runpro.core.recording.RecordedRun
-import com.runpro.core.recording.RunState
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.attribute.BasicFileAttributes
-import java.nio.file.attribute.FileTime
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
@@ -114,6 +106,7 @@ class RunHistoryStore(
 
     private val fitSummaries = FitSummaryCache()
     private val journalSummaries = JournalSummaryCache(config, readJournal)
+    private val journalStatuses = JournalStatusCache()
 
     /**
      * All finished runs, newest first. Open (recording or unrecovered) journals are excluded. FIT files are
@@ -121,11 +114,45 @@ class RunHistoryStore(
      * summaries also follow file stamps; no read, decode or replay holds the shared storage lock.
      */
     @Synchronized
-    fun list(): List<RunHistoryEntry> {
+    fun list(): List<RunHistoryEntry> = listAll(replayJournals = true)
+
+    /**
+     * Fast listing for the watch UI (#244): never decodes or replays unexported journals. Stopped journals
+     * without a FIT file appear immediately as [RunSyncState.PENDING_EXPORT] (using cached or export-handoff
+     * summaries when available), while exported and synced runs read their FIT summary cache.
+     */
+    @Synchronized
+    fun listQuick(): List<RunHistoryEntry> = listAll(replayJournals = false)
+
+    /**
+     * Counts stopped journals that do not yet have a FIT export on disk, using only framed status checks
+     * cached by file stamp (#244). Never holds [storageLock] during I/O and never replays journals (R6).
+     */
+    fun pendingExportCount(): Int {
+        val files =
+            synchronized(storageLock) { listFiles(journals, "*${FitOutbox.JOURNAL_SUFFIX}") }
+        journalStatuses.retain(files)
+        val seen = mutableSetOf<RunId>()
+        var pending = 0
+        files.forEach { file ->
+            val stamp = stampOrNull(file) ?: return@forEach
+            val status = journalStatuses[file, stamp] ?: return@forEach
+            val runId = status.runId?.takeIf { status.isStopped } ?: return@forEach
+            synchronized(storageLock) {
+                val unchanged = stampOrNull(file) == stamp && seen.add(runId)
+                val awaitingFit = !fitFile(exports, runId).isRegularFile() &&
+                    runId !in exportFailures
+                if (unchanged && awaitingFit) pending++
+            }
+        }
+        return pending
+    }
+
+    private fun listAll(replayJournals: Boolean): List<RunHistoryEntry> {
         val entries = mutableListOf<RunHistoryEntry>()
         val seenRunIds = mutableSetOf<RunId>()
         val seenFitNames = mutableSetOf<String>()
-        scanJournals(entries, seenRunIds, seenFitNames)
+        scanJournals(entries, seenRunIds, seenFitNames, replayJournals)
         scanExports(entries, seenRunIds, seenFitNames)
         return entries.sortedWith(
             compareByDescending<RunHistoryEntry> { it.startedAtMillis }
@@ -149,11 +176,11 @@ class RunHistoryStore(
             is JournalLookup.Stopped -> handOver(
                 runId,
                 lookup.path,
-                exportJournal(runId, lookup.path)
+                exportJournal(exports, runId, lookup.path, config, utcOffsetSeconds())
             )
 
             JournalLookup.Absent -> synchronized(storageLock) {
-                if (fitFile(runId).isRegularFile()) {
+                if (fitFile(exports, runId).isRegularFile()) {
                     exportFailures.remove(runId)
                     RetryExportResult.AlreadySynced(runId)
                 } else {
@@ -200,7 +227,7 @@ class RunHistoryStore(
             deleted = Files.deleteIfExists(journal) || deleted
             syncDirectory(journals)
         }
-        val fit = fitFile(runId)
+        val fit = fitFile(exports, runId)
         if (Files.deleteIfExists(fit)) {
             deleted = true
             if (Files.isDirectory(exports)) syncDirectory(exports)
@@ -212,21 +239,49 @@ class RunHistoryStore(
     private fun scanJournals(
         entries: MutableList<RunHistoryEntry>,
         seenRunIds: MutableSet<RunId>,
-        seenFitNames: MutableSet<String>
+        seenFitNames: MutableSet<String>,
+        replayJournals: Boolean
     ) {
         val files =
             synchronized(storageLock) { listFiles(journals, "*${FitOutbox.JOURNAL_SUFFIX}") }
         journalSummaries.retain(files)
+        journalStatuses.retain(files)
         files.forEach { file ->
             val stamp = stampOrNull(file) ?: return@forEach
-            // Reading and rebuilding can take minutes on the watch. Neither holds storageLock (R6).
-            val summary = journalSummaries[file, stamp] ?: return@forEach
-            synchronized(storageLock) {
-                // An ack/delete/calibration during the rebuild must not publish the stale summary.
-                if (stampOrNull(file) == stamp) {
-                    seenRunIds += summary.runId
-                    seenFitNames += RunFiles.fitName(summary.runId.value)
-                    summary.entry?.let { entries += withSyncState(it) }
+            val summary = if (replayJournals) {
+                // Reading and rebuilding can take minutes on the watch. Neither holds storageLock (R6).
+                journalSummaries[file, stamp]
+            } else {
+                journalSummaries.cachedOrExported(file, stamp)
+            }
+            if (summary != null) {
+                synchronized(storageLock) {
+                    // An ack/delete/calibration during the rebuild must not publish the stale summary.
+                    if (stampOrNull(file) == stamp) {
+                        seenRunIds += summary.runId
+                        seenFitNames += RunFiles.fitName(summary.runId.value)
+                        summary.entry?.let { entries += withSyncState(it) }
+                    }
+                }
+            } else if (!replayJournals) {
+                val status = journalStatuses[file, stamp] ?: return@forEach
+                val runId = status.runId?.takeIf { status.isStopped } ?: return@forEach
+                val fit = fitFile(exports, runId)
+                val fitActivity = if (fit.isRegularFile()) fitSummaries[fit] else null
+                synchronized(storageLock) {
+                    if (stampOrNull(file) == stamp) {
+                        seenRunIds += runId
+                        seenFitNames += RunFiles.fitName(runId.value)
+                        val fitExists = fit.isRegularFile()
+                        val failure = currentFailure(exportFailures, runId, fitExists)
+                        entries += quickJournalEntry(
+                            runId,
+                            status.startedAtMillis,
+                            fitExists,
+                            fitActivity,
+                            failure
+                        )
+                    }
                 }
             }
         }
@@ -235,13 +290,8 @@ class RunHistoryStore(
     /** Called only for a journal whose stamp still matches, under storageLock. */
     private fun withSyncState(entry: RunHistoryEntry): RunHistoryEntry {
         if (entry.summary == null) return entry
-        val fitExists = fitFile(entry.runId).isRegularFile()
-        val failure = if (fitExists) {
-            exportFailures.remove(entry.runId)
-            null
-        } else {
-            exportFailures[entry.runId]
-        }
+        val fitExists = fitFile(exports, entry.runId).isRegularFile()
+        val failure = currentFailure(exportFailures, entry.runId, fitExists)
         return entry.copy(
             syncState = when {
                 fitExists -> RunSyncState.PENDING_SYNC
@@ -271,144 +321,62 @@ class RunHistoryStore(
                 }
             }
     }
+}
 
-    private fun exportJournal(runId: RunId, journal: Path): RetryExportResult {
-        val fit = fitFile(runId)
-        return try {
-            Files.createDirectories(exports)
-            RetryExportResult.Exported(runId, exportOrVerify(journal, fit).fit)
-        } catch (e: IOException) {
-            RetryExportResult.Failed(runId, e.message ?: "I/O error")
-        } catch (e: IllegalArgumentException) {
-            RetryExportResult.Failed(runId, e.message ?: "Not exportable")
-        } catch (e: ExportVerificationException) {
-            RetryExportResult.Failed(
-                runId,
-                e.problems.firstOrNull() ?: "Export verification failed"
-            )
-        } catch (e: FitFormatException) {
-            RetryExportResult.Failed(runId, e.message ?: "FIT format error")
-        }
+private fun currentFailure(
+    exportFailures: MutableMap<RunId, String>,
+    runId: RunId,
+    fitExists: Boolean
+): String? = if (fitExists) {
+    exportFailures.remove(runId)
+    null
+} else {
+    exportFailures[runId]
+}
+
+private fun exportJournal(
+    exports: Path,
+    runId: RunId,
+    journal: Path,
+    config: EngineConfig,
+    utcOffsetSeconds: Int
+): RetryExportResult {
+    val fit = fitFile(exports, runId)
+    return try {
+        Files.createDirectories(exports)
+        RetryExportResult.Exported(
+            runId,
+            exportOrVerify(journal, fit, config, utcOffsetSeconds).fit
+        )
+    } catch (e: IOException) {
+        RetryExportResult.Failed(runId, e.message ?: "I/O error")
+    } catch (e: IllegalArgumentException) {
+        RetryExportResult.Failed(runId, e.message ?: "Not exportable")
+    } catch (e: ExportVerificationException) {
+        RetryExportResult.Failed(
+            runId,
+            e.problems.firstOrNull() ?: "Export verification failed"
+        )
+    } catch (e: FitFormatException) {
+        RetryExportResult.Failed(runId, e.message ?: "FIT format error")
     }
+}
 
-    private fun exportOrVerify(journal: Path, fit: Path) = if (fit.isRegularFile()) {
+private fun exportOrVerify(journal: Path, fit: Path, config: EngineConfig, utcOffsetSeconds: Int) =
+    if (fit.isRegularFile()) {
         try {
             FitExporter.verifyExisting(journal, fit, config)
         } catch (@Suppress("SwallowedException") e: ExportVerificationException) {
-            FitExporter.export(journal, fit, config, utcOffsetSeconds())
+            FitExporter.export(journal, fit, config, utcOffsetSeconds)
         } catch (@Suppress("SwallowedException") e: FitFormatException) {
-            FitExporter.export(journal, fit, config, utcOffsetSeconds())
+            FitExporter.export(journal, fit, config, utcOffsetSeconds)
         }
     } else {
-        FitExporter.export(journal, fit, config, utcOffsetSeconds())
+        FitExporter.export(journal, fit, config, utcOffsetSeconds)
     }
 
-    private fun fitFile(runId: RunId): Path = exports.resolve(RunFiles.fitName(runId.value))
-}
-
-private const val FIT_SUFFIX = ".fit"
-
-/** What identifies one version of a file: a rewrite or an atomic replacement changes at least one. */
-private data class FileStamp(val size: Long, val modified: FileTime, val fileKey: Any?)
-
-private class JournalSummary(val stamp: FileStamp, val runId: RunId, val entry: RunHistoryEntry?)
-
-/** Keeps only immutable summaries, never a decoded journal or its samples. Owned by the list worker. */
-private class JournalSummaryCache(
-    private val config: EngineConfig,
-    private val readJournal: (Path) -> JournalContents
-) {
-    private val byFile = mutableMapOf<Path, JournalSummary>()
-
-    operator fun get(file: Path, stamp: FileStamp): JournalSummary? =
-        byFile[file]?.takeIf { it.stamp == stamp }
-            ?: readSummary(file, stamp)?.also { byFile[file] = it }
-
-    fun retain(files: List<Path>) {
-        byFile.keys.retainAll(files.toSet())
-    }
-
-    private fun readSummary(file: Path, stamp: FileStamp): JournalSummary? {
-        val exported = FitExporter.cachedSummary(file, config)
-        return if (exported != null) {
-            val runId = checkNotNull(exported.run).id
-            JournalSummary(stamp, runId, entryFromState(runId, exported))
-        } else {
-            val contents = try {
-                readJournal(file)
-            } catch (_: IOException) {
-                null
-            }
-            contents?.runId?.let { runId ->
-                JournalSummary(
-                    stamp,
-                    runId,
-                    if (contents.isStopped) entryFromJournal(runId, contents, config) else null
-                )
-            }
-        }
-    }
-}
-
-private fun entryFromJournal(
-    runId: RunId,
-    contents: JournalContents,
-    config: EngineConfig
-): RunHistoryEntry {
-    val rebuilt = try {
-        RecordedRun.from(contents, config)
-    } catch (e: IllegalArgumentException) {
-        val started = (contents.records.firstOrNull() as? JournalRecord.RunStarted)
-            ?.time?.wallClockMillis ?: 0L
-        return RunHistoryEntry(
-            runId = runId,
-            startedAtMillis = started,
-            syncState = RunSyncState.EXPORT_FAILED,
-            summary = null,
-            laps = emptyList(),
-            problem = e.message ?: e.javaClass.simpleName
-        )
-    }
-    return entryFromState(runId, rebuilt.state)
-}
-
-private fun entryFromState(runId: RunId, state: RunState) = RunHistoryEntry(
-    runId = runId,
-    startedAtMillis = checkNotNull(state.run).startedAt.wallClockMillis,
-    syncState = RunSyncState.PENDING_EXPORT,
-    summary = summaryFromTotals(state.totals),
-    laps = state.laps.map(::lapFromTotals)
-)
-
-/** Summary decodes of the FIT files by name, reused while a file keeps the same stamp (#172). */
-private class FitSummaryCache {
-    private class Cached(val stamp: FileStamp, val activity: FitActivity?)
-
-    private val byName = mutableMapOf<String, Cached>()
-
-    /** The summary of [file], or null when it cannot be read or decoded. */
-    operator fun get(file: Path): FitActivity? = stampOrNull(file)?.let { stamp ->
-        val cached = byName[file.name]
-        if (cached != null && cached.stamp == stamp) {
-            cached.activity
-        } else {
-            decodeSummaryOrNull(file).also { byName[file.name] = Cached(stamp, it) }
-        }
-    }
-
-    /** Forgets the files that are gone. */
-    fun retain(files: List<Path>) {
-        byName.keys.retainAll(files.map { it.name }.toSet())
-    }
-}
-
-@Suppress("SwallowedException")
-private fun stampOrNull(file: Path): FileStamp? = try {
-    val attributes = Files.readAttributes(file, BasicFileAttributes::class.java)
-    FileStamp(attributes.size(), attributes.lastModifiedTime(), attributes.fileKey())
-} catch (e: IOException) {
-    null
-}
+private fun fitFile(exports: Path, runId: RunId): Path =
+    exports.resolve(RunFiles.fitName(runId.value))
 
 private sealed interface JournalLookup {
     data object Absent : JournalLookup
@@ -430,45 +398,8 @@ private fun findJournal(journals: Path, runId: RunId): JournalLookup {
     }
 }
 
-private fun entryFromExport(
-    file: Path,
-    activity: FitActivity?,
-    seenRunIds: MutableSet<RunId>
-): RunHistoryEntry? {
-    val session = activity?.session
-    val runId = activity?.runId?.takeIf { it.isNotBlank() }?.let(::RunId)
-        ?: RunId(file.name.removeSuffix(FIT_SUFFIX))
-    return if (activity == null || session == null || !seenRunIds.add(runId)) {
-        null
-    } else {
-        RunHistoryEntry(
-            runId = runId,
-            startedAtMillis = session.startMillis ?: activity.timeCreatedMillis ?: 0L,
-            syncState = RunSyncState.SYNCED,
-            summary = summaryFromFit(session),
-            laps = activity.laps.mapIndexed(::lapFromFit)
-        )
-    }
-}
-
 private fun listFiles(directory: Path, glob: String): List<Path> = try {
     directory.listDirectoryEntries(glob).filter { it.isRegularFile() }.sortedBy { it.name }
 } catch (@Suppress("SwallowedException") e: IOException) {
     emptyList()
-}
-
-@Suppress("SwallowedException")
-private fun journalStatusOrNull(file: Path): JournalStatus? = try {
-    JournalReader.status(file)
-} catch (e: IOException) {
-    null
-}
-
-@Suppress("SwallowedException")
-private fun decodeSummaryOrNull(file: Path): FitActivity? = try {
-    FitDecoder.decodeSummary(Files.readAllBytes(file))
-} catch (e: IOException) {
-    null
-} catch (e: FitFormatException) {
-    null
 }

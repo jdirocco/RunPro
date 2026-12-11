@@ -80,7 +80,8 @@ object PhoneSync {
                         TimeZone.getDefault().getOffset(System.currentTimeMillis()) /
                             1000
                     },
-                    storageLock = WatchStorage.lock
+                    storageLock = WatchStorage.lock,
+                    onExported = { _revision.value += 1 }
                 ).also { outbox = it }
                 val report = outbox.sync(DataLayerPhoneLink(context, watchdog))
                 Log.i(

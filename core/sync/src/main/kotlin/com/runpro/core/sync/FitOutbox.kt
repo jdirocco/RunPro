@@ -5,6 +5,7 @@ import com.runpro.core.fit.FitExporter
 import com.runpro.core.fit.FitFormatException
 import com.runpro.core.fit.VerifiedExport
 import com.runpro.core.journal.JournalReader
+import com.runpro.core.model.RunId
 import com.runpro.core.recording.EngineConfig
 import java.io.IOException
 import java.nio.file.Files
@@ -28,7 +29,8 @@ class FitOutbox(
     private val exports: Path,
     private val config: EngineConfig = EngineConfig(),
     private val utcOffsetSeconds: () -> Int = { 0 },
-    private val storageLock: Any = Any()
+    private val storageLock: Any = Any(),
+    private val onExported: (RunId) -> Unit = {}
 ) {
     /** The result of one [sync] pass. */
     data class Report(
@@ -67,7 +69,7 @@ class FitOutbox(
                 .filter { it.isRegularFile() }
                 .sortedBy { it.name }
         }
-        val ready = candidates.mapNotNull { journal -> prepare(journal, problems)?.let(::handOver) }
+        val ready = candidates.mapNotNull { journal -> prepareCandidate(journal, problems) }
         val delivered = mutableListOf<String>()
         var reachable = true
         for (export in ready) {
@@ -93,33 +95,41 @@ class FitOutbox(
         return Report(delivered, ready.size - delivered.size, reachable, problems)
     }
 
-    /** A verified export of [journal], or null when it is not a stopped run that can be sent. */
-    private fun prepare(journal: Path, problems: MutableList<String>): VerifiedExport? =
-        verified[journal]?.takeIf {
+    private fun prepareCandidate(journal: Path, problems: MutableList<String>): VerifiedExport? {
+        val cached = verified[journal]?.takeIf {
             FitExporter.isUnchanged(it) && FitExporter.journalUnchanged(it)
-        } ?: try {
-            // Null while still recording or awaiting recovery.
-            stoppedRunId(journal)?.let { runId ->
-                exportOf(journal, exports.resolve(RunFiles.fitName(runId)))
-                    .also { verified[journal] = it }
-            }
-        } catch (e: IOException) {
-            // A journal deleted on the watch (history, #172) while this pass read it: nothing to send.
-            if (journal.isRegularFile()) {
-                problems +=
-                    "${journal.name}: cannot read or export: ${e.message}"
-            }
-            null
-        } catch (e: IllegalArgumentException) {
-            problems += "${journal.name}: not exportable, kept: ${e.message}"
-            null
-        } catch (e: ExportVerificationException) {
-            problems += "${journal.name}: export does not verify, kept: ${e.problems.firstOrNull()}"
-            null
-        } catch (e: FitFormatException) {
-            problems += "${journal.name}: export does not decode, kept: ${e.message}"
-            null
         }
+        return if (cached != null) {
+            handOver(cached)
+        } else {
+            prepare(journal, problems)?.let(::handOver)?.also { onExported(it.runId) }
+        }
+    }
+
+    /** A verified export of [journal], or null when it is not a stopped run that can be sent. */
+    private fun prepare(journal: Path, problems: MutableList<String>): VerifiedExport? = try {
+        // Null while still recording or awaiting recovery.
+        stoppedRunId(journal)?.let { runId ->
+            exportOf(journal, exports.resolve(RunFiles.fitName(runId)))
+                .also { verified[journal] = it }
+        }
+    } catch (e: IOException) {
+        // A journal deleted on the watch (history, #172) while this pass read it: nothing to send.
+        if (journal.isRegularFile()) {
+            problems +=
+                "${journal.name}: cannot read or export: ${e.message}"
+        }
+        null
+    } catch (e: IllegalArgumentException) {
+        problems += "${journal.name}: not exportable, kept: ${e.message}"
+        null
+    } catch (e: ExportVerificationException) {
+        problems += "${journal.name}: export does not verify, kept: ${e.problems.firstOrNull()}"
+        null
+    } catch (e: FitFormatException) {
+        problems += "${journal.name}: export does not decode, kept: ${e.message}"
+        null
+    }
 
     /**
      * Keeps [export] only if its journal is still there: a run deleted on the watch while it was exported

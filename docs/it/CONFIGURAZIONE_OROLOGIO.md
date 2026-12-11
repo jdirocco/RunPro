@@ -212,7 +212,7 @@ può leggere dall'app: RunPro te la ricorda finché non tocchi **Fatto, controll
 **La Home.** Un cerchio diviso in quattro spicchi, senza scorrimento: **Allenamenti** (in alto),
 **Sensori** (a destra), **Cronologia** (in basso) e **Impostazioni** (a sinistra), con **Corsa libera** al
 centro. Finché manca qualche controllo iniziale (permessi come Notifiche, batteria, posizione in background) compare un pallino
-giallo in alto che lo apre. Lo scorrimento orizzontale non fa più uscire dall'app: per tornare indietro
+giallo in alto che lo apre. Mentre una o più corse salvate stanno completando l'export FIT in background, in alto compare un indicatore non bloccante (**Salvataggio corsa in corso…**) che apre la **Cronologia** al tocco. Lo scorrimento orizzontale non fa più uscire dall'app: per tornare indietro
 usa il tasto inferiore dell'orologio.
 
 **Come si registra una corsa.** Tocca **Corsa libera** (oppure **Avvia** nell'anteprima di un allenamento,
@@ -390,7 +390,7 @@ La prova sul campo è F9 in `docs/FIELD_TESTING.md`; i risultati fisici devono a
 scorri orizzontalmente, gira la ghiera o tocca le frecce. Il numero indica la pagina; **Indietro** o
 **Annulla** resta in basso. I comandi sono spicchi del cerchio. In **Sensori** tocca un dispositivo
 abbinato per controllarlo, rinominarlo o dimenticarlo; altre pagine mostrano batteria, segnale e avvisi.
-In **Cronologia** ogni corsa ha una pagina; aprila per riepilogo, giri e azioni. Prima di eliminare una
+In **Cronologia** ogni corsa mostra stato, data e riepilogo; aprila per dettagli, giri e azioni. Se una corsa salvata sta ancora generando il file FIT, la Cronologia si apre subito mostrando **Salvataggio corsa in corso…** con l'indicatore di avanzamento finché l'export non termina. Prima di eliminare una
 corsa leggi l’avviso sulla sincronizzazione, poi passa alla pagina di conferma; **Annulla** conserva i file.
 
 Nell’editor **Schermate dati**, dopo il campo scegli **Ambito**, metrica e statistica. I campi della corsa

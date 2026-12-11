@@ -234,6 +234,32 @@ class FitOutboxTest {
         assertEquals(listOf("run-02"), history.list().map { it.runId.value })
     }
 
+    @Test
+    fun `onExported notifies once per verified export before phone delivery completes`(
+        @TempDir dir: Path
+    ) {
+        val journals = dir.resolve("journals").createDirectories()
+        val exports = dir.resolve("exports")
+        writeStoppedRun(journals, 1)
+        val exported = mutableListOf<RunId>()
+        val seenBeforeDeliver = mutableListOf<RunId>()
+        val outbox = FitOutbox(journals, exports, onExported = { exported += it })
+
+        // First pass: phone unreachable, but FIT export completes and notifies before delivery.
+        val first = outbox.sync {
+            seenBeforeDeliver += exported
+            null
+        }
+        assertEquals(1, first.waiting)
+        assertEquals(listOf(RunId("run-01")), exported)
+        assertEquals(listOf(RunId("run-01")), seenBeforeDeliver)
+
+        // Second pass reuses the in-memory verified export: no duplicate export notification.
+        val second = outbox.sync(FaultyLink(FitInbox(dir.resolve("phone"))) { Fault.NONE })
+        assertEquals(listOf("run-01"), second.delivered)
+        assertEquals(listOf(RunId("run-01")), exported)
+    }
+
     /** A phone that reads the offer and answers [ack] whatever it received. */
     private fun answering(ack: FitAck): SyncChannel = object : SyncChannel {
         private val sent = ByteArrayOutputStream()

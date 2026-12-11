@@ -6,6 +6,7 @@ import com.runpro.core.model.RunId
 import com.runpro.core.sync.RetryExportResult
 import com.runpro.core.sync.RunHistoryEntry
 import com.runpro.core.sync.RunHistoryStore
+import com.runpro.core.sync.RunSyncState
 import com.runpro.wear.sync.PhoneSync
 import com.runpro.wear.sync.WatchStorage
 import java.util.TimeZone
@@ -34,26 +35,32 @@ data class HistoryUiState(
     val runs: List<RunHistoryEntry> = emptyList(),
     val busyRunId: RunId? = null,
     val feedback: HistoryFeedback? = null,
-    val failed: Boolean = false
+    val failed: Boolean = false,
+    val pendingExports: Int = 0
 )
 
 /**
  * Coordinates watch history disk work on its own worker thread, never blocking the main or recording
  * thread (R6). Every task ends by clearing [HistoryUiState.loading] and [HistoryUiState.busyRunId], even
- * when the disk work fails (#172).
+ * when the disk work fails (#172). Uses non-replaying quick listing (#244) so History opens immediately
+ * while FIT export or calibration runs in the background.
  */
 class WatchHistory(
     private val store: RunHistoryStore,
     private val requestSync: () -> Unit,
     private val executor: Executor,
     private val onClose: () -> Unit = {},
-    private val listRuns: () -> List<RunHistoryEntry> = store::list
+    private val listRuns: () -> List<RunHistoryEntry> = store::listQuick,
+    private val countPendingExports: () -> Int = store::pendingExportCount
 ) : AutoCloseable {
     private val _state = MutableStateFlow(HistoryUiState())
     val state: StateFlow<HistoryUiState> = _state
 
     /** A refresh waits on the worker and has not started yet: another request joins it (#172). */
     private val refreshQueued = AtomicBoolean(false)
+
+    /** Coalesces lightweight Home pending-export checks on the worker (#244). */
+    private val pendingQueued = AtomicBoolean(false)
 
     fun refresh() {
         if (!refreshQueued.compareAndSet(false, true)) return
@@ -66,6 +73,21 @@ class WatchHistory(
         } catch (e: RejectedExecutionException) {
             refreshQueued.set(false)
             Log.w(TAG, "history refresh after close", e)
+        }
+    }
+
+    /** Lightweight count of stopped journals not yet exported to FIT, for the Home indicator (#244). */
+    fun refreshPendingExports() {
+        if (!pendingQueued.compareAndSet(false, true)) return
+        try {
+            executor.execute {
+                pendingQueued.set(false)
+                val count = guarded("pending exports") { countPendingExports() }
+                if (count != null) _state.update { it.copy(pendingExports = count) }
+            }
+        } catch (e: RejectedExecutionException) {
+            pendingQueued.set(false)
+            Log.w(TAG, "pending export check after close", e)
         }
     }
 
@@ -104,7 +126,12 @@ class WatchHistory(
         if (runs == null) {
             copy(loading = false, failed = true)
         } else {
-            copy(loading = false, failed = false, runs = runs)
+            copy(
+                loading = false,
+                failed = false,
+                runs = runs,
+                pendingExports = runs.count { it.syncState == RunSyncState.PENDING_EXPORT }
+            )
         }
 
     // Whatever goes wrong on the worker must not leave the screen on "Loading" for ever (#172).

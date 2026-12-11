@@ -50,7 +50,10 @@ class JournalCalibrationTest {
         assertEquals(calibration, contents.records.last())
         assertEquals(calibration, contents.distanceCalibration)
         assertTrue(contents.isStopped)
-        assertEquals(JournalStatus(RUN_ID, isStopped = true), JournalReader.status(file))
+        assertEquals(
+            JournalStatus(RUN_ID, isStopped = true, startedAtMillis = contents.startedAtMillis),
+            JournalReader.status(file)
+        )
         assertContentEquals(prefix, Files.readAllBytes(file).copyOf(prefix.size))
     }
 

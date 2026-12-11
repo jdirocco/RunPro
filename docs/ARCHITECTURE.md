@@ -343,7 +343,14 @@ directly from disk without a separate index. Open journals are excluded and cann
 from history. Retry export re-verifies or writes the FIT file without removing the journal (R3) and triggers
 `PhoneSync`; delete requires explicit confirmation (with a warning when unsynced).
 History reads each FIT file only for its file id, session and laps (`FitDecoder.decodeSummary`) and keeps
-that summary until the file changes (size, modification time, file key). `WatchStorage.lock` guards only
+that summary until the file changes (size, modification time, file key). For the watch UI (#244),
+`WatchHistory` lists via `RunHistoryStore.listQuick()`, which never replays unexported journals on open:
+stopped journals without a FIT file appear immediately as `PENDING_EXPORT` ("Finalizing run…" with progress
+indicator) from `JournalReader.status`, while `FitOutbox.onExported` bumps `PhoneSync.revision` as soon as
+a verified FIT file is handed over so History upgrades from `FitExporter.cachedSummary` / FIT summary without
+a redundant replay. Watch Home also queries `RunHistoryStore.pendingExportCount()` on `runpro-history` to
+show a non-blocking finalizing pill (tapping through to History) whenever stopped runs are still exporting.
+`WatchStorage.lock` guards only
 listing, hand-over and deletion: `FitOutbox` and Retry export write and verify FIT files outside it (one
 export at a time in `FitExporter`), then under the lock drop the file if the run was deleted meanwhile
 (#172). A failing listing clears the loading state and says so on the screen.

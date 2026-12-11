@@ -108,11 +108,16 @@ class HomeScreenTest {
     @Test
     fun `home screen previews compose cleanly in dark and light themes`() {
         var theme by mutableStateOf(DisplayTheme.DARK)
-        compose.setContent { PreviewHomeScreen(theme, setupPending = true) }
+        var pendingExports by mutableStateOf(0)
+        compose.setContent { PreviewHomeScreen(theme, setupPending = true, pendingExports) }
         DisplayTheme.entries.forEach { current ->
             theme = current
+            pendingExports = 0
             assertLabelsDisplayed("Free run", "Workouts", "Sensors", "History", "Settings")
             compose.onNodeWithTag("home-setup").assertIsDisplayed()
+            compose.onNodeWithTag("home-finalizing").assertDoesNotExist()
+            pendingExports = 1
+            compose.onNodeWithTag("home-finalizing").assertIsDisplayed()
         }
     }
 
@@ -161,8 +166,102 @@ class HomeScreenTest {
         assertEquals(1, askedForeground)
     }
 
+    @Test
+    fun `english home finalizing indicator is non-blocking, stays in bounds and opens history`() {
+        var freeRun = 0
+        var history = 0
+        setHome(
+            setupPending = true,
+            pendingExports = 1,
+            freeRun = { freeRun++ },
+            openHistory = { history++ }
+        )
+
+        compose.onNodeWithTag("home-finalizing").assertIsDisplayed()
+        compose.onNodeWithTag(
+            "home-finalizing-progress",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        compose.onNodeWithText("Finalizing run…", useUnmergedTree = true).assertIsDisplayed()
+        assertWedgesClearStartAndStayInBounds(
+            screenSide = 212.dp,
+            checkSetupDot = true,
+            checkFinalizingPill = true
+        )
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+
+        compose.onNodeWithTag("home-finalizing").performClick()
+        compose.onNodeWithTag("home-start").performTouchInput { click() }
+        assertEquals(1, history)
+        assertEquals(1, freeRun)
+    }
+
+    @Test
+    fun `english home finalizing indicator pluralizes for multiple pending runs`() {
+        setHome(setupPending = false, pendingExports = 2)
+        compose.onNodeWithText("Finalizing 2 runs…", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "it-w212dp-h212dp")
+    fun `italian home finalizing indicator stays in bounds on Galaxy Watch 5 Pro size`() {
+        setHome(setupPending = true, pendingExports = 1)
+        assertItalianLabelsDisplayed()
+        compose.onNodeWithText(
+            "Salvataggio corsa in corso…",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        assertWedgesClearStartAndStayInBounds(
+            screenSide = 212.dp,
+            checkSetupDot = true,
+            checkFinalizingPill = true
+        )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "it-w192dp-h192dp")
+    fun `italian home finalizing indicator stays in bounds on a 192dp round watch`() {
+        setHome(setupPending = true, pendingExports = 1)
+        assertItalianLabelsDisplayed()
+        compose.onNodeWithText(
+            "Salvataggio corsa in corso…",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        assertWedgesClearStartAndStayInBounds(
+            screenSide = 192.dp,
+            checkSetupDot = true,
+            checkFinalizingPill = true
+        )
+    }
+
+    @Test
+    fun `home host reflects SetupState pendingExports and hides pill when zero`() {
+        val granted = ServicePermissions.readiness(RunPermission.entries.toSet())
+        var pending by mutableStateOf(0)
+        val actions = SetupActions({}, {}, {}, {}, {})
+        compose.setContent {
+            RunProTheme(DisplayTheme.DARK) {
+                RunProScaffold {
+                    HomeHost(
+                        SetupState(
+                            readiness = granted,
+                            advice = emptyList(),
+                            backgroundLocationSkipped = false,
+                            pendingExports = pending
+                        ),
+                        actions
+                    )
+                }
+            }
+        }
+        compose.onNodeWithTag("home-finalizing").assertDoesNotExist()
+        pending = 1
+        compose.onNodeWithTag("home-finalizing").assertIsDisplayed()
+    }
+
     private fun setHome(
         setupPending: Boolean,
+        pendingExports: Int = 0,
         freeRun: () -> Unit = {},
         openWorkouts: () -> Unit = {},
         openSensors: () -> Unit = {},
@@ -188,7 +287,8 @@ class HomeScreenTest {
                         actions = actions,
                         freeRun = freeRun,
                         openWorkouts = openWorkouts,
-                        openSetup = openSetup
+                        openSetup = openSetup,
+                        pendingExports = pendingExports
                     )
                 }
             }
@@ -211,7 +311,8 @@ class HomeScreenTest {
 
     private fun assertWedgesClearStartAndStayInBounds(
         screenSide: Dp,
-        checkSetupDot: Boolean = false
+        checkSetupDot: Boolean = false,
+        checkFinalizingPill: Boolean = false
     ) {
         val start = compose.onNodeWithTag("home-start")
             .assertWidthIsAtLeast(48.dp)
@@ -237,12 +338,26 @@ class HomeScreenTest {
                 assertDisjoint(tagA, rectA, tagB, rectB)
             }
         }
-        if (checkSetupDot) {
-            val setupDot = compose.onNodeWithTag("home-setup").getUnclippedBoundsInRoot()
-            assertInBounds("home-setup", setupDot, screenSide)
-            assertDisjoint("home-setup", setupDot, "home-start", start)
+        val setupDot = if (checkSetupDot) {
+            compose.onNodeWithTag("home-setup").getUnclippedBoundsInRoot().also { dot ->
+                assertInBounds("home-setup", dot, screenSide)
+                assertDisjoint("home-setup", dot, "home-start", start)
+                wedges.forEach { (tag, rect) ->
+                    assertDisjoint("home-setup", dot, tag, rect)
+                }
+            }
+        } else {
+            null
+        }
+        if (checkFinalizingPill) {
+            val pill = compose.onNodeWithTag("home-finalizing").getUnclippedBoundsInRoot()
+            assertInBounds("home-finalizing", pill, screenSide)
+            assertDisjoint("home-finalizing", pill, "home-start", start)
             wedges.forEach { (tag, rect) ->
-                assertDisjoint("home-setup", setupDot, tag, rect)
+                assertDisjoint("home-finalizing", pill, tag, rect)
+            }
+            if (setupDot != null) {
+                assertDisjoint("home-finalizing", pill, "home-setup", setupDot)
             }
         }
     }
