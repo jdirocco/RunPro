@@ -243,7 +243,7 @@ class BleConnectionStateMachine(
 
         /**
          * Consecutive sessions that subscribed but closed without a single notification after which
-         * the sensor is treated as silent (#242, ADR 0041): it is reachable but sends nothing, so
+         * the sensor is treated as silent (#242, ADR 0042): it is reachable but sends nothing, so
          * reconnecting every 8 s only spends the radio. Any notification returns to [BACKOFF_MILLIS].
          */
         const val SILENT_SESSIONS_BEFORE_SLOW = 3

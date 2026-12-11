@@ -1,4 +1,4 @@
-# ADR 0041: Silent BLE sensors: connected on first sample, slow retries
+# ADR 0042: Silent BLE sensors: connected on first sample, slow retries
 
 - Status: proposed (accepted when issue #242 is merged)
 - Date: 2026-12-11

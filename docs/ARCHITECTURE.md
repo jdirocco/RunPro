@@ -164,7 +164,7 @@ every 100 ms using monotonic milliseconds. Each required measurement characteris
 five-second watchdog; resubscription must restore real notifications within one second after its last
 CCCD write. Backoff resets only after every required stream sends data. A sensor that keeps subscribing
 without a single notification (three such sessions in a row) retries after 15, 30, then 60 s until it
-sends data (ADR 0041, #242). `BleSensorLink` reports `SensorEvent.Connected` with a session's first sample,
+sends data (ADR 0042, #242). `BleSensorLink` reports `SensorEvent.Connected` with a session's first sample,
 not when it subscribes, so a silent session raises no connected/disconnected pair and no sensor alert.
 Failed close stays in Closing; stop cancels pending work and retries. Defaults, port contract and R8 timing
 limits: ADR 0033.

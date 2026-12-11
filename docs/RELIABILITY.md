@@ -281,7 +281,7 @@ Gaps, real rate and battery cost on the Galaxy Watch 5 Pro are field results (F1
   a deadline check between ticks. Retry grows 1/2/4/8 s and resets on data, not CCCD success. Three
   sessions in a row that subscribe and close without a notification move every retry to 15/30/60 s until a
   notification arrives; connect failures neither count nor reset it, and one notification restores the
-  fast schedule so the next dropout still reconnects in < 10 s (#242, ADR 0041).
+  fast schedule so the next dropout still reconnects in < 10 s (#242, ADR 0042).
 - R8 timing tests cover dropout recovery, failed/silent resubscription and 20 seeded return-to-range
   offsets during capped backoff with 1.2 s discovery. Restored data arrives in < 10 s with the fake's
   responsive setup. A platform/radio that cannot complete setup or close is outside this JVM guarantee.
