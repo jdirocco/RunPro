@@ -99,8 +99,9 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   watch only indoors), snapshotted at Start. The engine scales counted distance steps and admitted speeds of
   each source; the journal keeps raw samples.
 - GPS-assisted suggestions (#220, ADR 0040): after Save, `CalibrationAdvisor` (`GpsCalibration` analysis) reads
-  the stopped journal before the sync and keeps per-source suggestions (footpod/Stryd vs GPS; watch indoor stride
-  vs the outdoor GPS stride) in watch-only preferences. Only the runner applies them, in Sensors or Settings.
+  a detached copy of the stopped journal outside the storage lock and keeps per-source suggestions
+  (footpod/Stryd vs GPS; watch indoor stride vs the outdoor GPS stride) in watch-only preferences. Sync starts before analysis; a changed/deleted journal
+  discards the optional advice (ADR 0041). Only the runner applies suggestions, in Sensors or Settings.
 
 ## IMU capture (`:core:recording` imu / `:core:journal` / `:wear` imu)
 

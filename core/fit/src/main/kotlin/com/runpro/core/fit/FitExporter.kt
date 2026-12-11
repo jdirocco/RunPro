@@ -4,6 +4,7 @@ import com.runpro.core.journal.JournalReader
 import com.runpro.core.model.RunId
 import com.runpro.core.recording.EngineConfig
 import com.runpro.core.recording.RecordedRun
+import com.runpro.core.recording.RunState
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -41,6 +42,11 @@ class VerifiedExport internal constructor(
  */
 object FitExporter {
     private const val TEMP_SUFFIX = ".tmp"
+    private val summaries = ExportSummaryCache()
+
+    /** Latest verified export's totals, only while the journal stamp and config still match (#243). */
+    fun cachedSummary(journal: Path, config: EngineConfig = EngineConfig()): RunState? =
+        summaries.get(journal, config)
 
     /**
      * Writes the FIT file of [journal] to [fit] and verifies it. The file is written next to [fit] under a
@@ -72,10 +78,13 @@ object FitExporter {
         config: EngineConfig,
         encode: (RecordedRun) -> ByteArray
     ): VerifiedExport {
+        val stamp = summaries.stamp(journal)
         val journalBytes = Files.size(journal)
         val run = RecordedRun.from(JournalReader.read(journal), config)
         writeDurably(fit, encode(run))
-        return verifyWritten(run, journal, journalBytes, fit)
+        return verifyWritten(run, journal, journalBytes, fit).also {
+            summaries.remember(journal, config, stamp, run.state)
+        }
     }
 
     /**
@@ -94,13 +103,12 @@ object FitExporter {
         fit: Path,
         config: EngineConfig = EngineConfig()
     ): VerifiedExport {
+        val stamp = summaries.stamp(journal)
         val journalBytes = Files.size(journal)
-        return verifyWritten(
-            RecordedRun.from(JournalReader.read(journal), config),
-            journal,
-            journalBytes,
-            fit
-        )
+        val run = RecordedRun.from(JournalReader.read(journal), config)
+        return verifyWritten(run, journal, journalBytes, fit).also {
+            summaries.remember(journal, config, stamp, run.state)
+        }
     }
 
     private fun verifyWritten(

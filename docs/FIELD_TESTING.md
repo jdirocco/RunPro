@@ -235,6 +235,11 @@ from this Mac, or both release): the Data Layer pairs them by application id and
    On the watch: `adb -s <watch> shell run-as com.runpro.wear ls files/journals` is empty.
 4. `adb logcat -s PhoneSync FitReceiver` on each device shows the passes; report the counts on the field-test
    issue.
+5. Post-save contention regression (#243): after a run of at least 50 minutes, keep the phone reachable,
+   tap Save, turn the screen off and reopen History during export. Record Save → History and Save →
+   phone-delivery times, whether the UI responds, and any `WatchStorage` monitor contention / activity
+   stop timeouts in logcat. Repeat with the phone away, then bring it back; journals must remain until ack.
+   Report observations rather than assuming a latency target from JVM results.
 
 ## Health Connect check (#32)
 

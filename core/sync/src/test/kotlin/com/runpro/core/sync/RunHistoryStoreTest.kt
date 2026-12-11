@@ -1,6 +1,8 @@
 package com.runpro.core.sync
 
 import com.runpro.core.fit.FitDecoder
+import com.runpro.core.fit.FitExporter
+import com.runpro.core.journal.JournalReader
 import com.runpro.core.journal.JournalRecord
 import com.runpro.core.journal.JournalWriter
 import com.runpro.core.model.Cadence
@@ -23,6 +25,9 @@ import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.FileTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.zip.CRC32
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
@@ -356,6 +361,107 @@ class RunHistoryStoreTest {
 
         assertTrue(store.delete(runId))
         assertEquals(emptyList(), store.list())
+    }
+
+    @Test
+    fun `journal summaries are reused until the file stamp changes`(@TempDir dir: Path) {
+        val journals = dir.resolve("journals").createDirectories()
+        val journal = writeStoppedRun(journals, run = 1)
+        var reads = 0
+        val store = RunHistoryStore(journals, dir.resolve("exports"), readJournal = {
+            reads++
+            JournalReader.read(it)
+        })
+        val first = store.list()
+        assertEquals(first, store.list())
+        assertEquals(1, reads)
+
+        Files.setLastModifiedTime(
+            journal,
+            FileTime.fromMillis(Files.getLastModifiedTime(journal).toMillis() + 2000)
+        )
+        assertEquals(first, store.list())
+        assertEquals(2, reads)
+        Files.delete(journal)
+        assertTrue(store.list().isEmpty())
+        writeStoppedRun(journals, run = 1)
+        assertEquals(first, store.list())
+        assertEquals(3, reads)
+    }
+
+    @Test
+    fun `outbox can acknowledge a run while history reads its journal`(@TempDir dir: Path) {
+        val journals = dir.resolve("journals").createDirectories()
+        val exports = dir.resolve("exports").createDirectories()
+        val journal = writeStoppedRun(journals, run = 1)
+        val lock = Any()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val worker = Executors.newSingleThreadExecutor()
+        val store = RunHistoryStore(journals, exports, storageLock = lock, readJournal = {
+            assertFalse(Thread.holdsLock(lock))
+            val contents = JournalReader.read(it)
+            entered.countDown()
+            check(release.await(10, TimeUnit.SECONDS))
+            contents
+        })
+        val listing = worker.submit<List<RunHistoryEntry>> { store.list() }
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            val report = FitOutbox(journals, exports, storageLock = lock)
+                .sync(FaultyLink(FitInbox(dir.resolve("phone"))) { Fault.NONE })
+            assertEquals(listOf("run-01"), report.delivered)
+            assertFalse(journal.exists())
+        } finally {
+            release.countDown()
+            worker.shutdown()
+        }
+        // The stale PENDING_EXPORT summary must not survive the ack during replay.
+        assertEquals(RunSyncState.SYNCED, listing.get(5, TimeUnit.SECONDS).single().syncState)
+    }
+
+    @Test
+    fun `history reuses the export summary without another journal replay`(@TempDir dir: Path) {
+        val journals = dir.resolve("journals").createDirectories()
+        val exports = dir.resolve("exports").createDirectories()
+        val journal = writeStoppedRun(journals, run = 1)
+        val expected = RunHistoryStore(journals, exports).list().single()
+        FitExporter.export(journal, exports.resolve("run-01.fit"))
+        val store =
+            RunHistoryStore(journals, exports, readJournal = { error("redundant journal replay") })
+        assertEquals(expected.copy(syncState = RunSyncState.PENDING_SYNC), store.list().single())
+    }
+
+    @Test
+    fun `post-run calibration invalidates cached export and history summaries`(@TempDir dir: Path) {
+        val journals = dir.resolve("journals").createDirectories()
+        val exports = dir.resolve("exports").createDirectories()
+        val journal = writeStoppedRun(journals, run = 1)
+        FitExporter.export(journal, exports.resolve("run-01.fit"))
+        val store = RunHistoryStore(journals, exports)
+        val before = assertNotNull(store.list().single().summary).distance.meters
+        JournalWriter.appendAfterStop(journal, JournalRecord.DistanceCalibrated(before * 1.1, 1.1))
+        assertEquals(
+            before * 1.1,
+            assertNotNull(store.list().single().summary).distance.meters,
+            1e-6
+        )
+    }
+
+    @Test
+    fun `atomic replacement with equal size and mtime invalidates journal summary`(
+        @TempDir dir: Path
+    ) {
+        val journals = dir.resolve("journals").createDirectories()
+        val journal = writeStoppedRun(journals, run = 1)
+        val store = RunHistoryStore(journals, dir.resolve("exports"))
+        assertEquals("run-01", store.list().single().runId.value)
+        val modified = Files.getLastModifiedTime(journal)
+        val replacement = writeStoppedRun(journals, run = 2, seconds = 67)
+        assertEquals(Files.size(journal), Files.size(replacement))
+        Files.setLastModifiedTime(replacement, modified)
+        Files.move(replacement, journal, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        assertEquals("run-02", store.list().single().runId.value)
     }
 
     private fun writeMultiLapRun(journals: Path, runId: RunId): Path {
