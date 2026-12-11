@@ -329,8 +329,10 @@ class MainActivity : ComponentActivity() {
             // Applied by the config thread only while no run is active (#223): reload the saved settings.
             if (configRevision > 0L) reloadConfig()
         }
-        LaunchedEffect(showingHistory, canShowHistory, syncRevision) {
-            if (showingHistory && canShowHistory) history.refresh()
+        LaunchedEffect(showingHistory, canShowHistory, syncRevision, currentRun.phase) {
+            if (canShowHistory) {
+                if (showingHistory) history.refresh() else history.refreshPendingExports()
+            }
         }
         LaunchedEffect(workoutSyncRevision) {
             if (workoutSyncRevision > 0L) workouts.refresh()
@@ -384,6 +386,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun RunScreen() {
         val library by workouts.state.collectAsState()
+        val historyState by history.state.collectAsState()
         RunProScreen(
             SetupState(
                 readiness,
@@ -394,7 +397,8 @@ class MainActivity : ComponentActivity() {
                 strapPaired,
                 footpodPaired,
                 library,
-                calibrationAdvice
+                calibrationAdvice,
+                historyState.pendingExports
             ),
             runState,
             exercise,
@@ -451,6 +455,7 @@ class MainActivity : ComponentActivity() {
         openDiagnostics = { showingDiagnostics = true },
         // Review GPS calibration suggestions (#220); sync starts before the analysis (#243).
         saveRun = { runId ->
+            history.refreshPendingExports()
             if (runId == null) {
                 PhoneSync.request(this)
             } else {
@@ -461,6 +466,7 @@ class MainActivity : ComponentActivity() {
         discardRun = history::delete,
         // The calibration requests the sync itself, once it is in the journal (#219).
         calibrateRun = { runId, target ->
+            history.refreshPendingExports()
             WatchCalibration(this, requestSync = { PhoneSync.request(this) })
                 .calibrate(runId, target) { workoutSettings = WorkoutPreferences.load(this) }
         },
@@ -499,6 +505,8 @@ class MainActivity : ComponentActivity() {
         refresh() // the runner may come back after the adb exemption or the phone settings
         // Publishes the watch configuration if the phone has not got it yet (#223, off the main thread).
         WatchConfigSyncer.request(this)
+        val phase = runState.value.phase
+        if (phase == RunPhase.IDLE || phase == RunPhase.STOPPED) history.refreshPendingExports()
         resumed = true
         getReadyIfAsked()
     }
@@ -577,7 +585,9 @@ data class SetupState(
     /** The workout library (#153). */
     val library: WorkoutLibraryState = WorkoutLibraryState(),
     /** Pending GPS calibration suggestions (#220): the summary of the run that made one mentions it. */
-    val calibrationAdvice: CalibrationAdvice = CalibrationAdvice()
+    val calibrationAdvice: CalibrationAdvice = CalibrationAdvice(),
+    /** Stopped runs whose FIT export is still pending (#244): shown on Home without blocking controls. */
+    val pendingExports: Int = 0
 )
 
 class SetupActions(

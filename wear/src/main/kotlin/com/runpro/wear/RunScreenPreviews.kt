@@ -107,7 +107,11 @@ internal fun PreviewDataLayout(fields: List<DataField>, theme: DisplayTheme) {
 }
 
 @Composable
-internal fun PreviewHomeScreen(theme: DisplayTheme, setupPending: Boolean = false) {
+internal fun PreviewHomeScreen(
+    theme: DisplayTheme,
+    setupPending: Boolean = false,
+    pendingExports: Int = 0
+) {
     RunProTheme(theme) {
         RunProScaffold {
             HomeScreen(
@@ -115,7 +119,8 @@ internal fun PreviewHomeScreen(theme: DisplayTheme, setupPending: Boolean = fals
                 actions = SetupActions({}, {}, {}, {}, {}),
                 freeRun = {},
                 openWorkouts = {},
-                openSetup = {}
+                openSetup = {},
+                pendingExports = pendingExports
             )
         }
     }

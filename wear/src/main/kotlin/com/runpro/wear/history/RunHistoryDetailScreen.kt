@@ -6,6 +6,7 @@ import com.runpro.core.model.RunId
 import com.runpro.core.sync.RunHistoryEntry
 import com.runpro.core.sync.RunLapSummary
 import com.runpro.core.sync.RunSummary
+import com.runpro.core.sync.RunSyncState
 import com.runpro.wear.ListScreen
 import com.runpro.wear.MenuChoice
 import com.runpro.wear.R
@@ -23,6 +24,9 @@ internal fun HistoryDetailScreen(
 ) {
     val notes = buildList {
         add(syncStateText(entry.syncState))
+        if (entry.summary == null && entry.syncState == RunSyncState.PENDING_EXPORT) {
+            add(stringResource(R.string.history_finalizing_detail))
+        }
         entry.problem?.let { add(it) }
         feedback?.let { add(feedbackText(it)) }
         entry.summary?.let { addAll(summaryNotes(it)) }

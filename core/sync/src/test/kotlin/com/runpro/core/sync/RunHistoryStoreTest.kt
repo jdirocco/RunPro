@@ -464,6 +464,145 @@ class RunHistoryStoreTest {
         assertEquals("run-02", store.list().single().runId.value)
     }
 
+    @Test
+    fun `listQuick lists finalizing, pending-sync and synced runs without replaying journals`(
+        @TempDir dir: Path
+    ) {
+        val journals = dir.resolve("journals").createDirectories()
+        val exports = dir.resolve("exports").createDirectories()
+        val inbox = FitInbox(dir.resolve("phone"))
+        val outbox = FitOutbox(journals, exports)
+
+        // Run 1: synced (only FIT remains).
+        writeStoppedRun(journals, run = 1)
+        assertEquals(listOf("run-01"), outbox.sync(FaultyLink(inbox) { Fault.NONE }).delivered)
+
+        // Run 2: exported, phone unreachable -> PENDING_SYNC.
+        writeStoppedRun(journals, run = 2)
+        assertEquals(1, outbox.sync { null }.waiting)
+
+        // Run 3: stopped journal not yet exported -> PENDING_EXPORT.
+        writeStoppedRun(journals, run = 3)
+
+        // Open journal must stay hidden.
+        writeOpenRun(journals, "open-run")
+
+        val store = RunHistoryStore(
+            journals,
+            exports,
+            readJournal = { error("listQuick must not decode or replay journals") }
+        )
+        val entries = store.listQuick()
+
+        assertEquals(listOf("run-03", "run-02", "run-01"), entries.map { it.runId.value })
+        assertEquals(
+            listOf(RunSyncState.PENDING_EXPORT, RunSyncState.PENDING_SYNC, RunSyncState.SYNCED),
+            entries.map { it.syncState }
+        )
+        assertEquals(at(3, 0).wallClockMillis, entries[0].startedAtMillis)
+        assertEquals(null, entries[0].summary)
+        assertEquals(emptyList(), entries[0].laps)
+        assertNotNull(entries[1].summary)
+        assertNotNull(entries[2].summary)
+        assertEquals(1, store.pendingExportCount())
+    }
+
+    @Test
+    fun `listQuick opens immediately while FitOutbox exports and upgrades once FIT is written`(
+        @TempDir dir: Path
+    ) {
+        val journals = dir.resolve("journals").createDirectories()
+        val exports = dir.resolve("exports").createDirectories()
+        val lock = Any()
+        val inbox = FitInbox(dir.resolve("phone"))
+
+        // Existing synced run.
+        writeStoppedRun(journals, run = 1)
+        assertEquals(
+            listOf("run-01"),
+            FitOutbox(journals, exports, storageLock = lock)
+                .sync(FaultyLink(inbox) { Fault.NONE })
+                .delivered
+        )
+
+        // New stopped run being exported in the background.
+        writeStoppedRun(journals, run = 2)
+        val exportStarted = CountDownLatch(1)
+        val releaseExport = CountDownLatch(1)
+        val exportedRun = CountDownLatch(1)
+        val worker = Executors.newSingleThreadExecutor()
+        val outbox = FitOutbox(
+            journals,
+            exports,
+            utcOffsetSeconds = {
+                exportStarted.countDown()
+                check(releaseExport.await(10, TimeUnit.SECONDS))
+                0
+            },
+            storageLock = lock,
+            onExported = { exportedRun.countDown() }
+        )
+        val store = RunHistoryStore(
+            journals,
+            exports,
+            storageLock = lock,
+            readJournal = { error("listQuick must not replay while exporting") }
+        )
+
+        val syncTask = worker.submit<FitOutbox.Report> { outbox.sync { null } }
+        try {
+            assertTrue(exportStarted.await(5, TimeUnit.SECONDS))
+            val duringExport = store.listQuick()
+            assertEquals(listOf("run-02", "run-01"), duringExport.map { it.runId.value })
+            assertEquals(RunSyncState.PENDING_EXPORT, duringExport[0].syncState)
+            assertEquals(null, duringExport[0].summary)
+            assertEquals(RunSyncState.SYNCED, duringExport[1].syncState)
+            assertEquals(1, store.pendingExportCount())
+
+            releaseExport.countDown()
+            assertTrue(exportedRun.await(5, TimeUnit.SECONDS))
+            assertEquals(1, syncTask.get(5, TimeUnit.SECONDS).waiting)
+
+            val afterExport = store.listQuick()
+            assertEquals(RunSyncState.PENDING_SYNC, afterExport[0].syncState)
+            assertNotNull(afterExport[0].summary)
+            assertEquals(0, store.pendingExportCount())
+        } finally {
+            releaseExport.countDown()
+            worker.shutdown()
+        }
+    }
+
+    @Test
+    fun `pendingExportCount ignores open, synced, pending-sync and corrupt files`(
+        @TempDir dir: Path
+    ) {
+        val journals = dir.resolve("journals").createDirectories()
+        val exports = dir.resolve("exports").createDirectories()
+        val lock = Any()
+        val store = RunHistoryStore(
+            journals,
+            exports,
+            storageLock = lock,
+            readJournal = { error("pendingExportCount must not replay journals") }
+        )
+
+        assertEquals(0, store.pendingExportCount())
+        writeOpenRun(journals, "open-run")
+        Files.write(journals.resolve("corrupt.journal"), byteArrayOf(1, 2, 3))
+        assertEquals(0, store.pendingExportCount())
+
+        writeStoppedRun(journals, run = 1)
+        writeStoppedRun(journals, run = 2)
+        assertEquals(2, store.pendingExportCount())
+
+        assertIs<RetryExportResult.Exported>(store.retryExport(RunId("run-01")))
+        assertEquals(1, store.pendingExportCount())
+
+        assertTrue(store.delete(RunId("run-02")))
+        assertEquals(0, store.pendingExportCount())
+    }
+
     private fun writeMultiLapRun(journals: Path, runId: RunId): Path {
         val file = journals.resolve("${runId.value}${FitOutbox.JOURNAL_SUFFIX}")
         JournalWriter.create(file).use { writer ->

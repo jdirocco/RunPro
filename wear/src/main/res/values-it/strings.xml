@@ -13,6 +13,16 @@
     <string name="run_get_ready">Preparati</string>
     <string name="home_workout">Allenamenti</string>
     <string name="home_setup">Controlli iniziali</string>
+    <plurals name="home_finalizing">
+        <item quantity="one">Salvataggio corsa in corso…</item>
+        <item quantity="many">Salvataggio di %1$d corse…</item>
+        <item quantity="other">Salvataggio di %1$d corse…</item>
+    </plurals>
+    <plurals name="home_finalizing_description">
+        <item quantity="one">Corsa salvata, export FIT in corso. Tocca per aprire Cronologia.</item>
+        <item quantity="many">%1$d corse salvate, export FIT in corso. Tocca per aprire Cronologia.</item>
+        <item quantity="other">%1$d corse salvate, export FIT in corso. Tocca per aprire Cronologia.</item>
+    </plurals>
     <string name="run_lap_button">Giro</string>
     <string name="run_lap">Giro %1$d · %2$s</string>
     <string name="unit_km">km</string>
@@ -148,7 +158,14 @@
     <string name="history_back">Indietro</string>
     <string name="history_cancel">Annulla</string>
     <string name="history_row_metrics">%1$s · %2$s</string>
-    <string name="history_sync_pending_export">In attesa di export</string>
+    <string name="history_sync_pending_export">Salvataggio corsa in corso…</string>
+    <string name="history_finalizing_saved">Salvata sull\'orologio</string>
+    <string name="history_finalizing_detail">La corsa è al sicuro sull\'orologio. I dettagli compaiono al termine dell\'export FIT.</string>
+    <plurals name="history_finalizing_banner">
+        <item quantity="one">Corsa salvata · export FIT in corso</item>
+        <item quantity="many">%1$d corse salvate · export FIT in corso</item>
+        <item quantity="other">%1$d corse salvate · export FIT in corso</item>
+    </plurals>
     <string name="history_sync_waiting_phone">In attesa del telefono</string>
     <string name="history_sync_synced">Sincronizzata</string>
     <string name="history_sync_export_failed">Export non riuscito</string>

@@ -165,7 +165,7 @@ class RunHistoryScreenTest {
             )
         }
 
-        compose.onNodeWithText("Pending export").assertIsDisplayed()
+        compose.onNodeWithText("Finalizing run…").assertIsDisplayed()
         compose.onNodeWithText("Morning Run").performClick()
 
         scrollAndClick("Retry export")
@@ -174,6 +174,7 @@ class RunHistoryScreenTest {
         assertTrue(exports.resolve("run-retry.fit").exists())
         // R3: journal remains until the phone acknowledges the FIT file.
         assertTrue(journal.exists())
+        assertEquals(0, history.state.value.pendingExports)
         scrollTo("Waiting for phone")
         scrollTo("Exported · syncing to phone")
     }
@@ -348,6 +349,117 @@ class RunHistoryScreenTest {
     }
 
     @Test
+    fun `finalizing run opens immediately without journal replay and shows banner and progress`() {
+        val journals = tempDir.newFolder("journals").toPath()
+        val exports = tempDir.newFolder("exports").toPath()
+        writeStoppedJournal(journals, "run-synced", startOffsetSeconds = 0)
+        FitOutbox(journals, exports).sync { ackingChannel() }
+        writeStoppedJournal(journals, "run-finalizing", startOffsetSeconds = 120)
+
+        val history = WatchHistory(
+            store = RunHistoryStore(
+                journals,
+                exports,
+                readJournal = { error("History must not replay stopped journals on open") }
+            ),
+            requestSync = {},
+            executor = Executor { it.run() }
+        )
+        history.refresh()
+
+        assertFalse(history.state.value.loading)
+        assertEquals(1, history.state.value.pendingExports)
+
+        compose.setContent {
+            RunHistoryHost(
+                historyState = history.state,
+                onRetryExport = history::retryExport,
+                onDelete = history::delete,
+                onClearFeedback = history::clearFeedback,
+                onClose = {},
+                formatDate = { if (it > 1_764_064_800_000L) "Today Run" else "Earlier Run" }
+            )
+        }
+
+        compose.onNodeWithTag("history-finalizing-banner").assertIsDisplayed()
+        compose.onNodeWithTag("history-finalizing-progress").assertIsDisplayed()
+        compose.onNodeWithText("Run saved · exporting FIT").assertIsDisplayed()
+        compose.browseTo("Today Run").assertIsDisplayed()
+        compose.browseTo("Saved on watch").assertIsDisplayed()
+        compose.browseTo("Finalizing run…").assertIsDisplayed()
+        compose.onNodeWithTag("history-row-finalizing-progress", useUnmergedTree = true)
+            .assertIsDisplayed()
+        compose.browseTo("Synced").assertIsDisplayed()
+
+        scrollAndClick("Today Run")
+        scrollTo("Finalizing run…")
+        scrollTo("Your run is safely saved on the watch. Details appear once FIT export finishes.")
+    }
+
+    @Test
+    @Config(sdk = [30], qualifiers = "it-w227dp-h227dp")
+    fun `finalizing run in history displays italian status and reassurance`() {
+        val pending = RunHistoryEntry(
+            runId = RunId("run-it"),
+            startedAtMillis = 2_000_000L,
+            syncState = RunSyncState.PENDING_EXPORT,
+            summary = null,
+            laps = emptyList()
+        )
+        val state = MutableStateFlow(
+            HistoryUiState(loading = false, runs = listOf(pending), pendingExports = 1)
+        )
+
+        compose.setContent {
+            RunHistoryHost(
+                historyState = state,
+                onRetryExport = {},
+                onDelete = {},
+                onClearFeedback = {},
+                onClose = {},
+                formatDate = { "Corsa del mattino" }
+            )
+        }
+
+        compose.onNodeWithText("Corsa salvata · export FIT in corso").assertIsDisplayed()
+        compose.browseTo("Salvata sull'orologio").assertIsDisplayed()
+        compose.browseTo("Salvataggio corsa in corso…").assertIsDisplayed()
+
+        scrollAndClick("Corsa del mattino")
+        scrollTo("Salvataggio corsa in corso…")
+        scrollTo(
+            "La corsa è al sicuro sull'orologio. I dettagli compaiono al termine dell'export FIT."
+        )
+    }
+
+    @Test
+    fun `WatchHistory refreshPendingExports tracks pending exports off the journal replay path`() {
+        val journals = tempDir.newFolder("journals").toPath()
+        val exports = tempDir.newFolder("exports").toPath()
+        val store = RunHistoryStore(
+            journals,
+            exports,
+            readJournal = { error("pending check must not replay journals") }
+        )
+        val history = WatchHistory(
+            store = store,
+            requestSync = {},
+            executor = Executor { it.run() }
+        )
+
+        history.refreshPendingExports()
+        assertEquals(0, history.state.value.pendingExports)
+
+        writeStoppedJournal(journals, "run-pending")
+        history.refreshPendingExports()
+        assertEquals(1, history.state.value.pendingExports)
+
+        FitOutbox(journals, exports).sync { null }
+        history.refreshPendingExports()
+        assertEquals(0, history.state.value.pendingExports)
+    }
+
+    @Test
     fun `distance and pace format cleanly across boundaries`() {
         assertEquals("0 m", formatDistance(Distance.ZERO, Locale.US))
         assertEquals("850 m", formatDistance(Distance(850.0), Locale.US))
@@ -401,10 +513,10 @@ class RunHistoryScreenTest {
             )
         )
 
-    private fun writeStoppedJournal(journals: Path, id: String): Path {
+    private fun writeStoppedJournal(journals: Path, id: String, startOffsetSeconds: Int = 0): Path {
         val file = journals.resolve("$id.journal")
-        val originNanos = 10_000_000_000L
-        val originWall = 1_764_064_800_000L
+        val originNanos = 10_000_000_000L + startOffsetSeconds * 1_000_000_000L
+        val originWall = 1_764_064_800_000L + startOffsetSeconds * 1000L
         fun ts(s: Int) = Timestamp(originNanos + s * 1_000_000_000L, originWall + s * 1000L)
         JournalWriter.create(file).use { writer ->
             writer.append(JournalRecord.RunStarted(RunId(id), ts(0)))
