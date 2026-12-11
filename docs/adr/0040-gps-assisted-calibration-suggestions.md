@@ -14,6 +14,8 @@ foot sensor's raw cumulative distance (as the active source or as the backup rea
 A suggestion must never weaken the invariants or surprise the runner: the user's calibration is never overwritten
 silently, a journal is never written, and the run reaches the phone whatever the analysis does.
 
+Post-run scheduling and storage locking are superseded by ADR 0041 (#243).
+
 ## Decision
 
 **Analysis (`:core:recording`, pure JVM).** `GpsCalibration.analyze(journal)` reads a complete stopped run (never

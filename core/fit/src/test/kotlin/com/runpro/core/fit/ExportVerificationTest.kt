@@ -17,6 +17,7 @@ import com.runpro.core.model.StopReason
 import com.runpro.core.model.UserProfile
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.model.workout.StepIntensity
+import com.runpro.core.recording.EngineConfig
 import com.runpro.core.recording.EngineInput
 import com.runpro.core.recording.JournalRecovery
 import com.runpro.core.recording.RecordedRun
@@ -46,6 +47,27 @@ import org.junit.jupiter.api.io.TempDir
  * never changes the journal. Journal deletion after the phone acknowledgement is #30.
  */
 class ExportVerificationTest {
+    @Test
+    fun `exported summary is reused only for the same journal stamp and config`(
+        @TempDir dir: Path
+    ) {
+        val journal = dir.resolve("summary.journal")
+        everyRecordJournal(journal)
+        FitExporter.export(journal, dir.resolve("summary.fit"))
+        assertEquals(
+            RecordedRun.from(JournalReader.read(journal)).state,
+            FitExporter.cachedSummary(journal)
+        )
+        assertNull(FitExporter.cachedSummary(dir.resolve("other.journal")))
+        assertNull(
+            FitExporter.cachedSummary(journal, EngineConfig(elevationThreshold = Distance(5.0)))
+        )
+        Files.setLastModifiedTime(journal, java.nio.file.attribute.FileTime.fromMillis(0))
+        assertNull(FitExporter.cachedSummary(journal))
+        Files.delete(journal)
+        assertNull(FitExporter.cachedSummary(journal))
+    }
+
     @Test
     fun `the recorded 30 min easy run exports to a verified FIT file with the watch totals`(
         @TempDir dir: Path

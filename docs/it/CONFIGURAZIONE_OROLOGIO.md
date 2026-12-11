@@ -347,6 +347,10 @@ misurate). Per l’orologio indoor il suggerimento arriva dopo una corsa sul tap
 una cadenza simile a quella dell’ultima corsa all’aperto, in **Impostazioni → Calibrazione indoor**. Nulla cambia
 finché non scegli tu; un sensore dimenticato perde il suo suggerimento. La prova fisica è *GPS calibration
 suggestion check (#220)* in `docs/FIELD_TESTING.md`.
+La sincronizzazione parte prima dell’analisi GPS (#243): un suggerimento non ritarda l’esportazione.
+Se nel frattempo la corsa viene eliminata o ricevuta dal telefono, l’analisi può non produrre un suggerimento.
+Durante l’esportazione RunPro mantiene la CPU attiva per un massimo di dieci minuti, anche a schermo spento;
+resta necessaria l’esenzione dalle ottimizzazioni batteria descritta sopra.
 
 ### Giri automatici e allenamenti strutturati
 

@@ -9,8 +9,14 @@ import com.runpro.core.model.CalibrationAdvice
 import com.runpro.core.model.ModelJson
 import com.runpro.core.model.RunId
 import com.runpro.core.recording.CalibrationAdvisor
+import com.runpro.core.recording.CalibrationAnalysis
+import com.runpro.core.recording.GpsCalibration
 import com.runpro.wear.sync.WatchStorage
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.BasicFileAttributes
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlinx.serialization.SerializationException
@@ -48,29 +54,36 @@ internal object CalibrationAdvicePreferences {
 }
 
 /**
- * Reviews a saved run for calibration suggestions (#220) before it is sent to the phone. On its own thread
- * (never the main or recording thread, R6) and under the storage lock shared with the phone sync and the history,
- * so the journal cannot be deleted while it is read; the journal is only read, never written. Then it requests
- * the phone sync, whatever happened: a failed review never holds a run back.
+ * Reviews a detached copy of a saved journal off the main/recording thread (R6). Only opening the original
+ * and committing still-current advice use the storage lock. Sync starts as soon as the copy is ready;
+ * neither analysis nor a failed review holds export back (#243).
  */
 internal class WatchCalibrationAdvisor(
     private val context: Context,
     private val requestSync: () -> Unit,
     private val executor: Executor = DEFAULT_EXECUTOR,
-    private val main: Handler = Handler(Looper.getMainLooper())
+    private val main: Handler = Handler(Looper.getMainLooper()),
+    private val analyze: (Path) -> CalibrationAnalysis? = { GpsCalibration.analyze(it) }
 ) {
     /** [reviewed] is called on the main thread with the updated advice. */
     fun review(runId: RunId, reviewed: (CalibrationAdvice) -> Unit = {}) {
         val app = context.applicationContext
         executor.execute {
+            var snapshot: Snapshot? = null
             try {
+                try {
+                    snapshot = snapshot(app, runId)
+                } finally {
+                    // A suggestion must never gate the critical export path, even if copying failed.
+                    requestSync()
+                }
+                val copy = snapshot ?: return@execute
+                val analysis = analyze(copy.file) ?: return@execute
                 val advice = synchronized(WatchStorage.lock) {
-                    val journal = WatchStorage.journals(app).toPath()
-                        .resolve("${runId.value}.journal")
-                    if (!journal.toFile().exists()) return@synchronized null
+                    if (!copy.isCurrent()) return@synchronized null
                     val saved = WorkoutPreferences.load(app).runSettings.calibration
                     val before = CalibrationAdvicePreferences.load(app)
-                    CalibrationAdvisor.review(journal, saved, before).also {
+                    CalibrationAdvisor.advise(analysis, saved, before).also {
                         if (it != before) CalibrationAdvicePreferences.save(app, it, commit = true)
                     }
                 }
@@ -85,7 +98,37 @@ internal class WatchCalibrationAdvisor(
             } catch (e: IllegalStateException) {
                 Log.w(TAG, "run $runId not reviewed", e)
             } finally {
-                requestSync()
+                snapshot?.file?.toFile()?.delete()
+            }
+        }
+    }
+
+    private class Snapshot(val journal: Path, val file: Path, val stamp: BasicFileAttributes) {
+        fun isCurrent(): Boolean {
+            if (!Files.isRegularFile(journal)) return false
+            val now = Files.readAttributes(journal, BasicFileAttributes::class.java)
+            return now.size() == stamp.size() &&
+                now.lastModifiedTime() == stamp.lastModifiedTime() &&
+                now.fileKey() == stamp.fileKey()
+        }
+    }
+
+    private fun snapshot(app: Context, runId: RunId): Snapshot? {
+        val journal = WatchStorage.journals(app).toPath().resolve("${runId.value}.journal")
+        val opened = synchronized(WatchStorage.lock) {
+            if (!Files.isRegularFile(journal)) return null
+            Files.readAttributes(journal, BasicFileAttributes::class.java) to
+                Files.newInputStream(journal)
+        }
+        // An open descriptor remains readable if an ack/delete removes the original meanwhile.
+        return opened.second.use { input ->
+            val file = Files.createTempFile(app.cacheDir.toPath(), "calibration-", ".snapshot")
+            try {
+                Files.copy(input, file, StandardCopyOption.REPLACE_EXISTING)
+                Snapshot(journal, file, opened.first)
+            } catch (e: IOException) {
+                Files.deleteIfExists(file)
+                throw e
             }
         }
     }

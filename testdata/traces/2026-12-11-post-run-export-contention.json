@@ -1,0 +1,15 @@
+{
+  "kind": "diagnostic-schedule",
+  "issue": 243,
+  "source": "Issue #243 excerpts from sensor-000185.log, sensor-000186.log and logcat.txt; no sensor samples attached",
+  "runId": "bbf82d63-9998-4181-ae27-683801200a1e",
+  "runDurationSeconds": 3041,
+  "events": [
+    {"at": "2026-12-11T08:00:55.653+01:00", "event": "RUNNING -> STOPPED"},
+    {"at": "2026-12-11T08:01:08.462+01:00", "event": "STOPPED -> IDLE (Save)"},
+    {"at": "2026-12-11T08:01:18.832+01:00", "event": "service destroyed"},
+    {"at": "2026-12-11T08:02:54.100+01:00", "event": "MainActivity stop timeout"},
+    {"at": "2026-12-11T08:04:53.189+01:00", "event": "FitOutbox.sync waited for runpro-calibration-advice storage monitor", "waitMillis": 144713},
+    {"at": "2026-12-11T08:06:47.662+01:00", "event": "PhoneSync delivered run, waiting 0"}
+  ]
+}

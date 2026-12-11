@@ -72,22 +72,24 @@ object PhoneSync {
     private fun pass(context: Context) {
         retry?.cancel(false)
         val needsRetry = try {
-            val outbox = outbox ?: FitOutbox(
-                WatchStorage.journals(context).toPath(),
-                WatchStorage.exports(context).toPath(),
-                utcOffsetSeconds = {
-                    TimeZone.getDefault().getOffset(System.currentTimeMillis()) /
-                        1000
-                },
-                storageLock = WatchStorage.lock
-            ).also { outbox = it }
-            val report = outbox.sync(DataLayerPhoneLink(context, watchdog))
-            Log.i(
-                TAG,
-                "delivered ${report.delivered}, waiting ${report.waiting}, phone reachable ${report.phoneReachable}"
-            )
-            report.problems.forEach { Log.w(TAG, it) }
-            report.needsRetry
+            withSyncWakeLock(context) {
+                val outbox = outbox ?: FitOutbox(
+                    WatchStorage.journals(context).toPath(),
+                    WatchStorage.exports(context).toPath(),
+                    utcOffsetSeconds = {
+                        TimeZone.getDefault().getOffset(System.currentTimeMillis()) /
+                            1000
+                    },
+                    storageLock = WatchStorage.lock
+                ).also { outbox = it }
+                val report = outbox.sync(DataLayerPhoneLink(context, watchdog))
+                Log.i(
+                    TAG,
+                    "delivered ${report.delivered}, waiting ${report.waiting}, phone reachable ${report.phoneReachable}"
+                )
+                report.problems.forEach { Log.w(TAG, it) }
+                report.needsRetry
+            }
         } catch (e: Exception) {
             // Play services missing or a storage error: the journals stay, try again later.
             Log.w(TAG, "sync pass failed", e)

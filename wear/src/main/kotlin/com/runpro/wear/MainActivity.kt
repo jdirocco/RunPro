@@ -449,7 +449,7 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent(this, SensorActivity::class.java))
         },
         openDiagnostics = { showingDiagnostics = true },
-        // Reviewed for GPS calibration suggestions (#220), then sent: the review requests the sync itself.
+        // Review GPS calibration suggestions (#220); sync starts before the analysis (#243).
         saveRun = { runId ->
             if (runId == null) {
                 PhoneSync.request(this)

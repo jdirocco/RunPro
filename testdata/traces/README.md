@@ -90,3 +90,11 @@ failure catalogue of `docs/RELIABILITY.md`. Field traces are never regenerated o
 whose recording was cut short is still readable: `Trace.truncated` is set and every complete
 record is kept.
 | `2026-12-01-stale-window-backup-dropped.jsonl.gz` | #145 | Galaxy Watch 5 Pro, 2026-12-01, full 52 min run (run 2 of #14) | Polar H10 from 50 s, Health Services batched up to 180 s late with the screen off, live fused location (skips about one second in four), 55 speed and 39 location round trips |
+
+## Diagnostic schedules
+
+`2026-12-11-post-run-export-contention.json` (#243) transcribes the issue's reported log times,
+run id/duration and 144.713 s monitor contention. It is a diagnostic schedule, **not a sensor trace**;
+the original journal/sensor samples were not attached. `WatchCalibrationAdviceTest` uses its run id
+and duration to construct synthetic GPS/footpod data, then latches reproduce a stalled analysis while
+sync completes. It does not sleep for the reported delay or claim synthetic samples were measured.
