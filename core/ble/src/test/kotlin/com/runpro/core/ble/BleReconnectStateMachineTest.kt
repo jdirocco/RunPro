@@ -357,6 +357,90 @@ class BleReconnectStateMachineTest {
         assertEquals(BleConnectionState.BACKOFF, rig.machine.state)
     }
 
+    @Test
+    fun `a sensor that subscribes but never notifies retries slowly after three silent sessions`() {
+        // #242: a Zwift RunPod connected, subscribed and stayed silent 93 times in 50 min, every 8-14 s.
+        val rig = Rig(listOf(RSC))
+        rig.machine.start(0)
+        val delays = mutableListOf<Long>()
+        repeat(6) {
+            rig.ready()
+            rig.advance(5_000)
+            assertEquals(BleConnectionState.RESUBSCRIBING, rig.machine.state)
+            rig.complete()
+            rig.advance(1_000)
+            assertEquals(BleConnectionState.BACKOFF, rig.machine.state)
+            val delay = rig.backoffDelay()
+            delays += delay
+            rig.advance(delay)
+            assertEquals(BleConnectionState.CONNECTING, rig.machine.state)
+        }
+        assertEquals(listOf(1_000L, 2_000L, 15_000L, 30_000L, 60_000L, 60_000L), delays)
+        assertTrue(rig.log.last { it.to == BleConnectionState.BACKOFF }.reason.contains("silent"))
+
+        // Connect timeouts of a silent sensor keep the slow pace instead of falling back to 8 s.
+        rig.complete(133)
+        assertEquals(60_000L, rig.backoffDelay())
+    }
+
+    @Test
+    fun `connect timeouts between silent sessions neither reset nor count as silence`() {
+        val rig = Rig(listOf(RSC))
+        rig.machine.start(0)
+        val delays = mutableListOf<Long>()
+        repeat(3) {
+            rig.ready()
+            rig.advance(5_000)
+            rig.complete()
+            rig.advance(1_000)
+            delays += rig.backoffDelay()
+            rig.advance(rig.backoffDelay())
+            rig.complete(133)
+            delays += rig.backoffDelay()
+            rig.advance(rig.backoffDelay())
+        }
+        assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L, 15_000L, 15_000L), delays)
+    }
+
+    @Test
+    fun `one notification ends the slow pace and a later dropout reconnects within ten seconds`() {
+        val rig = Rig(listOf(RSC))
+        rig.machine.start(0)
+        repeat(4) {
+            rig.ready()
+            rig.advance(5_000)
+            rig.complete()
+            rig.advance(1_000)
+            rig.advance(rig.backoffDelay())
+        }
+        rig.ready()
+        rig.machine.notification(rig.session, RSC, rig.now)
+        val droppedAt = rig.now
+        rig.machine.disconnected(rig.session, 133, rig.now)
+        assertEquals(1_000L, rig.backoffDelay())
+        rig.advance(1_000)
+        rig.ready()
+        rig.machine.notification(rig.session, RSC, rig.now)
+        assertTrue(rig.now - droppedAt < 10_000)
+    }
+
+    @Test
+    fun `a sensor that streamed then stalls twice keeps the fast schedule`() {
+        val rig = Rig()
+        rig.ready()
+        rig.machine.notification(rig.session, HR, rig.now)
+        val delays = mutableListOf<Long>()
+        repeat(2) {
+            rig.advance(5_000)
+            rig.complete()
+            rig.advance(1_000)
+            delays += rig.backoffDelay()
+            rig.advance(rig.backoffDelay())
+            rig.ready()
+        }
+        assertEquals(listOf(1_000L, 2_000L), delays)
+    }
+
     private class Rig(characteristics: List<UUID> = listOf(HR)) {
         val port = FakeGatt()
         val log = mutableListOf<BleTransition>()
@@ -374,6 +458,12 @@ class BleReconnectStateMachineTest {
             now += 10
             port.finish(request.id)
             machine.completed(request.id, status, now)
+        }
+
+        /** The delay of the backoff just entered, from its logged reason. */
+        fun backoffDelay(): Long {
+            check(machine.state == BleConnectionState.BACKOFF)
+            return log.last().reason.substringAfter("retry in ").substringBefore(" ms").toLong()
         }
 
         fun ready() {

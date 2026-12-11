@@ -65,10 +65,12 @@ data class BleLogLine(
  *
  * - measurement bytes are parsed and delivered as samples only while the link streams, from the
  *   current session ([BleSamples] drops what the model cannot hold);
- * - [SensorEvent.Connected] when streaming starts, [SensorEvent.Disconnected] (with the GATT status of
- *   a disconnect) when a streaming link closes. Neither is a recording command (R4);
- * - [CACHE_REFRESH_AFTER] consecutive sessions that fail before streaming refresh the platform GATT
- *   cache before the next discovery;
+ * - [SensorEvent.Connected] with the first sample of a session, [SensorEvent.Disconnected] (with the
+ *   GATT status of a disconnect) when such a session closes. Neither is a recording command (R4). A
+ *   session that subscribes but never delivers a sample reports neither: a paired sensor that is
+ *   reachable but silent must not raise a lost/back alert pair on every retry (#242);
+ * - [CACHE_REFRESH_AFTER] consecutive sessions that fail before streaming, or stream nothing, refresh
+ *   the platform GATT cache before the next discovery;
  * - discovery waits while the device is bonding, within its normal deadline;
  * - a session of a bonded device that drops before streaming with an authentication or encryption
  *   status ([STALE_BOND_STATUSES]) removes the bond once per link: the sensor has forgotten the keys
@@ -88,6 +90,7 @@ class BleSensorLink(
     private var now = Timestamp(0, 0)
     private var session = 0L
     private var connected = false
+    private var announced = false
     private var disconnectStatus: Int? = null
     private var setupFailures = 0
     private var held: GattRequest? = null
@@ -121,6 +124,7 @@ class BleSensorLink(
         now = time
         listener = null
         connected = false
+        announced = false
         rssi = null
         batteryPercent = null
         batteryRequestedSession = 0L
@@ -200,7 +204,16 @@ class BleSensorLink(
             is ParseResult.Parsed -> {
                 val measurement = result.value
                 if (measurement is BatteryLevel) batteryPercent = measurement.percent
-                BleSamples.from(measurement, now, sensor.source).forEach(target::onSample)
+                val samples = BleSamples.from(measurement, now, sensor.source)
+                if (samples.isNotEmpty() && !announced) {
+                    // The first sample of a session: the sensor really streams (#242).
+                    announced = true
+                    setupFailures = 0
+                    if (streamed) reconnects++
+                    streamed = true
+                    target.onEvent(SensorEvent.Connected(now, sensor.source))
+                }
+                samples.forEach(target::onSample)
             }
 
             is ParseResult.Malformed -> if (malformed++ < MALFORMED_LOG_LIMIT) {
@@ -218,14 +231,10 @@ class BleSensorLink(
         when {
             change.to == BleConnectionState.STREAMING && !connected -> {
                 connected = true
-                setupFailures = 0
                 malformed = 0
                 rssiRequestedAt = nowMillis
                 batteryRequestedSession = change.sessionId
                 batteryRequestedAt = nowMillis
-                if (streamed) reconnects++
-                streamed = true
-                target?.onEvent(SensorEvent.Connected(now, sensor.source))
                 port.readBatteryQuietly(change.sessionId)
             }
 
@@ -233,11 +242,18 @@ class BleSensorLink(
                 change.from == BleConnectionState.CLOSING -> Unit
 
             connected -> {
+                val reported = announced
                 connected = false
+                announced = false
                 rssi = null
                 batteryPercent = null
-                drops++
-                target?.onEvent(SensorEvent.Disconnected(now, sensor.source, disconnectStatus))
+                if (reported) {
+                    drops++
+                    target?.onEvent(SensorEvent.Disconnected(now, sensor.source, disconnectStatus))
+                } else if (target != null) {
+                    // Subscribed but silent (#242): no event, and a candidate for a cache refresh.
+                    setupFailures++
+                }
             }
 
             target != null -> {

@@ -9,7 +9,8 @@ import java.util.UUID
  *
  * [characteristics] are required periodic measurement notifications, not optional battery readings.
  * Each has a five-second watchdog. Resubscription must restore actual data, not just successful CCCD
- * writes. This class never pauses/stops a run, owns no thread, and does not parse or retain payloads.
+ * writes. A sensor whose sessions keep subscribing without ever notifying retries slowly (#242). This
+ * class never pauses/stops a run, owns no thread, and does not parse or retain payloads.
  */
 // Keep the lifecycle and its transition helpers together; the operation queue is separate.
 @Suppress("TooManyFunctions")
@@ -28,6 +29,9 @@ class BleConnectionStateMachine(
     private var wanted = false
     private var retry = 0
     private var deadline = 0L
+    private var subscribedOnce = false
+    private var sessionData = false
+    private var silentSessions = 0
 
     var state = BleConnectionState.IDLE
         private set
@@ -37,6 +41,7 @@ class BleConnectionStateMachine(
         if (wanted) return
         wanted = true
         retry = 0
+        silentSessions = 0
         if (state == BleConnectionState.IDLE) connect(autoConnect = false)
     }
 
@@ -87,6 +92,8 @@ class BleConnectionStateMachine(
         }
         lastData[characteristic] = now
         received += characteristic
+        sessionData = true
+        silentSessions = 0
         if (received.containsAll(characteristics)) {
             retry = 0
             if (state == BleConnectionState.RESUBSCRIBING && queue.isEmpty) {
@@ -121,6 +128,8 @@ class BleConnectionStateMachine(
         check(!hasSession)
         session++
         hasSession = true
+        subscribedOnce = false
+        sessionData = false
         transition(BleConnectionState.CONNECTING, "connect autoConnect=$autoConnect")
         queue.add(session, GattOperation.CONNECT, autoConnect = autoConnect)
         dispatch()
@@ -149,6 +158,7 @@ class BleConnectionStateMachine(
 
     private fun subscribed() {
         if (state == BleConnectionState.SUBSCRIBING) {
+            subscribedOnce = true
             lastData.clear()
             characteristics.forEach { lastData[it] = now }
             received.clear()
@@ -189,11 +199,24 @@ class BleConnectionStateMachine(
         hasSession = false
         lastData.clear()
         received.clear()
+        if (subscribedOnce && !sessionData) silentSessions++
+        subscribedOnce = false
         if (wanted) {
-            val delay = BACKOFF_MILLIS[retry.coerceAtMost(BACKOFF_MILLIS.lastIndex)]
+            val fast = BACKOFF_MILLIS[retry.coerceAtMost(BACKOFF_MILLIS.lastIndex)]
             retry = (retry + 1).coerceAtMost(BACKOFF_MILLIS.lastIndex)
-            deadline = now + delay
-            transition(BleConnectionState.BACKOFF, "retry in $delay ms")
+            val slow = silentSessions - SILENT_SESSIONS_BEFORE_SLOW
+            if (slow >= 0) {
+                val step = slow.coerceAtMost(SILENT_BACKOFF_MILLIS.lastIndex)
+                val delay = SILENT_BACKOFF_MILLIS[step]
+                deadline = now + delay
+                transition(
+                    BleConnectionState.BACKOFF,
+                    "retry in $delay ms after $silentSessions silent sessions"
+                )
+            } else {
+                deadline = now + fast
+                transition(BleConnectionState.BACKOFF, "retry in $fast ms")
+            }
         } else {
             transition(BleConnectionState.IDLE, "closed")
         }
@@ -217,5 +240,13 @@ class BleConnectionStateMachine(
 
         // Eight seconds keeps retries below R8's ten-second target; never a ten-second sleep.
         val BACKOFF_MILLIS = listOf(1_000L, 2_000L, 4_000L, 8_000L)
+
+        /**
+         * Consecutive sessions that subscribed but closed without a single notification after which
+         * the sensor is treated as silent (#242, ADR 0041): it is reachable but sends nothing, so
+         * reconnecting every 8 s only spends the radio. Any notification returns to [BACKOFF_MILLIS].
+         */
+        const val SILENT_SESSIONS_BEFORE_SLOW = 3
+        val SILENT_BACKOFF_MILLIS = listOf(15_000L, 30_000L, 60_000L)
     }
 }
