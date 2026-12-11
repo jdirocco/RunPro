@@ -191,7 +191,8 @@ internal fun RunScreen(
     state: RunState,
     actions: SetupActions,
     screens: DataScreens,
-    askToStop: () -> Unit
+    askToStop: () -> Unit,
+    keepScreenOn: Boolean = false
 ) {
     val paused = state.phase == RunPhase.PAUSED
     var controlsOpen by rememberSaveable(state.run?.id?.value.orEmpty()) { mutableStateOf(false) }
@@ -213,17 +214,7 @@ internal fun RunScreen(
                     size = BannerSize.COMPACT
                 )
             }
-            state.laps.lastOrNull()?.let { lap ->
-                Text(
-                    text = stringResource(
-                        R.string.run_lap,
-                        lap.lap.index + 1,
-                        clock(lap.totals.timer)
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = RunProTheme.palette.labelMuted
-                )
-            }
+            LastLapLabel(state)
             DataPage(
                 state = state,
                 screens = screens,
@@ -247,6 +238,7 @@ internal fun RunScreen(
                 },
                 nextStep = state.workout?.completed == false,
                 alertsMuted = state.alertsMuted,
+                keepScreenOn = keepScreenOn,
                 close = { controlsOpen = false }
             )
         }

@@ -267,6 +267,7 @@
     <string name="run_controls_cancel">Annulla</string>
     <string name="run_mute_alerts">Disattiva avvisi</string>
     <string name="run_unmute_alerts">Attiva avvisi</string>
+    <string name="run_keep_screen_on">Tieni schermo acceso</string>
 
     <string name="settings_lthr">FC soglia: %1$s</string>
     <string name="settings_threshold_pace">Passo soglia: %1$s</string>

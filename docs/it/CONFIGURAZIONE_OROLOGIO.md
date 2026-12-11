@@ -229,7 +229,10 @@ dopo il tocco il pannello si chiude e torni alla pagina dati da cui l'avevi aper
 e **Disattiva avvisi** a sinistra. Al centro **Annulla** chiude soltanto il pannello e torna alla stessa
 pagina: non ferma né elimina mai la corsa. Puoi chiuderlo anche con uno swipe verso il basso,
 toccando la maniglia in alto o con Indietro. **Diagnostica** resta raggiungibile dal pulsante tondo a
-destra della maniglia in alto. Stop chiede conferma in un cerchio diviso a metà: **Continua a correre**
+destra della maniglia in alto. Il pulsante tondo a sinistra della maniglia (icona a sole) attiva o spegne
+**Tieni schermo acceso** senza fermare la corsa e senza chiudere il pannello: acceso è colorato, spento è
+grigio. La scelta vale subito, resta salvata in **Impostazioni** per le corse successive e non cambia
+nulla della registrazione. Stop chiede conferma in un cerchio diviso a metà: **Continua a correre**
 sopra, **Ferma e salva** sotto; la corsa si ferma solo con **Ferma e salva**. Alla fine il riepilogo mostra i totali e **Salvata**; se mostra
 **Non salvata**, apri una issue **Field report**.
 
@@ -567,7 +570,8 @@ quadrante (Ongoing Activity) riporta subito alla corsa; se vuoi ritrovare dirett
 che riattivi lo schermo senza accendere Always On Display, imposta **Impostazioni → Display → Mostra
 ultima app → Entro 1 ora** (in inglese **Settings → Display → Show last app → Within 1 hour**), attiva
 **Impostazioni → Display → Always On Display**, oppure attiva **Impostazioni → Tieni schermo acceso** in
-RunPro (consuma più batteria).
+RunPro (consuma più batteria). Puoi cambiarlo anche durante la corsa dal pulsante a sole a sinistra della
+maniglia in alto nel pannello dei comandi.
 
 **Riquadro (tile) "Avvia una corsa".** Aggiungilo dal quadrante: scorri a destra fino in fondo, tocca
 **+** e scegli **Avvia una corsa** di RunPro. Senza corsa mostra **Preparati**: un tocco apre RunPro e

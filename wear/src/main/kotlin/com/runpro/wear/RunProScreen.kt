@@ -114,7 +114,14 @@ fun RunProScreen(
                         keepRunning = { confirmingStop = false }
                     )
                 } else {
-                    RunScreen(state, actions, screens, askToStop = { confirmingStop = true })
+                    RunScreen(
+                        state,
+                        actions,
+                        screens,
+                        askToStop = { confirmingStop = true },
+                        // The saved setting, not the run's copy: it can change mid-run (#251).
+                        keepScreenOn = setup.workoutSettings.runSettings.keepScreenOn
+                    )
                 }
 
                 RunPhase.STOPPED -> StoppedHost(

@@ -199,7 +199,7 @@ class MainActivity : ComponentActivity() {
         // Runs waiting for the phone are sent again whenever the app opens (#30).
         PhoneSync.request(this)
         setContent {
-            KeepScreenOnEffect(runState)
+            KeepScreenOnEffect(runState, workoutSettings.runSettings.keepScreenOn)
             // The interactive screens keep their saved state (data page, stop confirmation) across ambient.
             val saved = rememberSaveableStateHolder()
             val display = ambient
@@ -290,11 +290,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * The saved setting, not the run's copy, so the controls' toggle applies at once mid-run (#251); the flag
+     * still clears outside warm-up and run.
+     */
     @Composable
-    private fun KeepScreenOnEffect(stateFlow: StateFlow<RunState>) {
+    private fun KeepScreenOnEffect(stateFlow: StateFlow<RunState>, enabled: Boolean) {
         val currentRun by stateFlow.collectAsState()
-        val keepScreenOn = ServiceStartPolicy.needsForeground(currentRun.phase) &&
-            currentRun.workoutSettings.runSettings.keepScreenOn
+        val keepScreenOn = ServiceStartPolicy.needsForeground(currentRun.phase) && enabled
         DisposableEffect(keepScreenOn) {
             if (keepScreenOn) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -453,6 +456,7 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent(this, SensorActivity::class.java))
         },
         openDiagnostics = { showingDiagnostics = true },
+        toggleKeepScreenOn = ::toggleKeepScreenOn,
         // Review GPS calibration suggestions (#220); sync starts before the analysis (#243).
         saveRun = { runId ->
             history.refreshPendingExports()
@@ -480,6 +484,18 @@ class MainActivity : ComponentActivity() {
         )
         WorkoutPreferences.save(this, workoutSettings)
         send(ServiceCommand.CONFIGURE)
+    }
+
+    /**
+     * The run controls' toggle (#251): saved as the setting and applied to the window at once. Display only:
+     * no command is sent, so the run, its journal and its copy of the settings stay unchanged (R1, R2, R6).
+     */
+    private fun toggleKeepScreenOn() {
+        val runSettings = workoutSettings.runSettings
+        workoutSettings = workoutSettings.copy(
+            runSettings = runSettings.copy(keepScreenOn = !runSettings.keepScreenOn)
+        )
+        WorkoutPreferences.save(this, workoutSettings)
     }
 
     /** The workout of the next run; the service copies the saved settings into the run at the start. */
@@ -603,6 +619,8 @@ class SetupActions(
     val openSensors: () -> Unit = {},
     val openDataScreens: () -> Unit = {},
     val openDiagnostics: () -> Unit = {},
+    /** The run controls' Keep screen on toggle (#251): display only, never a service command. */
+    val toggleKeepScreenOn: () -> Unit = {},
     val refreshWorkouts: () -> Unit = {},
     val deleteWorkout: (String) -> Unit = {},
     /** Save: the stopped run (null if unknown) is reviewed for calibration suggestions (#220), then sent. */

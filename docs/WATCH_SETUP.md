@@ -139,7 +139,8 @@ chip on the watch face brings RunPro back, but to return directly to RunPro on e
 - Enable **Settings → Display → Always On Display** so RunPro stays visible in low-power ambient mode
   during a run, or
 - Enable RunPro's **Settings → Keep screen on** (`FLAG_KEEP_SCREEN_ON`) during warm-up and active runs
-  (uses more battery).
+  (uses more battery). During a run the same setting toggles from the sun button left of the top handle
+  in the run controls (#251).
 
 ## Emulator test (Health Services, issue #11)
 

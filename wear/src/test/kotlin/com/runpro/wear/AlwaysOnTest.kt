@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -362,6 +363,59 @@ class AlwaysOnTest {
             scenario.onActivity {
                 assertFalse(hasKeepScreenOn(it))
             }
+        }
+    }
+
+    @Test
+    fun `controls toggle keep screen on mid-run without touching the recording`() {
+        WorkoutPreferences.save(
+            app,
+            WorkoutSettings(runSettings = RunSettings(keepScreenOn = false))
+        )
+        val service = service()
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        await("running") { service.binder().state.value.phase == RunPhase.RUNNING }
+        val run = service.binder().state.value.run
+        bindTo(service)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.waitForIdle()
+            scenario.onActivity { assertFalse(hasKeepScreenOn(it)) }
+
+            compose.onNodeWithTag("open-controls").performClick()
+            compose.onNodeWithTag("control-keep-screen-on").performClick()
+            compose.waitForIdle()
+            scenario.onActivity { assertTrue(hasKeepScreenOn(it)) }
+            assertTrue(WorkoutPreferences.load(app).runSettings.keepScreenOn)
+            compose.onNodeWithTag("run-controls-overlay").assertIsDisplayed()
+
+            service.onStartCommand(RecordingService.intent(app, ServiceCommand.PAUSE), 0, 2)
+            await("paused") { service.binder().state.value.phase == RunPhase.PAUSED }
+            compose.waitForIdle()
+            scenario.onActivity { assertTrue(hasKeepScreenOn(it)) }
+
+            compose.onNodeWithTag("control-keep-screen-on").performClick()
+            compose.waitForIdle()
+            scenario.onActivity { assertFalse(hasKeepScreenOn(it)) }
+            assertFalse(WorkoutPreferences.load(app).runSettings.keepScreenOn)
+
+            compose.onNodeWithTag("control-keep-screen-on").performClick()
+            compose.waitForIdle()
+            scenario.onActivity { assertTrue(hasKeepScreenOn(it)) }
+
+            // Display only (R1, R2, R6): same run, only its start and the pause, its copy of the settings unchanged.
+            val state = service.binder().state.value
+            assertEquals(run?.id, state.run?.id)
+            assertEquals(
+                listOf("Started", "Paused"),
+                state.run?.events?.map { it::class.simpleName }
+            )
+            assertEquals(RunPhase.PAUSED, state.phase)
+            assertFalse(state.workoutSettings.runSettings.keepScreenOn)
+
+            service.onStartCommand(RecordingService.intent(app, ServiceCommand.STOP), 0, 3)
+            await("stopped") { service.binder().state.value.phase == RunPhase.STOPPED }
+            compose.waitForIdle()
+            scenario.onActivity { assertFalse(hasKeepScreenOn(it)) }
         }
     }
 

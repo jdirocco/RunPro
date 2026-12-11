@@ -446,7 +446,10 @@ display. `RadialButtons` draws 2–4 equal wedges on one canvas (first wedge cen
 clockwise) with an optional centre hole; `wedgeAt` maps a tap to its wedge and is unit tested. Home is
 four wedges (Workouts, Sensors, History, Settings) around **Free run** (#153); the run controls are four
 fixed wedges (Pause/Resume top, Stop right, Lap/Next step bottom, Mute alerts left) around **Cancel**
-(#204). Cancel only dismisses the overlay; Diagnostics is beside the top dismiss handle. Open controls
+(#204). Cancel only dismisses the overlay; Diagnostics is beside the top dismiss handle, mirrored on
+the left by Keep screen on (#251): a display-only toggle of the saved `RunSettings.keepScreenOn` that
+`MainActivity` applies to `FLAG_KEEP_SCREEN_ON` at once and never sends to the service (the run keeps
+its own copy of the settings). Open controls
 from any run page by swiping up; dismiss by Cancel, handle, swipe down or Back. The
 stop confirmation is two halves. `MainActivity` turns off system swipe-to-dismiss
 (`Theme.RunPro.Pager`), so horizontal page swipes never close the app; the back button closes the open

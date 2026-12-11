@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -33,6 +34,7 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.runpro.core.recording.RunState
 import com.runpro.wear.theme.RunProSpacing
 import com.runpro.wear.theme.RunProTheme
 
@@ -269,3 +271,14 @@ private const val CONTROL_ICON_SIZE = 18
 internal const val COMPACT_BUTTON_HEIGHT = 40
 private const val DENSE_BANNER_VERTICAL_PADDING = 2
 private const val DENSE_BANNER_MAX_LINES = 2
+
+/** The last finished lap and its time, under the run's status banners. */
+@Composable
+internal fun LastLapLabel(state: RunState) {
+    val lap = state.laps.lastOrNull() ?: return
+    Text(
+        text = stringResource(R.string.run_lap, lap.lap.index + 1, clock(lap.totals.timer)),
+        style = MaterialTheme.typography.labelMedium,
+        color = RunProTheme.palette.labelMuted
+    )
+}
