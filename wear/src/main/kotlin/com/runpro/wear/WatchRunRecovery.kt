@@ -10,10 +10,13 @@ import androidx.core.content.edit
 import com.runpro.core.model.RunId
 import com.runpro.core.recording.JournalRecovery
 import com.runpro.core.recording.RecordingSession
+import com.runpro.core.recording.RecoveryEstimate
 import com.runpro.core.recording.RecoveryMode
+import com.runpro.core.recording.RestoreProgress
 import com.runpro.core.recording.RunState
 import com.runpro.wear.sync.WatchStorage
 import java.io.IOException
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
@@ -22,13 +25,19 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 
-/** Startup UI state. While blocked no command may create a competing run. */
+/**
+ * Startup UI state. While blocked no command may create a competing run. While [restoring], [progress] (0..1)
+ * and [remainingSeconds] say how far the restore has got and roughly how long it still takes (#250).
+ */
 internal data class RunRecoveryState(
     val checking: Boolean = false,
     val pending: Boolean = false,
     val restoring: Boolean = false,
-    val problem: String? = null
+    val problem: String? = null,
+    val progress: Float? = null,
+    val remainingSeconds: Long? = null
 ) {
     val blocked: Boolean get() = checking || pending || restoring || problem != null
 
@@ -51,6 +60,12 @@ internal class WatchRunRecovery(
     private val view = MutableStateFlow(RunRecoveryState())
     val state: StateFlow<RunRecoveryState> = view
     private var selected: Path? = null
+    private val shownPercent = AtomicInteger()
+
+    // Written on the main thread before the restore is submitted to the engine, read there.
+    @Volatile private var selectedBytes = 0L
+
+    @Volatile private var restoreStartedAt = 0L
     private var whenReady: (() -> Unit)? = null
     private var sticky = false
     private var closed = false
@@ -73,7 +88,7 @@ internal class WatchRunRecovery(
         if (closed || view.value.restoring || view.value.problem != null) return
         val known = if (view.value.checking) null else scanner.known()
         if (known != null) {
-            settle(known.candidate, automaticallyResume, ready, resume)
+            settle(known, automaticallyResume, ready, resume)
             return
         }
         sticky = sticky || automaticallyResume
@@ -86,7 +101,7 @@ internal class WatchRunRecovery(
         scanner.scan(main) { result ->
             if (closed) return@scan
             result.fold(
-                onSuccess = { settle(it.candidate, sticky, whenReady, resume) },
+                onSuccess = { settle(it, sticky, whenReady, resume) },
                 onFailure = { error ->
                     failed(error)
                     onScanFailure(error)
@@ -98,7 +113,7 @@ internal class WatchRunRecovery(
 
     /** Main thread: publishes a scan result to this service and runs its pending side effects once. */
     private fun settle(
-        candidate: Path?,
+        found: ScanResult,
         automaticallyResume: Boolean,
         ready: (() -> Unit)?,
         resume: (Boolean) -> Unit
@@ -106,7 +121,9 @@ internal class WatchRunRecovery(
         val effects = scanner.takeEffects()
         if (effects.sync) requestSync()
         if (effects.finishExercise) finishExercise()
+        val candidate = found.candidate
         selected = candidate
+        selectedBytes = found.bytes
         view.value = RunRecoveryState(pending = candidate != null)
         if (candidate == null) {
             ready?.invoke()
@@ -118,8 +135,39 @@ internal class WatchRunRecovery(
     /** Main thread: reserves the selected file against duplicate taps or sticky/bind races. */
     fun choose(): Path? {
         if (!state.value.pending || state.value.restoring) return null
-        view.value = RunRecoveryState(restoring = true)
+        restoreStartedAt = SystemClock.elapsedRealtime()
+        shownPercent.set(0)
+        view.value = RunRecoveryState(
+            restoring = true,
+            progress = 0f,
+            remainingSeconds = RecoveryEstimate.totalSeconds(selectedBytes)
+        )
         return selected?.also(scanner::claim)
+    }
+
+    /**
+     * Engine thread, while [JournalRecovery.restore] reads the chosen journal: publishes at most one state per
+     * whole percent, so a long restore makes at most a hundred screen updates and no work per record (R6).
+     */
+    val progress = RestoreProgress { fraction ->
+        val percent = (fraction * PERCENT).toInt().coerceIn(0, PERCENT)
+        if (percent > shownPercent.getAndAccumulate(percent, ::maxOf)) {
+            val remaining = RecoveryEstimate.remainingSeconds(
+                selectedBytes,
+                fraction,
+                SystemClock.elapsedRealtime() - restoreStartedAt
+            )
+            view.update {
+                if (it.restoring) {
+                    it.copy(
+                        progress = percent / PERCENT.toFloat(),
+                        remainingSeconds = remaining
+                    )
+                } else {
+                    it
+                }
+            }
+        }
     }
 
     /** Engine thread, called only after the session has been restored (and SAVE has synced/closed). */
@@ -139,6 +187,7 @@ internal class WatchRunRecovery(
 
     companion object {
         private const val TAG = "RunRecovery"
+        private const val PERCENT = 100
     }
 }
 
@@ -148,8 +197,8 @@ internal data class ScanEffects(val sync: Boolean = false, val finishExercise: B
         ScanEffects(sync || other.sync, finishExercise || other.finishExercise)
 }
 
-/** The resumable same-boot journal found by the last scan, if any. */
-internal data class ScanResult(val candidate: Path?)
+/** The resumable same-boot journal found by the last scan, if any, and its size for the time estimate (#250). */
+internal data class ScanResult(val candidate: Path?, val bytes: Long = 0)
 
 /**
  * Process-scoped journal scan (#212). Services come and go with every screen-off after a run; the scan must not.
@@ -277,7 +326,9 @@ internal class RecoveryScanner private constructor(private val app: Context) {
         }.toSet()
         val obsolete = markers.all.keys.filter { it !in retainedMarkers && it !in allocated }
         markers.edit { obsolete.forEach(::remove) }
-        return ScanResult(resumable) to ScanEffects(
+        // The size only feeds the time estimate: a failed stat must not block the recovery itself.
+        val bytes = resumable?.let { runCatching { Files.size(it) }.getOrDefault(0L) } ?: 0L
+        return ScanResult(resumable, bytes) to ScanEffects(
             sync = saved.isNotEmpty(),
             finishExercise = resumable == null && scan.pending.isNotEmpty()
         )

@@ -430,7 +430,9 @@
     <string name="recovery_resume">Resume run</string>
     <string name="recovery_save">Save and finish</string>
     <string name="recovery_checking">Checking saved runs…</string>
-    <string name="recovery_restoring">Restoring your run…</string>
+    <string name="recovery_restoring">Restoring your run. A long run can take a few minutes.</string>
+    <string name="recovery_time_left">%1$d%% · about %2$d min left</string>
+    <string name="recovery_time_left_short">%1$d%% · less than a minute left</string>
     <string name="recovery_failed">Recovery failed. Your journal is retained. Reopen RunPro to retry.</string>
     <!-- Indoor calibration (#219) -->
     <string name="stop_calibrate">Calibrate &amp; save</string>

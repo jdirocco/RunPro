@@ -381,8 +381,12 @@ class RecordingService : Service() {
         if (!fromBackground) startService(Intent(this, RecordingService::class.java))
         engine.restore {
             try {
-                JournalRecovery.restore(file, mode, clock = SystemClock::elapsedRealtimeNanos)
-                    .also { recovery.restored() }
+                JournalRecovery.restore(
+                    file,
+                    mode,
+                    clock = SystemClock::elapsedRealtimeNanos,
+                    progress = recovery.progress
+                ).also { recovery.restored() }
             } catch (error: Exception) {
                 recovery.failed(error)
                 main.post { leave() }
