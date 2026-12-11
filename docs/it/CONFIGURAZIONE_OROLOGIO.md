@@ -555,7 +555,8 @@ La prova per il consumo di batteria e le corse di riferimento è F10 in `docs/FI
 **Impostazioni → Display → Always On Display**. Durante la preparazione e la corsa RunPro resta allora
 sullo schermo in modalità a basso consumo: sfondo nero (anche quando è attivo il tema **Chiaro**),
 nessun pulsante, tempo in ore e minuti (h:min,
-senza secondi), distanza, passo attuale e battito. Lo schermo si aggiorna al massimo ogni 10 secondi
+senza secondi), distanza e battito in caratteri grandi (il passo attuale è solo nella schermata normale).
+Lo schermo si aggiorna al massimo ogni 15 secondi
 (subito per pausa, giro e avvisi di batteria o memoria); il contenuto si sposta di pochi pixel ogni
 minuto per non segnare lo schermo. Tocca o alza il polso per tornare alla schermata normale, sulla stessa
 pagina dati. Fuori da una corsa RunPro lascia lo schermo al quadrante. Durante la corsa l'icona di RunPro

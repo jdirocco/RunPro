@@ -50,7 +50,11 @@ class AmbientRefresh(val interval: Duration = DEFAULT_INTERVAL) {
             previous.resources.lowStorage != next.resources.lowStorage
 
     companion object {
-        val DEFAULT_INTERVAL: Duration = 10.seconds
+        /**
+         * At most 4 redraws a minute (#252): HR and distance stay timely while the AMOLED and the CPU sleep
+         * longer than at 10 s, within the < 8 %/h budget of ADR 0022.
+         */
+        val DEFAULT_INTERVAL: Duration = 15.seconds
 
         /**
          * A warm-up, a run or its post-run summary keeps RunPro on the always-on screen; otherwise the watch face
