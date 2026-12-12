@@ -20,7 +20,7 @@ Commands:
   check               run the local quality gate (ADR numbering check + ./gradlew check)
   pr                  push the branch and open a PR that closes the issue
   handoff "<text>"    append a handoff note to docs/HANDOFF.md
-  install [SERIAL]    build and install :wear on one watch (default: ANDROID_SERIAL or sole device)
+  install [SERIAL] [--force]  build and install :wear on one watch; refuse during a run unless forced
   sync                create labels, milestones, issues from plan/backlog.md, add them to the Project
 """
 import json
@@ -1159,9 +1159,45 @@ def cmd_handoff(args):
     print("handoff appended to docs/HANDOFF.md")
 
 
+def check_install_run(adb):
+    """Read both run signals without launching or changing the watch app."""
+    package = "com.runpro.wear"
+    result = subprocess.run(adb + ["shell", "run-as", package, "ls", "-1", "files/journals"],
+                            cwd=ROOT, text=True, capture_output=True)
+    journals = result.stdout.strip() if result.returncode == 0 else ""
+    if result.returncode != 0:
+        error = (result.stderr + result.stdout).strip()
+        # A first install has no package/directory; release builds deny run-as. In those
+        # cases the foreground-service check is still available. Other errors fail closed.
+        expected = (f"run-as: unknown package: {package}", f"run-as: package not debuggable: {package}")
+        missing_directory = "files/journals" in error and "No such file or directory" in error
+        if not (any(message in error for message in expected) or missing_directory):
+            sys.exit(f"Cannot check watch journals: {error or 'no diagnostic output'}. "
+                     "Reconnect and retry, or use --force to override the run check.")
+        if not missing_directory:
+            print(f"Journal check unavailable ({error}); checking RecordingService.", flush=True)
+    services = sh(adb + ["shell", "dumpsys", "activity", "services", package])
+    if re.search(r"Permission Denial|DUMP TIMEOUT|Error dumping|Can't find service", services, re.IGNORECASE):
+        sys.exit(f"Cannot check watch RecordingService: {services}. Retry or use --force to override the run check.")
+    # Foreground state must belong to this ServiceRecord, not another app service.
+    records = re.split(r"(?m)^\s*\* ServiceRecord\{", services)[1:]
+    foreground = any(re.search(r"[/.]RecordingService\b", record.splitlines()[0])
+                     and re.search(r"\bisForeground=true\b", record) for record in records)
+    reasons = []
+    if journals:
+        reasons.append("journals/run id(s): " + ", ".join(journals.splitlines()))
+    if foreground:
+        reasons.append("RecordingService is running in the foreground")
+    if reasons:
+        sys.exit("Refusing to install: " + "; ".join(reasons) + ". Please stop or save the run first. "
+                 "Retained journals also block installation; --force overrides this check and can kill a run.")
+
+
 def cmd_install(args):
-    if len(args) > 1:
-        sys.exit("usage: ./rp install [SERIAL] (or set ANDROID_SERIAL)")
+    force = "--force" in args
+    serials = [arg for arg in args if arg != "--force"]
+    if len(serials) > 1 or any(arg.startswith("-") for arg in serials) or args.count("--force") > 1:
+        sys.exit("usage: ./rp install [SERIAL] [--force] (or set ANDROID_SERIAL)")
     if not os.path.exists(os.path.join(ROOT, "gradlew")):
         sys.exit("No Gradle project yet.")
     setup = "See docs/WATCH_SETUP.md."
@@ -1178,7 +1214,7 @@ def cmd_install(args):
         match = re.match(r"^(.+?)\s+(device|offline|unauthorized|authorizing|recovery|sideload|bootloader|host|no permissions)(?:\s|$)", line)
         if match:
             devices[match.group(1)] = match.group(2)
-    serial = args[0] if args else os.environ.get("ANDROID_SERIAL")
+    serial = serials[0] if serials else os.environ.get("ANDROID_SERIAL")
     if not serial:
         if not devices:
             sys.exit(f"No ADB devices found. Pair and connect the watch over Wi-Fi first. {setup}")
@@ -1194,6 +1230,10 @@ def cmd_install(args):
     if "watch" not in characteristics.split(","):
         sys.exit(f"ADB device {serial} does not identify as a watch. Select the Wear OS device. {setup}")
 
+    if force:
+        print("WARNING: --force bypasses the run check; installing can kill an active recording.", flush=True)
+    else:
+        check_install_run(adb)
     print(f"Building :wear for {serial}...", flush=True)
     r = subprocess.run(["./gradlew", ":wear:assembleDebug"], cwd=ROOT)
     if r.returncode != 0:
@@ -1201,8 +1241,18 @@ def cmd_install(args):
     apk = os.path.join(ROOT, "wear", "build", "outputs", "apk", "debug", "wear-debug.apk")
     if not os.path.isfile(apk):
         sys.exit(f"Wear debug APK not found after build: {apk}")
+    if not force:
+        check_install_run(adb)  # A run may have started while Gradle was building.
     print(f"Installing {apk} on {serial}...", flush=True)
     r = subprocess.run(adb + ["install", "-r", apk], cwd=ROOT)
+    if r.returncode != 0:
+        sys.exit(r.returncode)
+    result = subprocess.run(adb + ["shell", "dumpsys", "package", "com.runpro.wear"],
+                            cwd=ROOT, text=True, capture_output=True)
+    update = re.search(r"(?m)^\s*lastUpdateTime=.+$", result.stdout) if result.returncode == 0 else None
+    print(f"Installed on {serial}: {update.group(0).strip()}" if update else
+          f"Installed on {serial}; lastUpdateTime unavailable (package query failed or timestamp missing).",
+          flush=True)
     sys.exit(r.returncode)
 
 

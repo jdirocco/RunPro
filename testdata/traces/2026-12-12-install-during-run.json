@@ -1,0 +1,10 @@
+{
+  "kind": "diagnostic-schedule",
+  "issue": 261,
+  "source": "Issue #261 reports the start time and a package update 37 seconds later. No raw log, journal or run id was attached. The journal listing below is synthetic, not captured from the watch.",
+  "events": [
+    {"at": "2026-12-12T13:46:36+01:00", "event": "run started while rp install was still finishing"},
+    {"at": "2026-12-12T13:47:13+01:00", "event": "PACKAGE UPDATED / installPackageLI killed recording; recovery lost 0 records as reported by owner"}
+  ],
+  "syntheticJournalListing": "started-during-build.journal\n"
+}

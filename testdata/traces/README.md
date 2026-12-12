@@ -94,6 +94,11 @@ record is kept.
 
 ## Diagnostic schedules
 
+`2026-12-12-install-during-run.json` (#261) records the reported run start and package update 37 s
+later. No raw log or run id was attached; its journal listing is explicitly synthetic.
+`InstallTest.test_run_started_during_build_is_caught_before_install` models the journal appearing
+while Gradle builds, then verifies installation is refused without sleeping or touching a watch.
+
 `2026-12-11-post-run-export-contention.json` (#243) transcribes the issue's reported log times,
 run id/duration and 144.713 s monitor contention. It is a diagnostic schedule, **not a sensor trace**;
 the original journal/sensor samples were not attached. `WatchCalibrationAdviceTest` uses its run id

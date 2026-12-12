@@ -384,7 +384,7 @@ $ ./rp handoff "Journal writer done, reader missing corrupt-tail test. Next: CRC
 
 Appends a dated entry to `docs/HANDOFF.md` with the current branch.
 
-### `./rp install [SERIAL]`: put the build on the watch
+### `./rp install [SERIAL] [--force]`: put the build on the watch
 
 Follow [WATCH_SETUP.md](WATCH_SETUP.md) to enable developer options, pair, and connect the Galaxy Watch
 5 Pro over Wi-Fi ADB. Put SDK `platform-tools` on `PATH`. Once connected:
@@ -398,7 +398,20 @@ ANDROID_SERIAL=192.0.2.10:39517 ./rp install   # select the watch when a phone i
 Use your watch's serial from `adb devices -l` in place of the example. The command rejects ambiguous,
 offline, unauthorized and non-watch targets before building. It builds `:wear:assembleDebug` and installs
 `wear/build/outputs/apk/debug/wear-debug.apk` with `adb -s SERIAL install -r`, retaining app data.
-Finish any active workout before installing. Confirm `Success` and open RunPro on the watch; the
+Before building and again immediately before `adb install -r`, it checks `files/journals` with `run-as`
+(debug builds) and the foreground state of `RecordingService` with `dumpsys activity services`.
+Any journal or a foreground recorder blocks installation with the journal/run ids and the message
+"stop or save the run first". Saved journals retained for phone sync also block it. A missing package
+or journal directory permits a first install; when the installed package is not debuggable, it uses
+the service check. Unexpected query failures stop the command.
+
+Finish and save the workout first. If you deliberately need to override the check, use
+`./rp install --force` or `./rp install SERIAL --force`; this can kill an active recording. The override
+does not bypass device selection or build failures. Keep the watch idle until the command finishes:
+ADB's check and package replacement are separate operations, so a run started after the final check
+can still be interrupted. After `Success`, it prints the installed package's `lastUpdateTime` (or reports
+that the timestamp is unavailable). Wait for this completion before starting a field test.
+Open RunPro on the watch; the
 physical acceptance check and troubleshooting steps are in [WATCH_SETUP.md](WATCH_SETUP.md).
 
 ### `./rp sync`: push new backlog items to GitHub
