@@ -1,6 +1,7 @@
 package com.runpro.wear
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.Application
 import android.app.Service
 import android.content.pm.ServiceInfo
@@ -31,6 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowActivityManager.ApplicationExitInfoBuilder
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowSystemClock
 
@@ -83,6 +85,27 @@ class RecordingServiceTest {
             Thread.sleep(10)
         }
         assertTrue(condition())
+    }
+
+    @Test
+    fun `service startup appends historical process exits to the sensor log`() {
+        val manager = app.getSystemService(ActivityManager::class.java)
+        shadowOf(manager).addApplicationExitInfo(
+            ApplicationExitInfoBuilder.newBuilder()
+                .setProcessName(app.packageName)
+                .setTimestamp(1_797_079_633_000L)
+                .setReason(android.app.ApplicationExitInfo.REASON_PACKAGE_UPDATED)
+                .setDescription("installPackageLI")
+                .setImportance(100)
+                .build()
+        )
+        service()
+        val expected = "previous process exit 2026-12-12T12:47:13Z " +
+            "reason=PACKAGE_UPDATED (installPackageLI) importance=100"
+        awaitMain {
+            WatchStorage.sensorLog(app).listFiles().orEmpty()
+                .any { file -> file.readText().contains(expected) }
+        }
     }
 
     @Test

@@ -468,6 +468,15 @@ RunPro tiene sempre un **log dei sensori** sull'orologio (`files/sensor-log`, al
 più vecchi vengono cancellati): ogni passaggio di stato del Bluetooth, gli eventi dei sensori, le fasi della
 corsa e i cambi di fonte, con ora e secondi dall'avvio.
 
+All'avvio del servizio aggiunge anche le chiusure precedenti del processo note ad Android, una volta
+sola: per esempio `previous process exit 2026-12-12T12:47:13Z reason=PACKAGE_UPDATED (installPackageLI)
+importance=100`. L'ora della chiusura è in UTC; il motivo può indicare arresto forzato (`USER_REQUESTED`),
+crash (`CRASH`), blocco (`ANR`), memoria insufficiente (`LOW_MEMORY`) o aggiornamento dell'app
+(`PACKAGE_UPDATED`, oppure `USER_REQUESTED` sulle versioni Android precedenti). La descrizione tra
+parentesi conserva il sottomotivo se disponibile; `pss` e `rss` in kB compaiono solo se Android ha
+misurato la memoria. Riaprire l'app non ripete le chiusure già registrate. La verifica fisica è il
+punto 5 di *Diagnostics and sensor log check (#20)* in `docs/FIELD_TESTING.md`.
+
 Dopo la corsa, con il telefono vicino e l'app RunPro installata, tocca **Impostazioni → Diagnostica →
 Esporta log**: l'orologio manda al telefono un file zip con il log dei sensori, le tracce di debug e un
 riepilogo (`diagnostics.txt`). Sul telefono lo trovi in **Download/RunPro** (app **File**), pronto da

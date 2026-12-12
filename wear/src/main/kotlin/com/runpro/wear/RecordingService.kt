@@ -205,6 +205,7 @@ class RecordingService : Service() {
         feedback = WorkoutFeedback(this)
         sensorLog = WatchSensorLog(WatchStorage.sensorLog(this))
         sensorLog.note("service started")
+        sensorLog.previousProcessExits(this)
         debugTrace = DebugTrace(WatchStorage.traces(this), sensorLog::note)
         runLog = RunLogNotes(sensorLog)
         runBattery = RunBattery(sensorLog)

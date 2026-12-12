@@ -1,5 +1,6 @@
 package com.runpro.wear.diagnostics
 
+import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.runpro.core.ble.BleLogLine
@@ -45,6 +46,14 @@ internal class WatchSensorLog(
     /** A line from RunPro itself (phase changes, source hand-overs). */
     fun note(message: String) = enqueue(wallClock(), elapsed(), message)
 
+    /** Query, append and persist the cursor on this worker, never on the service/recording thread. */
+    fun previousProcessExits(context: Context) {
+        val app = context.applicationContext
+        val wall = wallClock()
+        val bootMillis = elapsed()
+        enqueueWork { WatchProcessExits(app).logNew { write(wall, bootMillis, it) } }
+    }
+
     /** A BLE transition or adapter note, at its own monotonic time. */
     fun ble(line: BleLogLine) {
         val now = elapsed()
@@ -59,24 +68,31 @@ internal class WatchSensorLog(
     )
 
     private fun enqueue(wall: Long, elapsedMillis: Long, message: String) {
+        enqueueWork { write(wall, elapsedMillis, message) }
+    }
+
+    private fun enqueueWork(task: () -> Unit) {
         if (disabled) return
         try {
-            worker.execute { write(wall, elapsedMillis, message) }
+            worker.execute(task)
         } catch (_: RejectedExecutionException) {
             dropped.incrementAndGet()
         }
     }
 
-    private fun write(wall: Long, elapsedMillis: Long, message: String) {
-        if (disabled) return
-        try {
+    private fun write(wall: Long, elapsedMillis: Long, message: String): Boolean {
+        if (disabled) return false
+        return try {
             val lost = dropped.getAndSet(0)
             if (lost > 0) log.append(wall, elapsedMillis, "sensor log: $lost lines dropped")
             log.append(wall, elapsedMillis, message)
+            true
         } catch (e: IOException) {
             fail(e)
+            false
         } catch (e: SecurityException) {
             fail(e)
+            false
         }
     }
 
