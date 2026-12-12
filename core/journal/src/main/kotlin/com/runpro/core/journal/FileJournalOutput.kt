@@ -77,15 +77,24 @@ class FileJournalOutput internal constructor(
     }
 
     companion object {
-        internal fun resume(file: Path, progress: ReadProgress? = null): FileJournalOutput {
+        internal fun resume(
+            file: Path,
+            progress: ReadProgress? = null,
+            cancelled: () -> Boolean = { false }
+        ): FileJournalOutput {
             val channel = FileChannel.open(file, StandardOpenOption.READ, StandardOpenOption.WRITE)
             var opened = false
             try {
-                val contents = JournalReader.read(Channels.newInputStream(channel), progress)
+                val contents = JournalReader.read(
+                    Channels.newInputStream(channel),
+                    cancelled = cancelled,
+                    progress = progress
+                )
                 require(contents.runId != null && !contents.isStopped) { "Need an unfinished run" }
                 require(contents.skippedRecords == 0) {
                     "Cannot continue a journal with unknown records"
                 }
+                if (cancelled()) throw JournalReadCancelledException()
                 channel.truncate(contents.validLength)
                 channel.position(contents.validLength)
                 channel.force(true)

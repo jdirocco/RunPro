@@ -249,9 +249,10 @@ class JournalWriter private constructor(
             file: Path,
             clock: MonotonicClock = MonotonicClock.SYSTEM,
             policy: JournalPolicy = JournalPolicy(),
-            progress: ReadProgress? = null
+            progress: ReadProgress? = null,
+            cancelled: () -> Boolean = { false }
         ): JournalWriter =
-            JournalWriter(FileJournalOutput.resume(file, progress), clock, policy, null)
+            JournalWriter(FileJournalOutput.resume(file, progress, cancelled), clock, policy, null)
 
         /**
          * Appends the post-run [record] (only a [JournalRecord.DistanceCalibrated], #219) to the stopped journal

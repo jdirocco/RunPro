@@ -52,19 +52,24 @@ persistence and recovery evidence follows below; R7 evidence is in the low-resou
   to the phone outbox and releases reserves on stop (R1/R2/R3/R6; ADR 0032).
 - `JournalReadProgressTest` and `RecoveryProgressTest` (core) prove restore progress (#250) only observes:
   sparse rising byte offsets (at most one per 64 KiB, ending at the valid length) and the same recovered
-  state as a restore without progress (R2/R6). The watch `RecoveryProgressTest` checks at most one screen
-  update per percent and none after the restore, and the explanation, ring and time left on 192 dp.
+  state as a restore without progress, and that cancelling a read or restore (`JournalReadCancelledException`)
+  stops promptly without changing journal bytes (R2/R3/R6). The watch `RecoveryProgressTest` checks at most
+  one screen update per percent and none after the restore, and the explanation, ring, time left and Cancel
+  button on 192 dp.
 - `JournalResumeTest` proves intact prefixes survive truncated/corrupt tails, no extra header is written,
   and completed or unknown-record journals are refused unchanged (R3 retention; FIT verification is below).
 
 `RecordingServiceRecoveryTest` replays the committed synthetic #199 reconstruction through a real
-service, then kills it without Stop and verifies sticky resume, manual resume/save, paused state,
-Health Services adoption, exact retained prefix/distance/id, single start/stop, reboot/unknown-boot SAVE,
-verified FIT, History and sync request without journal deletion before ack (R1/R2/R3/R6).
+service, then kills it without Stop and verifies sticky resume, manual resume/save/discard, paused state,
+Health Services adoption, exact retained prefix/distance/id, single start/stop, reboot/unknown-boot prompt
+and sticky SAVE, cancellable restore, non-fatal restore failure, verified FIT, History and sync request without
+journal deletion before ack (R1/R2/R3/R6).
 `RecoveredExerciseTest` verifies SAVE ends only our surviving Health Services exercise, with no new
 sensor start and no effect on another owner or a live run.
-`EngineRecoveryTest` covers worker-confined, ordered idle session replacement with stable flows;
-`MainActivityRecoveryTest` covers the fixed 192 dp choice and ambient behavior (ADR 0034).
+`EngineRecoveryTest` covers worker-confined, ordered idle session replacement with stable flows and keeping
+the engine open when a cancelled restore returns `null`;
+`MainActivityRecoveryTest` covers the fixed 192 dp choices (same-boot and reboot), confirmed discard and
+ambient behavior (ADR 0034).
 
 These are JVM/Robolectric guarantees. Physical validation remains the owner F3/F4 scenarios. Recovery policy and clock assumptions: ADR 0007.
 
@@ -379,6 +384,7 @@ Every real failure seen in the field gets a row here, a recorded trace in `testd
 
 | Date | Issue | What happened | Trace | Test |
 |---|---|---|---|---|
+| 2026-12-12 | #256 | After a reboot mid-run, the run was not recovered and repeated launches closed quickly until much later; after a force-stop, recovery felt sluggish. `RecoveryScanner.scan()` ran `JournalRecovery.restore(..., SAVE)` synchronously during the startup scan, keeping the screen in `checking = true` (where ambient called `moveToBack()`) without user choice, and failed/scan-errored restores closed `RecordingEngine` submission. Startup scanning now uses `JournalReader.status` only, cold launches prompt to **Save and finish** or **Discard** after reboot (and **Resume run** / **Save and finish** / **Discard** on the same boot), in-progress restores can be cancelled cleanly (`JournalReadCancelledException`), and `RecordingEngine` stays alive on cancel or handled failure. | none (startup scan/lifecycle, no sensor stream) | `JournalReadProgressTest`, `RecoveryProgressTest` (core & wear), `EngineRecoveryTest`, `RecordingServiceRecoveryTest`, `MainActivityRecoveryTest` (R1/R2/R3/R6) |
 | 2026-12-11 | #244 | After saving the 50m41s run (#243), Home gave no feedback that FIT export was still running and History stayed blocked/empty while rebuilding the unexported journal, returning to the watch face after 20 s. Watch History now opens via non-replaying `RunHistoryStore.listQuick()` (using `JournalReader.status` with `startedAtMillis`, `FitExporter.cachedSummary`, and FIT summary cache) and shows an explicit `Finalizing run…` / `Salvataggio corsa in corso…` banner, progress indicator and detail reassurance for unexported stopped journals; `FitOutbox` notifies on verified export before phone delivery, and Watch Home displays a non-blocking finalizing pill driven by `RunHistoryStore.pendingExportCount()`. | `2026-12-11-post-run-export-contention.json` (shared with #243; UI follow-up) | `JournalStatusTest`, `RunHistoryStoreTest`, `FitOutboxTest`, `HomeScreenTest`, `RunHistoryScreenTest` (R3/R6) |
 | 2026-12-11 | #243 | A 50m41s run took 5m39s from Save to delivery; calibration held `WatchStorage.lock` for 144.713 s, blocking sync and History, while repeated History refreshes rebuilt journals again. Calibration now analyses a detached copy outside the lock and requests sync first; History caches stamped journal summaries and reuses the latest verified export totals. Sync passes hold a bounded CPU wake lock after service teardown. | `2026-12-11-post-run-export-contention.json` (diagnostic schedule transcribed from the issue; regression journals contain synthetic samples) | `WatchCalibrationAdviceTest`, `RunHistoryStoreTest`, `ExportVerificationTest`, `SyncWakeLockTest` (R3/R6) |
 | 2026-12-08 | #213 | After a ≈1 h run (Stop at 09:40:40) the summary with Save/Discard (#182) lasted 7 s. `onStopped` called `stopSelf()`, so the service lived only through the activity binding; at 09:40:47 the screen timed out, ambient called `moveToBack()` because `AmbientRefresh.staysInAmbient(STOPPED)` was false, `onStop` unbound and at 09:40:49 the service was destroyed with the stopped run. On wake a fresh IDLE service started: the runner never saw the summary and could not discard the run, which synced at the next app open. The service now leaves the foreground at Stop but stays started until the runner leaves the summary (`ServiceCommand.DISMISS` from Done or the confirmed Discard) or `SummaryHold` releases it after 10 min (ADR 0036); ambient shows the summary dimmed instead of going to the watch face, and gives the screen back when the summary ends. Nothing was lost (R3) | none (service/activity lifecycle, no sensor stream; field files in the #202 comment of 2026-12-08, not committed) | `PostRunSummaryTest` (Stop → ambient → onStop → onStart: same totals, confirmed Discard; cold launch after a stopped run shows Home), `RecordingServiceTest` (R1/R3: held until DISMISS or the limit, journal kept, new run keeps the service), `SummaryHoldTest`, `ServiceStartPolicyTest`, `AmbientRefreshTest`, `AmbientRunScreenTest`, `RunProScreenTest` |

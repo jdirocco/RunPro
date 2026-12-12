@@ -82,6 +82,7 @@ internal fun CompactButton(
     label: String,
     modifier: Modifier = Modifier,
     height: Dp = COMPACT_BUTTON_HEIGHT.dp,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     val horizontalPadding = if (height <
@@ -93,6 +94,7 @@ internal fun CompactButton(
     }
     FilledTonalButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.height(height),
         contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = RunProSpacing.xs)
     ) {

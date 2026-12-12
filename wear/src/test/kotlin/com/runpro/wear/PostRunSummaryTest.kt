@@ -211,8 +211,7 @@ class PostRunSummaryTest {
         // The process died with the run stopped and its journal closed (not exported yet).
         val recovery = WatchRunRecovery(
             app,
-            android.os.Handler(android.os.Looper.getMainLooper()),
-            requestSync = {}
+            android.os.Handler(android.os.Looper.getMainLooper())
         )
         val now = Timestamp(SystemClock.elapsedRealtimeNanos(), System.currentTimeMillis())
         val id = recovery.createSession().use {

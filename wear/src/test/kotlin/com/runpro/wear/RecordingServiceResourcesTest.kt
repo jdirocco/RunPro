@@ -182,8 +182,8 @@ class RecordingServiceResourcesTest {
         WatchStorage.journals(app).writeText("Blocked journal directory")
         create()
         command(ServiceCommand.START)
-        await { binder.failure.value != null }
-        assertNotNull(binder.recovery.value.problem)
+        await { binder.recovery.value.problem != null }
+        assertNull(binder.failure.value)
         assertEquals(RunPhase.IDLE, binder.state.value.phase)
         assertFalse(binder.state.value.journalFailed)
         assertFalse(binder.state.value.journalSaved)

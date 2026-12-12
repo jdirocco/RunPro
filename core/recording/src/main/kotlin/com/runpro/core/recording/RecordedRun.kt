@@ -1,6 +1,7 @@
 package com.runpro.core.recording
 
 import com.runpro.core.journal.JournalContents
+import com.runpro.core.journal.JournalReadCancelledException
 import com.runpro.core.journal.JournalRecord
 import com.runpro.core.model.Distance
 import com.runpro.core.model.DistanceSample
@@ -117,11 +118,13 @@ internal fun startedMachine(
 internal fun replayJournal(
     contents: JournalContents,
     machine: RecordingStateMachine,
-    onSample: (sample: Sample, admitted: Boolean) -> Unit = { _, _ -> }
+    onSample: (sample: Sample, admitted: Boolean) -> Unit = { _, _ -> },
+    cancelled: () -> Boolean = { false }
 ): Timestamp {
     val start = contents.records.first() as JournalRecord.RunStarted
     var last = start.time
     for (record in contents.records.drop(1)) {
+        if (cancelled()) throw JournalReadCancelledException()
         when (record) {
             is JournalRecord.RunStarted -> error("Multiple run starts in one journal")
 

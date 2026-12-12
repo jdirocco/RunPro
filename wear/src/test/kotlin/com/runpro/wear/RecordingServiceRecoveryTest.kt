@@ -9,11 +9,17 @@ import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.runpro.core.fit.FitExporter
 import com.runpro.core.journal.JournalReader
+import com.runpro.core.journal.JournalRecord
+import com.runpro.core.journal.JournalWriter
 import com.runpro.core.model.DistanceSample
+import com.runpro.core.model.HeartRate
+import com.runpro.core.model.HeartRateSample
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunId
+import com.runpro.core.model.SourceId
 import com.runpro.core.model.SpeedSample
 import com.runpro.core.model.StopReason
+import com.runpro.core.model.Timestamp
 import com.runpro.core.recording.RecoveryMode
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.exercise.ExerciseReading
@@ -201,13 +207,18 @@ class RecordingServiceRecoveryTest {
     }
 
     @Test
-    fun `an older journal without a boot marker is saved even when boot count is available`() {
+    fun `an older journal without a boot marker cannot resume and offers save`() {
         val (id, _) = interruptedRun()
         app.getSharedPreferences("journal-boots", Application.MODE_PRIVATE).edit().clear().commit()
         val revision = syncPasses.get()
         val binder = service().get().binder()
-        awaitRecovery("legacy recovery") { !binder.recovery.value.blocked }
+        awaitRecovery("legacy recovery prompt") { binder.recovery.value.pending }
+        assertFalse(binder.recovery.value.canResume)
         assertEquals(RunPhase.IDLE, binder.state.value.phase)
+        binder.recoverRun(RecoveryMode.RESUME_SAME_BOOT)
+        assertTrue(binder.recovery.value.pending)
+        binder.recoverRun(RecoveryMode.SAVE)
+        awaitRecovery("saved") { binder.state.value.journalSaved }
         verifySaved(id, revision)
     }
 
@@ -236,15 +247,20 @@ class RecordingServiceRecoveryTest {
     }
 
     @Test
-    fun `reboot cold launch automatically saves without comparing boot clocks`() {
+    fun `reboot cold launch prompts to save or discard without comparing boot clocks`() {
         val (id, _) = interruptedRun()
         Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 8)
         // Numerically larger new uptime still cannot prove the same boot.
         ShadowSystemClock.advanceBy(Duration.ofHours(10))
         val revision = syncPasses.get()
         val binder = service().get().binder()
-        awaitRecovery("boot recovery") { !binder.recovery.value.blocked }
+        awaitRecovery("boot recovery prompt") { binder.recovery.value.pending }
+        assertFalse(binder.recovery.value.canResume)
         assertEquals(RunPhase.IDLE, binder.state.value.phase)
+        binder.recoverRun(RecoveryMode.RESUME_SAME_BOOT)
+        assertTrue(binder.recovery.value.pending)
+        binder.recoverRun(RecoveryMode.SAVE)
+        awaitRecovery("saved") { binder.state.value.journalSaved }
         verifySaved(id, revision)
     }
 
@@ -334,6 +350,101 @@ class RecordingServiceRecoveryTest {
         binder.recoverRun(RecoveryMode.RESUME_SAME_BOOT)
         awaitRecovery("resumed") { binder.state.value.phase == RunPhase.PAUSED }
         assertEquals(id, binder.state.value.run!!.id)
+    }
+
+    @Test
+    fun `discarding a pending journal after reboot removes it and allows starting a new run`() {
+        val (id, _) = interruptedRun()
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 8)
+        val journalsDir = WatchStorage.journals(app)
+        val file = journalsDir.resolve("$id.journal")
+        val reserve = journalsDir.resolve("$id.journal.reserve")
+        reserve.writeBytes(ByteArray(16))
+
+        val service = service().get()
+        val binder = service.binder()
+        awaitRecovery("prompt ready") { binder.recovery.value.pending }
+        assertFalse(binder.recovery.value.canResume)
+
+        binder.discardRecovery()
+        awaitRecovery("discarded") { !binder.recovery.value.blocked }
+        assertFalse(file.exists())
+        assertFalse(reserve.exists())
+        awaitRecovery("exercise cleaned") { !exercise.active }
+
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        awaitRecovery("new run started") { binder.state.value.phase == RunPhase.RUNNING }
+    }
+
+    @Test
+    fun `cancelling an in-progress restore preserves the journal and keeps the engine healthy`() {
+        val id = RunId.random()
+        val journalsDir = WatchStorage.journals(app)
+        journalsDir.mkdirs()
+        val file = journalsDir.resolve("$id.journal")
+        val start = Timestamp(SystemClock.elapsedRealtimeNanos(), System.currentTimeMillis())
+        JournalWriter.create(file.toPath()).use { writer ->
+            writer.append(JournalRecord.RunStarted(id, start))
+            for (second in 1..5_000) {
+                val time = Timestamp(
+                    start.elapsedRealtimeNanos + second * 1_000_000_000L,
+                    start.wallClockMillis + second * 1_000L
+                )
+                writer.append(
+                    JournalRecord.Samples(
+                        listOf(HeartRateSample(time, SourceId.HEALTH_SERVICES, HeartRate(140)))
+                    )
+                )
+            }
+        }
+        val original = file.readBytes()
+
+        val service = service().get()
+        val binder = service.binder()
+        awaitRecovery("prompt ready") { binder.recovery.value.pending }
+
+        binder.recoverRun(RecoveryMode.SAVE)
+        binder.cancelRecovery()
+        awaitRecovery("returned to pending") { binder.recovery.value.pending }
+        assertArrayEquals(original, file.readBytes())
+        assertEquals(RunPhase.IDLE, binder.state.value.phase)
+        assertEquals(null, binder.failure.value)
+
+        binder.discardRecovery()
+        awaitRecovery("discarded") { !binder.recovery.value.blocked }
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        awaitRecovery("new run started") { binder.state.value.phase == RunPhase.RUNNING }
+    }
+
+    @Test
+    fun `a restore failure keeps the engine alive so discarding unblocks starting a new run`() {
+        val id = RunId.random()
+        val journalsDir = WatchStorage.journals(app)
+        journalsDir.mkdirs()
+        val file = journalsDir.resolve("$id.journal")
+        val start = Timestamp(SystemClock.elapsedRealtimeNanos(), System.currentTimeMillis())
+        JournalWriter.create(file.toPath()).use { writer ->
+            writer.append(JournalRecord.RunStarted(id, start))
+            // A second RunStarted record is caught by replayJournal during restore, not by scan().
+            writer.append(JournalRecord.RunStarted(id, start))
+        }
+
+        val service = service().get()
+        val binder = service.binder()
+        awaitRecovery("prompt ready") { binder.recovery.value.pending }
+
+        binder.recoverRun(RecoveryMode.SAVE)
+        awaitRecovery("problem shown") { binder.recovery.value.problem != null }
+        assertTrue(binder.recovery.value.hasCandidate)
+        assertEquals(RunPhase.IDLE, binder.state.value.phase)
+        assertEquals(null, binder.failure.value)
+
+        binder.discardRecovery()
+        awaitRecovery("discarded") { !binder.recovery.value.blocked }
+        assertFalse(file.exists())
+
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        awaitRecovery("new run started") { binder.state.value.phase == RunPhase.RUNNING }
     }
 
     private fun verifySaved(id: RunId, revision: Int) {

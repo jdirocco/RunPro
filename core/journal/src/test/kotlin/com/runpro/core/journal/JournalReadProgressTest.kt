@@ -3,6 +3,7 @@ package com.runpro.core.journal
 import java.io.ByteArrayInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /** Recovery progress (#250) comes from sparse byte offsets of the read, never one call per record (R6). */
@@ -36,5 +37,17 @@ class JournalReadProgressTest {
         val header = mutableListOf<Long>()
         JournalReader.read(ByteArrayInputStream(bytes.copyOf(2))) { header += it }
         assertEquals(listOf(0L), header)
+    }
+
+    @Test
+    fun `cancelling a read throws promptly before finishing the journal`() {
+        var calls = 0
+        assertFailsWith<JournalReadCancelledException> {
+            JournalReader.read(
+                ByteArrayInputStream(bytes),
+                cancelled = { ++calls > 100 }
+            )
+        }
+        assertTrue(calls < 200)
     }
 }

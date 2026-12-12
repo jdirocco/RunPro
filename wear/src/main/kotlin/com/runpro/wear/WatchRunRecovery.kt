@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,39 +35,50 @@ import kotlinx.coroutines.flow.update
 internal data class RunRecoveryState(
     val checking: Boolean = false,
     val pending: Boolean = false,
+    val canResume: Boolean = false,
     val restoring: Boolean = false,
+    val cancelling: Boolean = false,
+    val discarding: Boolean = false,
     val problem: String? = null,
+    val hasCandidate: Boolean = false,
     val progress: Float? = null,
     val remainingSeconds: Long? = null
 ) {
-    val blocked: Boolean get() = checking || pending || restoring || problem != null
+    val blocked: Boolean get() = checking || pending || restoring || discarding || problem != null
 
-    /** A pending journal was found (or is being restored): only then the screen may say "interrupted". */
-    val interrupted: Boolean get() = pending || restoring
+    /** Busy or blocked by a settled error; a new check must wait until the user acts. */
+    internal val busyOrFailed: Boolean get() = restoring || discarding || problem != null
+
+    /** A pending journal was found (or is being restored/discarded): only then say "interrupted". */
+    val interrupted: Boolean get() = pending || restoring || discarding
 }
 
 /**
  * Android boot/ownership seam for ADR 0007, one per [RecordingService]. The scan itself and its result belong to
  * the process ([RecoveryScanner], #212): a service teardown only drops this instance's callbacks.
  */
+// State transitions for scan, resume/save, cancel, discard, and retry.
+@Suppress("TooManyFunctions")
 internal class WatchRunRecovery(
     private val context: Context,
     private val main: Handler,
-    private val requestSync: () -> Unit,
     private val finishExercise: () -> Unit = {},
     private val onScanFailure: (Throwable) -> Unit = {}
 ) : AutoCloseable {
     private val scanner = RecoveryScanner.of(context)
     private val view = MutableStateFlow(RunRecoveryState())
     val state: StateFlow<RunRecoveryState> = view
-    private var selected: Path? = null
+    private var selected: RecoveryCandidate? = null
     private val shownPercent = AtomicInteger()
+    private val restoreCancelled = AtomicBoolean(false)
+    val isRestoreCancelled: () -> Boolean = restoreCancelled::get
 
     // Written on the main thread before the restore is submitted to the engine, read there.
     @Volatile private var selectedBytes = 0L
 
     @Volatile private var restoreStartedAt = 0L
     private var whenReady: (() -> Unit)? = null
+    private var whenPending: (() -> Unit)? = null
     private var sticky = false
     private var closed = false
 
@@ -83,66 +95,165 @@ internal class WatchRunRecovery(
     fun check(
         automaticallyResume: Boolean = false,
         ready: (() -> Unit)? = null,
-        resume: (Boolean) -> Unit
+        onPending: (() -> Unit)? = null,
+        resume: (RecoveryMode, Boolean) -> Unit
     ) {
-        if (closed || view.value.restoring || view.value.problem != null) return
-        val known = if (view.value.checking) null else scanner.known()
+        val current = view.value
+        if (closed || current.busyOrFailed) return
+        val known = if (current.checking) null else scanner.known()
         if (known != null) {
-            settle(known, automaticallyResume, ready, resume)
+            settle(known, automaticallyResume, ready, onPending, resume)
             return
         }
         sticky = sticky || automaticallyResume
         if (ready != null) whenReady = ready
-        if (!view.value.checking) awaitScan(resume)
+        if (onPending != null) whenPending = onPending
+        if (!current.checking) awaitScan(resume)
     }
 
-    private fun awaitScan(resume: (Boolean) -> Unit) {
+    private fun awaitScan(resume: (RecoveryMode, Boolean) -> Unit) {
         view.value = RunRecoveryState(checking = true)
         scanner.scan(main) { result ->
             if (closed) return@scan
+            val auto = sticky
+            val ready = whenReady
+            val onPending = whenPending
+            sticky = false
+            whenReady = null
+            whenPending = null
             result.fold(
-                onSuccess = { settle(it, sticky, whenReady, resume) },
+                onSuccess = { settle(it, auto, ready, onPending, resume) },
                 onFailure = { error ->
-                    failed(error)
+                    failed(error, candidate = null)
                     onScanFailure(error)
                 }
             )
-            whenReady = null
         }
     }
 
-    /** Main thread: publishes a scan result to this service and runs its pending side effects once. */
+    /** Main thread: publishes a scan result to this service without performing heavy restore I/O. */
     private fun settle(
         found: ScanResult,
         automaticallyResume: Boolean,
         ready: (() -> Unit)?,
-        resume: (Boolean) -> Unit
+        onPending: (() -> Unit)?,
+        resume: (RecoveryMode, Boolean) -> Unit
     ) {
-        val effects = scanner.takeEffects()
-        if (effects.sync) requestSync()
-        if (effects.finishExercise) finishExercise()
-        val candidate = found.candidate
+        val candidate = found.primary
         selected = candidate
-        selectedBytes = found.bytes
-        view.value = RunRecoveryState(pending = candidate != null)
+        selectedBytes = candidate?.bytes ?: 0L
+        view.value = RunRecoveryState(
+            pending = candidate != null,
+            canResume = candidate?.canResume == true,
+            hasCandidate = candidate != null
+        )
         if (candidate == null) {
             ready?.invoke()
         } else if (automaticallyResume) {
-            resume(true)
+            val mode = if (candidate.canResume) RecoveryMode.RESUME_SAME_BOOT else RecoveryMode.SAVE
+            resume(mode, true)
+        } else {
+            onPending?.invoke()
         }
     }
 
     /** Main thread: reserves the selected file against duplicate taps or sticky/bind races. */
-    fun choose(): Path? {
-        if (!state.value.pending || state.value.restoring) return null
+    fun choose(mode: RecoveryMode): RecoveryCandidate? {
+        val current = state.value
+        val candidate = selected?.takeIf {
+            current.pending &&
+                !current.restoring &&
+                !current.discarding &&
+                (mode != RecoveryMode.RESUME_SAME_BOOT || it.canResume)
+        } ?: return null
+        restoreCancelled.set(false)
         restoreStartedAt = SystemClock.elapsedRealtime()
         shownPercent.set(0)
         view.value = RunRecoveryState(
             restoring = true,
+            canResume = candidate.canResume,
+            hasCandidate = true,
             progress = 0f,
-            remainingSeconds = RecoveryEstimate.totalSeconds(selectedBytes)
+            remainingSeconds = RecoveryEstimate.totalSeconds(candidate.bytes)
         )
-        return selected?.also(scanner::claim)
+        scanner.claim(candidate.file)
+        return candidate
+    }
+
+    /** Main thread: requests cancellation of an in-progress restore without touching the journal. */
+    fun cancelRestore() {
+        if (!view.value.restoring) return
+        restoreCancelled.set(true)
+        view.update { if (it.restoring) it.copy(cancelling = true) else it }
+    }
+
+    /** Main thread: restores the pending prompt after an in-progress restore was cancelled. */
+    fun cancelled(candidate: RecoveryCandidate) {
+        if (closed) return
+        scanner.unclaim(candidate)
+        selected = candidate
+        selectedBytes = candidate.bytes
+        view.value = RunRecoveryState(
+            pending = true,
+            canResume = candidate.canResume,
+            hasCandidate = true
+        )
+    }
+
+    /** Main thread: deletes the selected unfinished journal and its reserve off the main thread. */
+    fun discard(onEmpty: () -> Unit = {}) {
+        val current = view.value
+        val candidate = selected?.takeIf {
+            (current.pending || current.problem != null) &&
+                !current.restoring &&
+                !current.discarding
+        } ?: return
+        view.value = RunRecoveryState(discarding = true, hasCandidate = true)
+        scanner.discard(candidate.file, main) { result ->
+            if (closed) return@discard
+            result.fold(
+                onSuccess = { next ->
+                    if (next.candidates.none { it.canResume }) finishExercise()
+                    val primary = next.primary
+                    selected = primary
+                    selectedBytes = primary?.bytes ?: 0L
+                    view.value = RunRecoveryState(
+                        pending = primary != null,
+                        canResume = primary?.canResume == true,
+                        hasCandidate = primary != null
+                    )
+                    if (primary == null) onEmpty()
+                },
+                onFailure = { error -> failed(error, candidate) }
+            )
+        }
+    }
+
+    /** Main thread: retries after a restore or scan failure. */
+    fun retry(resume: (RecoveryMode, Boolean) -> Unit) {
+        if (closed || view.value.problem == null) return
+        val candidate = selected
+        if (candidate != null) {
+            scanner.unclaim(candidate)
+            selectedBytes = candidate.bytes
+            view.value = RunRecoveryState(
+                pending = true,
+                canResume = candidate.canResume,
+                hasCandidate = true
+            )
+        } else {
+            scanner.invalidate()
+            view.value = RunRecoveryState()
+            awaitScan(resume)
+        }
+    }
+
+    /** Main thread: dismisses a scan failure when no candidate journal is selected so Home is reachable. */
+    fun dismissProblem() {
+        val current = view.value
+        if (closed || current.problem == null || current.hasCandidate) return
+        scanner.invalidate()
+        view.value = RunRecoveryState()
     }
 
     /**
@@ -170,19 +281,29 @@ internal class WatchRunRecovery(
         }
     }
 
-    /** Engine thread, called only after the session has been restored (and SAVE has synced/closed). */
+    /** Engine or main thread, called only after the session has been restored (and SAVE has synced/closed). */
     fun restored() {
         view.value = RunRecoveryState()
     }
 
-    fun failed(error: Throwable) {
+    fun failed(error: Throwable, candidate: RecoveryCandidate? = selected) {
         Log.e(TAG, "Recovery failed; journal retained", error)
-        view.value = RunRecoveryState(problem = error.message ?: error.javaClass.simpleName)
+        if (candidate != null) {
+            selected = candidate
+            selectedBytes = candidate.bytes
+            main.post { if (!closed) scanner.unclaim(candidate) }
+        }
+        view.value = RunRecoveryState(
+            problem = error.message ?: error.javaClass.simpleName,
+            canResume = candidate?.canResume == true,
+            hasCandidate = candidate != null
+        )
     }
 
     /** Drops only this service's callbacks: a running scan finishes and its result stays for the next bind. */
     override fun close() {
         closed = true
+        restoreCancelled.set(true)
     }
 
     companion object {
@@ -191,14 +312,13 @@ internal class WatchRunRecovery(
     }
 }
 
-/** Side effects of a scan that must run on a live service: phone sync, ending an orphaned exercise. */
-internal data class ScanEffects(val sync: Boolean = false, val finishExercise: Boolean = false) {
-    operator fun plus(other: ScanEffects) =
-        ScanEffects(sync || other.sync, finishExercise || other.finishExercise)
-}
+/** One unstopped journal found on startup, and whether its boot marker allows resuming it. */
+internal data class RecoveryCandidate(val file: Path, val canResume: Boolean, val bytes: Long = 0)
 
-/** The resumable same-boot journal found by the last scan, if any, and its size for the time estimate (#250). */
-internal data class ScanResult(val candidate: Path?, val bytes: Long = 0)
+/** Unstopped journals found by the last scan, ordered with the resumable same-boot candidate first. */
+internal data class ScanResult(val candidates: List<RecoveryCandidate> = emptyList()) {
+    val primary: RecoveryCandidate? get() = candidates.firstOrNull()
+}
 
 /**
  * Process-scoped journal scan (#212). Services come and go with every screen-off after a run; the scan must not.
@@ -228,7 +348,6 @@ internal class RecoveryScanner private constructor(private val app: Context) {
 
     // Main thread only.
     private var result: ScanResult? = null
-    private var effects = ScanEffects()
     private var waiting: MutableList<(Result<ScanResult>) -> Unit>? = null
 
     /** Scans started in this process; tests prove a bind reuses the result. */
@@ -270,13 +389,52 @@ internal class RecoveryScanner private constructor(private val app: Context) {
     /** Main thread: the chosen journal is no longer pending, but it is not settled until saved again. */
     fun claim(file: Path) {
         unsettled.add(file.fileName.toString())
-        result = ScanResult(candidate = null)
+        result = result?.let { current ->
+            current.copy(candidates = current.candidates.filterNot { it.file == file })
+        }
+    }
+
+    /** Main thread: restores a claimed journal back to the pending list after cancellation or failure. */
+    fun unclaim(candidate: RecoveryCandidate) {
+        unsettled.remove(candidate.file.fileName.toString())
+        val remaining = result?.candidates.orEmpty().filterNot { it.file == candidate.file }
+        result = ScanResult(listOf(candidate) + remaining)
+    }
+
+    /** Main thread: clears the cached scan result so the next check scans disk again. */
+    fun invalidate() {
+        result = null
     }
 
     /** Main thread: the last result, while it still describes `files/journals`. */
     fun known(): ScanResult? = result?.takeIf { !startPending && unsettled.isEmpty() }
 
-    fun takeEffects(): ScanEffects = effects.also { effects = ScanEffects() }
+    /** Main thread: deletes an unfinished journal and its reserve on [worker], off the main thread (R6). */
+    @SuppressLint("UseKtx") // Check commit success before updating cached scan state.
+    fun discard(file: Path, main: Handler, done: (Result<ScanResult>) -> Unit) {
+        val name = file.fileName.toString()
+        unsettled.add(name)
+        worker.execute {
+            val outcome = runCatching {
+                synchronized(WatchStorage.lock) {
+                    Files.deleteIfExists(file)
+                    Files.deleteIfExists(file.resolveSibling("$name.reserve"))
+                }
+                markers.edit().remove(name).commit()
+            }
+            main.post {
+                unsettled.remove(name)
+                if (outcome.isSuccess) {
+                    val remaining = result?.candidates.orEmpty().filterNot { it.file == file }
+                    val updated = ScanResult(remaining)
+                    result = updated
+                    done(Result.success(updated))
+                } else {
+                    done(Result.failure(outcome.exceptionOrNull()!!))
+                }
+            }
+        }
+    }
 
     /** Main thread: joins the running scan or starts one; [done] runs on [main]. */
     fun scan(main: Handler, done: (Result<ScanResult>) -> Unit) {
@@ -296,20 +454,22 @@ internal class RecoveryScanner private constructor(private val app: Context) {
             }
             main.post {
                 waiting = null
-                outcome.onSuccess { (found, sideEffects) ->
-                    effects += sideEffects
+                outcome.onSuccess { found ->
                     // The scan saw every journal this process had left unstopped when it started.
                     unsettled.removeAll(covered)
                     if (coveredStart) startPending = false
                     result = found
                 }
-                callbacks.forEach { it(outcome.map { (found, _) -> found }) }
+                callbacks.forEach { it(outcome) }
             }
         }
     }
 
-    /** Worker. Only journals marked in the verified current boot can be resumed. */
-    private fun scan(): Pair<ScanResult, ScanEffects> {
+    /**
+     * Worker: fast scan only (`JournalReader.status`), never replaying or rewriting journals here so startup
+     * stays immediate even after a reboot with a long run.
+     */
+    private fun scan(): ScanResult {
         val scan = JournalRecovery.scan(WatchStorage.journals(app).toPath())
         scan.unreadable.forEach { (file, problem) -> Log.w(TAG, "$file: $problem; retained") }
         val boot = bootCount()
@@ -319,19 +479,20 @@ internal class RecoveryScanner private constructor(private val app: Context) {
         }
             .maxByOrNull { it.toFile().lastModified() }
         // Multiple interrupted runs remain separate: only the latest same-boot owner can resume.
-        val saved = scan.pending.filter { it != resumable }
-        saved.forEach { file -> JournalRecovery.restore(file, RecoveryMode.SAVE).use { } }
+        val others = scan.pending.filter { it != resumable }
+            .sortedByDescending { it.toFile().lastModified() }
+        val ordered = listOfNotNull(resumable) + others
+        val candidates = ordered.map { file ->
+            // The size only feeds the time estimate: a failed stat must not block the recovery itself.
+            val bytes = runCatching { Files.size(file) }.getOrDefault(0L)
+            RecoveryCandidate(file, canResume = file == resumable, bytes = bytes)
+        }
         val retainedMarkers = (scan.pending + scan.unreadable.keys).map {
             it.fileName.toString()
         }.toSet()
         val obsolete = markers.all.keys.filter { it !in retainedMarkers && it !in allocated }
         markers.edit { obsolete.forEach(::remove) }
-        // The size only feeds the time estimate: a failed stat must not block the recovery itself.
-        val bytes = resumable?.let { runCatching { Files.size(it) }.getOrDefault(0L) } ?: 0L
-        return ScanResult(resumable, bytes) to ScanEffects(
-            sync = saved.isNotEmpty(),
-            finishExercise = resumable == null && scan.pending.isNotEmpty()
-        )
+        return ScanResult(candidates)
     }
 
     private fun bootCount(): Int? =

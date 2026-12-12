@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -32,14 +33,30 @@ internal const val CHECKING_NOTICE_DELAY_MS = 500L
 
 private const val PERCENT = 100
 private const val SECONDS_PER_MINUTE = 60
+private const val CANCEL_BUTTON_HEIGHT_DP = 36
 
 /**
  * A fixed round-watch choice; Back cannot silently discard or replace the interrupted run. While only checking
  * the screen stays neutral: it says "Interrupted run" only once a pending (unstopped) journal was found (#212).
  */
 @Composable
-internal fun RecoveryScreen(state: RunRecoveryState, resume: () -> Unit, save: () -> Unit) {
-    BackHandler { }
+@Suppress("LongParameterList", "LongMethod")
+internal fun RecoveryScreen(
+    state: RunRecoveryState,
+    resume: () -> Unit,
+    save: () -> Unit,
+    discard: () -> Unit = {},
+    cancel: () -> Unit = {},
+    retry: () -> Unit = {},
+    dismissProblem: () -> Unit = {}
+) {
+    var confirmingDiscard by remember { mutableStateOf(false) }
+    LaunchedEffect(state.pending, state.problem) {
+        if (!state.pending && state.problem == null) confirmingDiscard = false
+    }
+    BackHandler(enabled = !confirmingDiscard) {
+        if (state.restoring && !state.cancelling && state.problem == null) cancel()
+    }
     var noticeDue by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(CHECKING_NOTICE_DELAY_MS)
@@ -47,46 +64,208 @@ internal fun RecoveryScreen(state: RunRecoveryState, resume: () -> Unit, save: (
     }
     RunProTheme {
         RunProScaffold {
-            val progress = state.progress
-            if (state.restoring && progress != null) RestoreRing(progress)
-            // Below the progress ring's arc when it is drawn (#250).
-            val top = if (progress != null) 24.dp else 12.dp
-            Column(
-                Modifier.fillMaxSize().padding(top = top).testTag("run-recovery"),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (state.interrupted) {
-                    Text(
-                        stringResource(R.string.recovery_title),
-                        style = MaterialTheme.typography.labelMedium,
-                        textAlign = TextAlign.Center
-                    )
-                }
-                if (state.pending) {
-                    Notice(stringResource(R.string.recovery_retained))
-                    RadialButtons(
-                        actions = listOf(
-                            recoveryAction(R.string.recovery_resume, "recovery-resume", resume),
-                            recoveryAction(R.string.recovery_save, "recovery-save", save)
-                        ),
-                        modifier = Modifier.weight(1f).fillMaxWidth()
-                    )
-                } else if (state.restoring && state.problem == null) {
-                    Restoring(state)
-                } else if (!state.checking || noticeDue) {
-                    val message = when {
-                        state.problem != null -> R.string.recovery_failed
-                        else -> R.string.recovery_checking
+            if (confirmingDiscard) {
+                BackHandler { confirmingDiscard = false }
+                ConfirmDiscardScreen(
+                    keep = { confirmingDiscard = false },
+                    discard = {
+                        confirmingDiscard = false
+                        discard()
                     }
-                    Text(
-                        stringResource(message),
-                        Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
+                )
+            } else {
+                RecoveryBody(
+                    state = state,
+                    noticeDue = noticeDue,
+                    resume = resume,
+                    save = save,
+                    onDiscard = { confirmingDiscard = true },
+                    cancel = cancel,
+                    retry = retry,
+                    dismissProblem = dismissProblem
+                )
             }
         }
+    }
+}
+
+@Composable
+@Suppress("LongParameterList")
+private fun RecoveryBody(
+    state: RunRecoveryState,
+    noticeDue: Boolean,
+    resume: () -> Unit,
+    save: () -> Unit,
+    onDiscard: () -> Unit,
+    cancel: () -> Unit,
+    retry: () -> Unit,
+    dismissProblem: () -> Unit
+) {
+    val progress = state.progress
+    if (state.restoring && progress != null) RestoreRing(progress)
+    // Below the progress ring's arc when it is drawn (#250).
+    val top = if (progress != null) 20.dp else 12.dp
+    Column(
+        Modifier.fillMaxSize().padding(top = top).testTag("run-recovery"),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (state.interrupted) {
+            Text(
+                stringResource(R.string.recovery_title),
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center
+            )
+        }
+        when {
+            state.pending -> PendingChoice(
+                canResume = state.canResume,
+                resume = resume,
+                save = save,
+                discard = onDiscard,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+
+            state.restoring && state.problem == null -> Restoring(state, cancel)
+
+            state.discarding -> Text(
+                stringResource(R.string.recovery_discarding),
+                Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            state.problem != null -> ProblemChoice(
+                hasCandidate = state.hasCandidate,
+                retry = retry,
+                discard = onDiscard,
+                dismiss = dismissProblem,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+
+            !state.checking || noticeDue -> Text(
+                stringResource(R.string.recovery_checking),
+                Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+@Composable
+private fun PendingChoice(
+    canResume: Boolean,
+    resume: () -> Unit,
+    save: () -> Unit,
+    discard: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Notice(stringResource(R.string.recovery_retained))
+        val actions = if (canResume) {
+            listOf(
+                recoveryAction(
+                    R.string.recovery_resume,
+                    "recovery-resume",
+                    colors.primary,
+                    colors.onPrimary,
+                    resume
+                ),
+                recoveryAction(
+                    R.string.recovery_save,
+                    "recovery-save",
+                    colors.secondaryContainer,
+                    colors.onSecondaryContainer,
+                    save
+                ),
+                recoveryAction(
+                    R.string.stop_discard,
+                    "recovery-discard",
+                    colors.error,
+                    colors.onError,
+                    discard
+                )
+            )
+        } else {
+            listOf(
+                recoveryAction(
+                    R.string.recovery_save,
+                    "recovery-save",
+                    colors.primary,
+                    colors.onPrimary,
+                    save
+                ),
+                recoveryAction(
+                    R.string.stop_discard,
+                    "recovery-discard",
+                    colors.error,
+                    colors.onError,
+                    discard
+                )
+            )
+        }
+        RadialButtons(
+            actions = actions,
+            modifier = modifier,
+            compactLabels = canResume
+        )
+    }
+}
+
+@Composable
+private fun ProblemChoice(
+    hasCandidate: Boolean,
+    retry: () -> Unit,
+    discard: () -> Unit,
+    dismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            stringResource(R.string.recovery_failed),
+            Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall
+        )
+        val secondary = if (hasCandidate) {
+            recoveryAction(
+                R.string.stop_discard,
+                "recovery-discard",
+                colors.error,
+                colors.onError,
+                discard
+            )
+        } else {
+            recoveryAction(
+                R.string.recovery_continue,
+                "recovery-dismiss",
+                colors.secondaryContainer,
+                colors.onSecondaryContainer,
+                dismiss
+            )
+        }
+        RadialButtons(
+            actions = listOf(
+                recoveryAction(
+                    R.string.recovery_retry,
+                    "recovery-retry",
+                    colors.primary,
+                    colors.onPrimary,
+                    retry
+                ),
+                secondary
+            ),
+            modifier = modifier,
+            compactLabels = true
+        )
     }
 }
 
@@ -103,11 +282,11 @@ private fun RestoreRing(progress: Float) {
     )
 }
 
-/** Why the screen waits, how far the restore is and roughly how long it still takes (#250). */
+/** Why the screen waits, how far the restore is, roughly how long it still takes, and Cancel (#250). */
 @Composable
-private fun Restoring(state: RunRecoveryState) {
+private fun Restoring(state: RunRecoveryState, cancel: () -> Unit) {
     Column(
-        Modifier.padding(horizontal = 28.dp).padding(top = 10.dp),
+        Modifier.padding(horizontal = 24.dp).padding(top = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -125,21 +304,34 @@ private fun Restoring(state: RunRecoveryState) {
                 } else {
                     stringResource(R.string.recovery_time_left, percent, minutes)
                 },
-                Modifier.padding(top = 8.dp).testTag("recovery-estimate"),
+                Modifier.padding(top = 4.dp).testTag("recovery-estimate"),
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )
         }
+        CompactButton(
+            label = stringResource(R.string.recovery_cancel),
+            modifier = Modifier.padding(top = 6.dp).testTag("recovery-cancel"),
+            height = CANCEL_BUTTON_HEIGHT_DP.dp,
+            enabled = !state.cancelling,
+            onClick = cancel
+        )
     }
 }
 
 @Composable
-private fun recoveryAction(label: Int, tag: String, click: () -> Unit) = RadialAction(
+private fun recoveryAction(
+    label: Int,
+    tag: String,
+    containerColor: Color,
+    contentColor: Color,
+    click: () -> Unit
+) = RadialAction(
     label = stringResource(label),
     iconRes = null,
-    containerColor = MaterialTheme.colorScheme.primary,
-    contentColor = MaterialTheme.colorScheme.onPrimary,
+    containerColor = containerColor,
+    contentColor = contentColor,
     tag = tag,
     onClick = click
 )

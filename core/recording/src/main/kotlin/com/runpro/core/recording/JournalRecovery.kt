@@ -1,6 +1,7 @@
 package com.runpro.core.recording
 
 import com.runpro.core.journal.JournalPolicy
+import com.runpro.core.journal.JournalReadCancelledException
 import com.runpro.core.journal.JournalReader
 import com.runpro.core.journal.JournalRecord
 import com.runpro.core.journal.JournalWriter
@@ -79,31 +80,42 @@ object JournalRecovery {
         config: EngineConfig = EngineConfig(),
         clock: MonotonicClock = MonotonicClock.SYSTEM,
         policy: JournalPolicy = JournalPolicy(),
-        progress: RestoreProgress? = null
+        progress: RestoreProgress? = null,
+        cancelled: () -> Boolean = { false }
     ): RecordingSession {
         val total = if (progress == null) 0L else Files.size(file)
-        val contents = JournalReader.read(file, progress?.let { pass(it, total, first = true) })
+        val contents = JournalReader.read(
+            file,
+            cancelled = cancelled,
+            progress = progress?.let { pass(it, total, first = true) }
+        )
         require(contents.skippedRecords == 0) { "Cannot recover a journal with unknown records" }
         require(!contents.isStopped) { "The run is already stopped" }
         val start = contents.records.firstOrNull() as? JournalRecord.RunStarted
         requireNotNull(start) { "The journal must begin with a run start" }
         // Validate/rebuild before opening for writes so invalid histories remain untouched.
         val rebuilt = startedMachine(start, config)
-        val last = replayJournal(contents, rebuilt)
+        val last = replayJournal(contents, rebuilt, cancelled = cancelled)
         rebuilt.automaticLaps = mode == RecoveryMode.RESUME_SAME_BOOT
         val prefixProgress = progress?.let { pass(it, total, first = false) }
-        val writer = JournalWriter.resume(file, clock, policy, prefixProgress)
+        val writer = JournalWriter.resume(file, clock, policy, prefixProgress, cancelled)
         val session = RecordingSession(rebuilt, writer)
-        if (mode == RecoveryMode.SAVE) {
-            try {
-                session.handle(EngineInput.Stop(last, StopReason.RECOVERY))
-                session.failure?.let { throw it }
-            } catch (e: IOException) {
-                session.abort()
-                throw e
-            }
+        if (cancelled()) {
+            session.abort()
+            throw JournalReadCancelledException()
         }
+        if (mode == RecoveryMode.SAVE) finishSave(session, last)
         return session
+    }
+
+    private fun finishSave(session: RecordingSession, last: com.runpro.core.model.Timestamp) {
+        try {
+            session.handle(EngineInput.Stop(last, StopReason.RECOVERY))
+            session.failure?.let { throw it }
+        } catch (e: IOException) {
+            session.abort()
+            throw e
+        }
     }
 
     /** One of the two reads of a restore, as half of its [RestoreProgress]. */

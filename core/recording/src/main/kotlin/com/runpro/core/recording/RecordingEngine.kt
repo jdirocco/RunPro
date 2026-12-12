@@ -53,7 +53,7 @@ class RecordingEngine(
     )
     private sealed interface Request {
         data class Input(val value: EngineInput) : Request
-        data class Restore(val factory: () -> RecordingSession) : Request
+        data class Restore(val factory: () -> RecordingSession?) : Request
     }
 
     private val inputs = Channel<Request>(Channel.UNLIMITED)
@@ -75,9 +75,10 @@ class RecordingEngine(
     /**
      * Restores into an idle engine on its worker, retaining the state flow and input ordering (R2/R6).
      * The caller verifies boot continuity and exclusive journal ownership. Active/stopped runs reject
-     * replacement; a restore factory failure is reported through [failure], like the initial factory.
+     * replacement; returning `null` from [factory] (e.g. a cancelled restore) leaves the idle session
+     * open and ready for further inputs. Uncaught factory failures close submission through [failure].
      */
-    fun restore(factory: () -> RecordingSession): Boolean =
+    fun restore(factory: () -> RecordingSession?): Boolean =
         inputs.trySend(Request.Restore(factory)).isSuccess
 
     /** Stops processing; queued inputs that were not processed yet are dropped. */
@@ -126,8 +127,12 @@ class RecordingEngine(
 
             is Request.Restore -> if (recording.state.phase == RunPhase.IDLE) {
                 val restored = request.factory()
-                recording.close()
-                restored
+                if (restored != null) {
+                    recording.close()
+                    restored
+                } else {
+                    recording
+                }
             } else {
                 recording
             }

@@ -4,6 +4,7 @@ import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunId
 import java.io.BufferedInputStream
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
@@ -84,6 +85,9 @@ fun interface ReadProgress {
     fun read(bytes: Long)
 }
 
+/** Thrown when a caller cancels an in-progress [JournalReader.read]. */
+class JournalReadCancelledException : InterruptedIOException("Journal read cancelled")
+
 /**
  * Reads journals written by [JournalWriter]. It keeps every record before the first damaged one: a cut tail
  * (the writer died mid-write) or a damaged record never makes reading fail, it only ends it.
@@ -101,25 +105,33 @@ object JournalReader {
     /** Bytes between two [ReadProgress] reports. */
     const val PROGRESS_STEP_BYTES = 64L * 1024
 
-    fun read(file: Path, progress: ReadProgress? = null): JournalContents =
-        Files.newInputStream(file).use { read(it, progress) }
+    fun read(
+        file: Path,
+        cancelled: () -> Boolean = { false },
+        progress: ReadProgress? = null
+    ): JournalContents = Files.newInputStream(file).use { read(it, cancelled, progress) }
 
     /** Reads the whole journal from [input]; does not close it. */
-    fun read(input: InputStream, progress: ReadProgress? = null): JournalContents =
-        read(input, JournalFormat.MAGIC, progress)
+    fun read(
+        input: InputStream,
+        cancelled: () -> Boolean = { false },
+        progress: ReadProgress? = null
+    ): JournalContents = read(input, JournalFormat.MAGIC, cancelled, progress)
 
     /** Reads a file of the journal layout whose header starts with [magic] (journal or IMU stream). */
     internal fun read(
         input: InputStream,
         magic: ByteArray,
+        cancelled: () -> Boolean = { false },
         progress: ReadProgress? = null
     ): JournalContents {
+        if (cancelled()) throw JournalReadCancelledException()
         val stream = BufferedInputStream(input, BUFFER_SIZE)
         if (!readHeader(stream, magic)) {
             progress?.read(0)
             return JournalContents(emptyList(), JournalEnd.Truncated, validLength = 0)
         }
-        return readRecords(stream, progress)
+        return readRecords(stream, progress, cancelled)
     }
 
     fun status(file: Path): JournalStatus = Files.newInputStream(file).use(::status)
@@ -180,12 +192,17 @@ object JournalReader {
         }
     }
 
-    private fun readRecords(stream: InputStream, progress: ReadProgress?): JournalContents {
+    private fun readRecords(
+        stream: InputStream,
+        progress: ReadProgress?,
+        cancelled: () -> Boolean
+    ): JournalContents {
         val records = mutableListOf<JournalRecord>()
         var skipped = 0
         var offset = JournalFormat.HEADER_SIZE.toLong()
         var report = PROGRESS_STEP_BYTES
         while (true) {
+            if (cancelled()) throw JournalReadCancelledException()
             val end = when (val next = readRecord(stream, offset)) {
                 is Next.Payload -> {
                     decode(next.payload)?.let(records::add) ?: skipped++

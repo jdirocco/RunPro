@@ -1,5 +1,6 @@
 package com.runpro.core.recording
 
+import com.runpro.core.journal.JournalReadCancelledException
 import com.runpro.core.journal.JournalReader
 import com.runpro.core.journal.JournalRecord
 import com.runpro.core.journal.JournalWriter
@@ -10,8 +11,11 @@ import com.runpro.core.model.SourceId
 import com.runpro.core.recording.TestTime.at
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 
@@ -40,6 +44,38 @@ class RecoveryProgressTest {
         }
         val maxReports = 2 * (Files.size(plain) / JournalReader.PROGRESS_STEP_BYTES + 1)
         assertTrue(reports.size <= maxReports, "${reports.size} reports")
+    }
+
+    @Test
+    fun `cancelling restore mid-read or mid-resume leaves the journal unchanged`(
+        @TempDir dir: Path
+    ) {
+        val file = longRun(dir.resolve("cancel.journal"))
+        val original = Files.readAllBytes(file)
+
+        // Cancel during pass 1 (JournalReader.read)
+        val cancelPass1 = AtomicBoolean(false)
+        assertFailsWith<JournalReadCancelledException> {
+            JournalRecovery.restore(
+                file,
+                RecoveryMode.SAVE,
+                progress = { if (it > 0.1f) cancelPass1.set(true) },
+                cancelled = cancelPass1::get
+            )
+        }
+        assertContentEquals(original, Files.readAllBytes(file))
+
+        // Cancel during pass 2 (JournalWriter.resume)
+        val cancelPass2 = AtomicBoolean(false)
+        assertFailsWith<JournalReadCancelledException> {
+            JournalRecovery.restore(
+                file,
+                RecoveryMode.SAVE,
+                progress = { if (it > 0.6f) cancelPass2.set(true) },
+                cancelled = cancelPass2::get
+            )
+        }
+        assertContentEquals(original, Files.readAllBytes(file))
     }
 
     @Test
