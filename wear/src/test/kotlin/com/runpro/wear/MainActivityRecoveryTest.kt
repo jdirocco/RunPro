@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.wear.ambient.AmbientLifecycleObserver
@@ -18,8 +19,10 @@ import com.runpro.core.model.Timestamp
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.wear.sync.WatchStorage
+import java.nio.file.Path
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -129,6 +132,52 @@ class MainActivityRecoveryTest {
     }
 
     @Test
+    fun `field reboot prompt keeps one binding through the observed service churn windows`() {
+        interruptedRun()
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 8)
+        val binder = bind(service().get())
+        awaitRecovery("prompt ready") { binder.recovery.value.pending }
+        val schedule = JSONObject(
+            Path.of(
+                System.getProperty("runpro.traces"),
+                "2026-12-12-reboot-recovery.json"
+            ).toFile().readText()
+        ).getJSONArray("windows")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val connection = shadowOf(app).boundServiceConnections.single()
+            var stops = 0
+            for (window in 0 until schedule.length()) {
+                val events = schedule.getJSONObject(window).getJSONArray("events")
+                var previous = events.getJSONObject(0).getLong("elapsed_ms")
+                for (index in 0 until events.length()) {
+                    val event = events.getJSONObject(index)
+                    val elapsed = event.getLong("elapsed_ms")
+                    ShadowSystemClock.advanceBy(Duration.ofMillis(elapsed - previous))
+                    previous = elapsed
+                    when (event.getString("message")) {
+                        "service destroyed" -> {
+                            scenario.moveToState(Lifecycle.State.CREATED)
+                            stops++
+                        }
+
+                        "service started" -> scenario.moveToState(Lifecycle.State.RESUMED)
+                    }
+                    assertEquals(listOf(connection), shadowOf(app).boundServiceConnections)
+                    assertTrue(binder.recovery.value.pending)
+                }
+            }
+            assertEquals(6, stops)
+            compose.onNodeWithTag("recovery-save").assertIsDisplayed()
+            awaitRecovery("screen shown logged") {
+                WatchStorage.sensorLog(app).listFiles().orEmpty().any {
+                    "recovery screen shown journal=" in it.readText()
+                }
+            }
+        }
+        assertTrue(shadowOf(app).boundServiceConnections.isEmpty())
+    }
+
+    @Test
     fun `a check never claims an interrupted run and shows Home when nothing is pending`() {
         val gate = CountDownLatch(1)
         RecoveryScanner.of(app).beforeScan = { gate.await() }
@@ -152,6 +201,24 @@ class MainActivityRecoveryTest {
             compose.mainClock.autoAdvance = true
             compose.onNodeWithTag("run-recovery").assertDoesNotExist()
             compose.onNodeWithTag("home").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `an empty scan releases the retained binding while the activity is stopped`() {
+        val gate = CountDownLatch(1)
+        RecoveryScanner.of(app).beforeScan = { gate.await() }
+        val binder = bind(service().get())
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.moveToState(Lifecycle.State.CREATED)
+            assertEquals(1, shadowOf(app).boundServiceConnections.size)
+            gate.countDown()
+            awaitRecovery("idle binding released without waking the screen") {
+                !binder.recovery.value.blocked && shadowOf(app).boundServiceConnections.isEmpty()
+            }
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.onNodeWithTag("home").assertIsDisplayed()
+            assertEquals(1, shadowOf(app).boundServiceConnections.size)
         }
     }
 

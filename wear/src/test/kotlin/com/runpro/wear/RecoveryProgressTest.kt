@@ -124,6 +124,35 @@ class RecoveryProgressTest {
         recovery.close()
     }
 
+    @Test
+    fun `diagnostic timings separate prompt wait queue wait and worker execution`() {
+        interruptedRun()
+        val notes = mutableListOf<String>()
+        val recovery = WatchRunRecovery(app, Handler(Looper.getMainLooper()), note = notes::add)
+        recovery.check { _, _ -> }
+        awaitRecovery("prompt ready") { recovery.state.value.pending }
+        recovery.screenShown()
+        recovery.screenShown() // Recomposition cannot duplicate the shown entry.
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(30))
+        val candidate = requireNotNull(recovery.choose(RecoveryMode.SAVE))
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+        recovery.restoreStarted(candidate)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
+        recovery.restored(journalSaved = true)
+        assertEquals(1, notes.count { it.startsWith("recovery screen shown") })
+        assertTrue(notes.single { it.startsWith("recovery choice=SAVE") }.endsWith("wait_ms=30000"))
+        assertTrue(
+            notes.single {
+                it.startsWith("recovery restore started")
+            }.endsWith("queue_ms=1000")
+        )
+        assertTrue(
+            notes.single { it.startsWith("recovery restore completed") }
+                .endsWith("duration_ms=2000 total_ms=3000 journal_saved=true")
+        )
+        recovery.close()
+    }
+
     private fun show(state: RunRecoveryState, cancel: () -> Unit = {}) {
         compose.setContent { RecoveryScreen(state, resume = {}, save = {}, cancel = cancel) }
         compose.onNodeWithTag("run-recovery").assertIsDisplayed()

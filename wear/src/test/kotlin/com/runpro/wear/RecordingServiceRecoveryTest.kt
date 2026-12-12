@@ -153,6 +153,26 @@ class RecordingServiceRecoveryTest {
     }
 
     @Test
+    fun `recovery writes prompt choice worker timing and saved completion to the sensor log`() {
+        val (id, _) = interruptedRun()
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 8)
+        val binder = service().get().binder()
+        awaitRecovery("reboot choice") { binder.recovery.value.pending }
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(30))
+        binder.recoverRun(RecoveryMode.SAVE)
+        awaitRecovery("saved") { binder.state.value.journalSaved }
+        awaitRecovery("completion logged") { "recovery restore completed" in sensorNotes() }
+        val notes = sensorNotes()
+        assertTrue(notes.contains("recovery prompt journal=$id.journal"))
+        assertTrue(notes.contains("recovery choice=SAVE journal=$id.journal"))
+        assertTrue(notes.contains("recovery restore started journal=$id.journal"))
+        assertTrue(notes.contains("wait_ms=30000"))
+        assertTrue(notes.contains("bytes="))
+        assertTrue(notes.contains("duration_ms="))
+        assertTrue(notes.contains("journal_saved=true"))
+    }
+
+    @Test
     fun `sticky process restart resumes the real journal and adopts the surviving exercise`() {
         val (id, prefix) = interruptedRun()
         val service = service().get()
@@ -368,6 +388,10 @@ class RecordingServiceRecoveryTest {
 
         binder.discardRecovery()
         awaitRecovery("discarded") { !binder.recovery.value.blocked }
+        awaitRecovery("deletion logged") {
+            "recovery discard completed journal=$id.journal deleted=true" in sensorNotes()
+        }
+        assertTrue("recovery choice=DISCARD journal=$id.journal" in sensorNotes())
         assertFalse(file.exists())
         assertFalse(reserve.exists())
         awaitRecovery("exercise cleaned") { !exercise.active }
@@ -406,6 +430,10 @@ class RecordingServiceRecoveryTest {
         binder.recoverRun(RecoveryMode.SAVE)
         binder.cancelRecovery()
         awaitRecovery("returned to pending") { binder.recovery.value.pending }
+        awaitRecovery("cancellation logged") {
+            "recovery restore cancelled journal=" in
+                sensorNotes()
+        }
         assertArrayEquals(original, file.readBytes())
         assertEquals(RunPhase.IDLE, binder.state.value.phase)
         assertEquals(null, binder.failure.value)
@@ -435,6 +463,9 @@ class RecordingServiceRecoveryTest {
 
         binder.recoverRun(RecoveryMode.SAVE)
         awaitRecovery("problem shown") { binder.recovery.value.problem != null }
+        awaitRecovery("failure logged") {
+            "recovery restore failed journal=$id.journal retained=true" in sensorNotes()
+        }
         assertTrue(binder.recovery.value.hasCandidate)
         assertEquals(RunPhase.IDLE, binder.state.value.phase)
         assertEquals(null, binder.failure.value)
@@ -446,6 +477,9 @@ class RecordingServiceRecoveryTest {
         service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
         awaitRecovery("new run started") { binder.state.value.phase == RunPhase.RUNNING }
     }
+
+    private fun sensorNotes() = WatchStorage.sensorLog(app).listFiles().orEmpty()
+        .filter { it.extension == "log" }.joinToString("\n") { it.readText() }
 
     private fun verifySaved(id: RunId, revision: Int) {
         val journal = WatchStorage.journals(app).resolve("$id.journal").toPath()

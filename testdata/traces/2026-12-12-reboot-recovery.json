@@ -1,0 +1,100 @@
+{
+  "issue": 258,
+  "kind": "diagnostic schedule",
+  "source_log": "2026-12-12-out-of-range-sensors.sensor.log.gz",
+  "journal_available": false,
+  "note": "Exact service/phase lines from the original watch log. Prompt and tap times were not captured; the service-start-to-STOPPED interval is not a measured restore duration. Tests use synthetic journals and lifecycle stops to model these windows.",
+  "run_id_prefix": "57863be5",
+  "retained_timer_seconds": 239.4,
+  "windows": [
+    {
+      "reported_choice": "SAVE",
+      "prompt_shown_utc": null,
+      "choice_utc": null,
+      "events": [
+        {
+          "utc": "2026-12-12T12:53:10.012Z",
+          "elapsed_ms": 123939,
+          "message": "service started"
+        },
+        {
+          "utc": "2026-12-12T12:53:11.642Z",
+          "elapsed_ms": 125569,
+          "message": "service destroyed"
+        },
+        {
+          "utc": "2026-12-12T12:53:11.806Z",
+          "elapsed_ms": 125733,
+          "message": "service started"
+        },
+        {
+          "utc": "2026-12-12T12:53:14.286Z",
+          "elapsed_ms": 128213,
+          "message": "service destroyed"
+        },
+        {
+          "utc": "2026-12-12T12:53:19.131Z",
+          "elapsed_ms": 133058,
+          "message": "service started"
+        },
+        {
+          "utc": "2026-12-12T12:55:34.955Z",
+          "elapsed_ms": 268882,
+          "message": "phase IDLE -> STOPPED"
+        }
+      ]
+    },
+    {
+      "reported_choice": "DISCARD",
+      "prompt_shown_utc": null,
+      "choice_utc": null,
+      "events": [
+        {
+          "utc": "2026-12-12T13:01:10.841Z",
+          "elapsed_ms": 156639,
+          "message": "service started"
+        },
+        {
+          "utc": "2026-12-12T13:01:32.945Z",
+          "elapsed_ms": 178743,
+          "message": "service destroyed"
+        },
+        {
+          "utc": "2026-12-12T13:01:33.202Z",
+          "elapsed_ms": 179001,
+          "message": "service started"
+        },
+        {
+          "utc": "2026-12-12T13:01:33.317Z",
+          "elapsed_ms": 179115,
+          "message": "service destroyed"
+        },
+        {
+          "utc": "2026-12-12T13:01:33.695Z",
+          "elapsed_ms": 179494,
+          "message": "service started"
+        },
+        {
+          "utc": "2026-12-12T13:02:15.494Z",
+          "elapsed_ms": 221293,
+          "message": "service destroyed"
+        },
+        {
+          "utc": "2026-12-12T13:02:29.584Z",
+          "elapsed_ms": 235383,
+          "message": "service started"
+        },
+        {
+          "utc": "2026-12-12T13:02:39.618Z",
+          "elapsed_ms": 245417,
+          "message": "service destroyed"
+        },
+        {
+          "utc": "2026-12-12T13:03:00.135Z",
+          "elapsed_ms": 265933,
+          "message": "service started"
+        }
+      ]
+    }
+  ]
+}

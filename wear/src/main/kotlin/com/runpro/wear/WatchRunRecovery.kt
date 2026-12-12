@@ -63,7 +63,8 @@ internal class WatchRunRecovery(
     private val context: Context,
     private val main: Handler,
     private val finishExercise: () -> Unit = {},
-    private val onScanFailure: (Throwable) -> Unit = {}
+    private val onScanFailure: (Throwable) -> Unit = {},
+    private val note: (String) -> Unit = {}
 ) : AutoCloseable {
     private val scanner = RecoveryScanner.of(context)
     private val view = MutableStateFlow(RunRecoveryState())
@@ -81,6 +82,11 @@ internal class WatchRunRecovery(
     private var whenPending: (() -> Unit)? = null
     private var sticky = false
     private var closed = false
+    private var prompted: Path? = null
+    private var promptAt = 0L
+    private var screenJournal: Path? = null
+
+    @Volatile private var workerStartedAt = 0L
 
     /** Called by the engine's factory before any RunStarted can be written/published (R1/R2). */
     fun createSession(): RecordingSession = scanner.createSession()
@@ -153,8 +159,37 @@ internal class WatchRunRecovery(
             val mode = if (candidate.canResume) RecoveryMode.RESUME_SAME_BOOT else RecoveryMode.SAVE
             resume(mode, true)
         } else {
+            prompt(candidate)
             onPending?.invoke()
         }
+    }
+
+    private fun prompt(candidate: RecoveryCandidate) {
+        if (prompted == candidate.file) return
+        prompted = candidate.file
+        promptAt = SystemClock.elapsedRealtime()
+        note(
+            "recovery prompt journal=${candidate.file.fileName} bytes=${candidate.bytes} " +
+                "can_resume=${candidate.canResume}"
+        )
+    }
+
+    /** Main thread: the activity rendered the choice, after the scan found a journal. */
+    fun screenShown() {
+        val candidate = selected?.takeIf { view.value.pending } ?: return
+        if (screenJournal == candidate.file) return
+        screenJournal = candidate.file
+        note("recovery screen shown journal=${candidate.file.fileName}")
+    }
+
+    /** Engine thread: measured separately from the prompt and engine queue waits. */
+    fun restoreStarted(candidate: RecoveryCandidate) {
+        workerStartedAt = SystemClock.elapsedRealtime()
+        note(
+            "recovery restore started journal=${candidate.file.fileName} " +
+                "bytes=${candidate.bytes} " +
+                "queue_ms=${workerStartedAt - restoreStartedAt}"
+        )
     }
 
     /** Main thread: reserves the selected file against duplicate taps or sticky/bind races. */
@@ -169,6 +204,14 @@ internal class WatchRunRecovery(
         restoreCancelled.set(false)
         restoreStartedAt = SystemClock.elapsedRealtime()
         shownPercent.set(0)
+        val wait = if (prompted == candidate.file) restoreStartedAt - promptAt else 0L
+        note(
+            "recovery choice=$mode journal=${candidate.file.fileName} " +
+                "bytes=${candidate.bytes} wait_ms=$wait"
+        )
+        prompted = null
+        screenJournal = null
+        workerStartedAt = restoreStartedAt
         view.value = RunRecoveryState(
             restoring = true,
             canResume = candidate.canResume,
@@ -190,8 +233,13 @@ internal class WatchRunRecovery(
     /** Main thread: restores the pending prompt after an in-progress restore was cancelled. */
     fun cancelled(candidate: RecoveryCandidate) {
         if (closed) return
+        note(
+            "recovery restore cancelled journal=${candidate.file.fileName} " +
+                "duration_ms=${restoreDuration()}"
+        )
         scanner.unclaim(candidate)
         selected = candidate
+        prompt(candidate)
         selectedBytes = candidate.bytes
         view.value = RunRecoveryState(
             pending = true,
@@ -208,11 +256,20 @@ internal class WatchRunRecovery(
                 !current.restoring &&
                 !current.discarding
         } ?: return
+        note("recovery choice=DISCARD journal=${candidate.file.fileName} bytes=${candidate.bytes}")
+        prompted = null
+        screenJournal = null
+        val started = SystemClock.elapsedRealtime()
         view.value = RunRecoveryState(discarding = true, hasCandidate = true)
         scanner.discard(candidate.file, main) { result ->
             if (closed) return@discard
             result.fold(
                 onSuccess = { next ->
+                    note(
+                        "recovery discard completed journal=${candidate.file.fileName} " +
+                            "deleted=true " +
+                            "duration_ms=${SystemClock.elapsedRealtime() - started}"
+                    )
                     if (next.candidates.none { it.canResume }) finishExercise()
                     val primary = next.primary
                     selected = primary
@@ -222,7 +279,7 @@ internal class WatchRunRecovery(
                         canResume = primary?.canResume == true,
                         hasCandidate = primary != null
                     )
-                    if (primary == null) onEmpty()
+                    if (primary == null) onEmpty() else prompt(primary)
                 },
                 onFailure = { error -> failed(error, candidate) }
             )
@@ -236,6 +293,7 @@ internal class WatchRunRecovery(
         if (candidate != null) {
             scanner.unclaim(candidate)
             selectedBytes = candidate.bytes
+            prompt(candidate)
             view.value = RunRecoveryState(
                 pending = true,
                 canResume = candidate.canResume,
@@ -258,7 +316,7 @@ internal class WatchRunRecovery(
 
     /**
      * Engine thread, while [JournalRecovery.restore] reads the chosen journal: publishes at most one state per
-     * whole percent, so a long restore makes at most a hundred screen updates and no work per record (R6).
+     * whole percent, so a long restore makes at most a hundred screen updates (R6).
      */
     val progress = RestoreProgress { fraction ->
         val percent = (fraction * PERCENT).toInt().coerceIn(0, PERCENT)
@@ -281,13 +339,32 @@ internal class WatchRunRecovery(
         }
     }
 
-    /** Engine or main thread, called only after the session has been restored (and SAVE has synced/closed). */
-    fun restored() {
+    /** Called after restore is published; SAVE has already synced and closed the journal. */
+    fun restored(journalSaved: Boolean = false) {
+        note(
+            "recovery restore completed journal=${selected?.file?.fileName} bytes=$selectedBytes " +
+                "duration_ms=${restoreDuration()} " +
+                "total_ms=${SystemClock.elapsedRealtime() - restoreStartedAt} " +
+                "journal_saved=$journalSaved"
+        )
         view.value = RunRecoveryState()
     }
 
+    private fun restoreDuration() =
+        (SystemClock.elapsedRealtime() - workerStartedAt).coerceAtLeast(0)
+
     fun failed(error: Throwable, candidate: RecoveryCandidate? = selected) {
         Log.e(TAG, "Recovery failed; journal retained", error)
+        val operation = when {
+            view.value.restoring -> "restore"
+            view.value.discarding -> "discard"
+            else -> "scan"
+        }
+        val duration = if (view.value.restoring) " duration_ms=${restoreDuration()}" else ""
+        note(
+            "recovery $operation failed journal=${candidate?.file?.fileName} retained=true" +
+                "$duration error=${error.javaClass.simpleName}"
+        )
         if (candidate != null) {
             selected = candidate
             selectedBytes = candidate.bytes

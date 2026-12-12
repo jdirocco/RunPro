@@ -42,6 +42,53 @@ class JournalResumeTest {
     }
 
     @Test
+    fun `resume rebuilds from its single validated read before touching a damaged tail`(
+        @TempDir dir: Path
+    ) {
+        val file = dir.resolve("rebuild.journal")
+        JournalWriter.create(file).use {
+            it.append(started())
+            it.append(samples(hr(1, 140)))
+        }
+        Files.write(file, byteArrayOf(0, 0), StandardOpenOption.APPEND)
+        val before = Files.readAllBytes(file)
+        var calls = 0
+        assertFailsWith<IllegalStateException> {
+            JournalWriter.resume(file, beforeResume = { contents ->
+                calls++
+                assertEquals(listOf(started(), samples(hr(1, 140))), contents.records)
+                assertContentEquals(before, Files.readAllBytes(file))
+                error("Invalid replay")
+            })
+        }
+        assertEquals(1, calls)
+        assertContentEquals(before, Files.readAllBytes(file))
+        // The channel is closed after a failed rebuild; a retry can safely continue the intact prefix.
+        JournalWriter.resume(file, beforeResume = { calls++ }).use {
+            it.append(event(RunEvent.Stopped(at(2), StopReason.RECOVERY)))
+        }
+        assertEquals(2, calls)
+        assertEquals(JournalEnd.Clean, JournalReader.read(file).end)
+    }
+
+    @Test
+    fun `cancellation after rebuild leaves even the damaged tail unchanged`(@TempDir dir: Path) {
+        val file = dir.resolve("cancel-rebuild.journal")
+        JournalWriter.create(file).use { it.append(started()) }
+        Files.write(file, byteArrayOf(0), StandardOpenOption.APPEND)
+        val before = Files.readAllBytes(file)
+        var cancelled = false
+        assertFailsWith<JournalReadCancelledException> {
+            JournalWriter.resume(
+                file,
+                cancelled = { cancelled },
+                beforeResume = { cancelled = true }
+            )
+        }
+        assertContentEquals(before, Files.readAllBytes(file))
+    }
+
+    @Test
     fun `unknown records are preserved and cannot be continued`(@TempDir dir: Path) {
         val file = dir.resolve("future.journal")
         JournalWriter.create(file).use { it.append(started()) }

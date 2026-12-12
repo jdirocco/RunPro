@@ -119,11 +119,17 @@ internal fun replayJournal(
     contents: JournalContents,
     machine: RecordingStateMachine,
     onSample: (sample: Sample, admitted: Boolean) -> Unit = { _, _ -> },
-    cancelled: () -> Boolean = { false }
+    cancelled: () -> Boolean = { false },
+    replayed: ((Int) -> Unit)? = null
 ): Timestamp {
     val start = contents.records.first() as JournalRecord.RunStarted
     var last = start.time
-    for (record in contents.records.drop(1)) {
+    val reportStep = maxOf(
+        1,
+        (contents.records.size + REPLAY_PROGRESS_STEPS - 1) / REPLAY_PROGRESS_STEPS
+    )
+    for (index in 1 until contents.records.size) {
+        val record = contents.records[index]
         if (cancelled()) throw JournalReadCancelledException()
         when (record) {
             is JournalRecord.RunStarted -> error("Multiple run starts in one journal")
@@ -157,7 +163,11 @@ internal fun replayJournal(
                     "A calibration before the run stop"
                 }
         }
+        if (replayed != null && index % reportStep == 0) replayed(index)
     }
+    replayed?.invoke(contents.records.size)
     machine.restoreClock(last)
     return last
 }
+
+private const val REPLAY_PROGRESS_STEPS = 50
