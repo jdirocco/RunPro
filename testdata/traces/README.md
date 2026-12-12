@@ -92,6 +92,15 @@ record is kept.
 | `2026-12-11-silent-runpod.sensor.log.gz` | #242 | Galaxy Watch 5 Pro, 2026-12-11, sensor log of a 50m41s run (`sensor-000185.log` + `sensor-000186.log`, service start to service end; no debug trace was recorded) | Text sensor log (`SensorLog` format, not JSONL): Polar H10 streaming, Zwift RunPod with 229 GATT sessions, 92 subscribed without a notification and 136 connect timeouts. Read by `SilentFootpodReplayTest` |
 | `2026-12-01-stale-window-backup-dropped.jsonl.gz` | #145 | Galaxy Watch 5 Pro, 2026-12-01, full 52 min run (run 2 of #14) | Polar H10 from 50 s, Health Services batched up to 180 s late with the screen off, live fused location (skips about one second in four), 55 speed and 39 location round trips |
 
+`2026-12-12-out-of-range-sensors.sensor.log.gz` (#259) is the original, unedited sensor log
+`field-2026-12-12-f3-f4/sensor-000001.log` from the Galaxy Watch 5 Pro (2026-12-12, `ea4adcd`).
+It is text in `SensorLog` format, not a JSONL sample trace. The paired Polar H10 and Zwift RunPod
+were out of range: 39 attempts and 38 connect timeouts per sensor across five BLE lifetimes, including
+process restarts, two reboots (monotonic clock resets), a cancelled warm-up and an interrupted run.
+No measurement trace was captured. `OutOfRangeSensorsReplayTest` separates the lifetimes at their first
+CONNECT, uses each one's first/last BLE observation as its window, and replays the absent callbacks
+through `BleSensorLink` and a synthetic running session. It does not invent data or fill unobserved gaps.
+
 ## Diagnostic schedules
 
 `2026-12-11-post-run-export-contention.json` (#243) transcribes the issue's reported log times,

@@ -35,7 +35,8 @@ is #20. This issue implements the policy already specified in `ARCHITECTURE.md`,
   Eight is below the specified 10 s maximum: sleeping for 10 s alone would exhaust R8's entire budget.
   Only notifications from **all** required streams reset backoff; successful connection/CCCD callbacks
   alone cannot repeatedly reset a broken device to a fast retry loop.
-  A sensor that keeps subscribing without any notification moves to a 15/30/60 s backoff (ADR 0042, #242).
+  Before its first measurement, a sensor that repeatedly subscribes silently or times out CONNECT moves
+  to a 15/30/60 s backoff (ADR 0042, #242/#259). After a measurement, fast retries persist until stop/start.
 - Each required periodic measurement characteristic has its own five-second silence watchdog. Optional
   battery notifications do not count. Silence enters Resubscribing and queues the subscription writes
   again. Actual notifications from every required stream must return during those writes or within
