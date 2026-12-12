@@ -85,8 +85,20 @@ ANDROID_SERIAL=192.0.2.10:39517 ./rp install
 The command checks that the selected device is online and identifies as a watch, builds
 `:wear:assembleDebug`, then runs `adb -s SERIAL install -r` for
 `wear/build/outputs/apk/debug/wear-debug.apk`. It exits on a build/install failure and never installs
-on every connected device. `-r` updates the app while retaining its data. Finish any active workout
-before installing a development build.
+on every connected device. `-r` updates the app while retaining its data.
+
+Before building and again just before installation, it checks for files in `files/journals` using
+`run-as com.runpro.wear` (debug builds) and for a foreground `RecordingService` using `dumpsys activity
+services com.runpro.wear`. Either signal refuses installation, lists journal/run ids when available,
+and asks you to **stop or save the run first**. Even saved journals awaiting phone sync block the
+check. A missing package/directory is normal on a first install; a non-debuggable package uses the
+service check. Other query failures stop installation.
+
+To deliberately bypass the run check, use `./rp install --force` or `./rp install SERIAL --force`.
+It warns that replacing the package can kill an active recording; device and build checks still apply.
+Keep the watch idle until the command has finished: the final ADB check and installation are not atomic.
+After `Success`, the command prints the installed `lastUpdateTime` from `dumpsys package com.runpro.wear`
+(or says the timestamp is unavailable). Wait for completion before starting a run or field test.
 
 ## Owner acceptance check for issue #6
 

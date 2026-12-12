@@ -90,6 +90,21 @@ Se hai anche un telefono collegato con adb, indica l'orologio (come argomento o 
 ./rp install 192.168.1.42:41567
 ```
 
+Prima della compilazione e di nuovo subito prima dell'installazione, `./rp install` controlla se
+`files/journals` contiene file (con `run-as`, nelle build di debug) oppure se `RecordingService` è in
+primo piano (con `dumpsys activity services`). In tal caso si ferma, mostra gli id delle corse disponibili
+e chiede di fermare o salvare prima la corsa (**stop or save the run first**). Anche i journal di corse
+già salvate, in attesa di sincronizzazione con il telefono, bloccano il controllo. Alla prima installazione
+il pacchetto o la cartella possono mancare; con una build non di debug resta il controllo del servizio.
+Gli altri errori di lettura interrompono l'installazione.
+
+Per saltare deliberatamente il controllo usa `./rp install --force` oppure
+`./rp install 192.168.1.42:41567 --force`: l'aggiornamento può terminare una registrazione attiva.
+La selezione dell'orologio e i controlli di compilazione restano obbligatori. Non avviare una corsa
+finché il comando non è terminato: il controllo finale e la sostituzione del pacchetto sono operazioni
+separate. Dopo `Success` viene stampato `lastUpdateTime` del pacchetto installato (oppure un messaggio
+se la data non è disponibile), così sai quando la nuova build è pronta per il test.
+
 RunPro compare nell'elenco app dell'orologio.
 
 ### App RunPro sul telefono (sincronizzazione delle corse)
