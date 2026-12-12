@@ -22,7 +22,6 @@ include(
     ":core:journal",
     ":core:fit",
     ":core:sync",
-    ":core:dynamics",
     ":core:ble",
     ":tools:replay",
     ":wear",

@@ -19,7 +19,7 @@ All watch configuration—user profile, HR/pace zones, alert bounds, auto-lap/au
 sensor priorities, display theme, IMU capture, and the 1–10 configurable data pages—currently lives
 only in `:wear` preferences and must be edited on the small round watch display. Furthermore, the owner
 needs a direct way to export individual FIT files from phone history and delete old runs or workouts
-in bulk, plus a built-in workout editor replacing the external HTML prototype (`web/workout-editor/`).
+in bulk, plus a built-in workout editor replacing the external HTML prototype (`web/workout-editor/`, removed from the repository in #268).
 
 At the same time, the owner wants RunPro's core philosophy preserved on both devices:
 

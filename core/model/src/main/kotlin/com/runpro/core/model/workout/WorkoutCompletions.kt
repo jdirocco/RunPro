@@ -37,9 +37,9 @@ enum class CompletionFilter {
 }
 
 /**
- * Contextual caret completions of the phone editor (#226), ported from `web/workout-editor/`: `Z2 ` offers
- * `HR`/`Pace`, `90-95%` offers `% HR`/`% LTHR`/`% Pace`, a number offers units. Choosing one replaces the
- * whole token under the caret (and an existing target keyword after it).
+ * Contextual caret completions of the phone editor (#226), ported from the HTML prototype (removed in
+ * #268): `Z2 ` offers `HR`/`Pace`, `90-95%` offers `% HR`/`% LTHR`/`% Pace`, a number offers units.
+ * Choosing one replaces the whole token under the caret (and an existing target keyword after it).
  */
 object WorkoutCompletions {
     private val UNITS = listOf("m", "s", "h", "mtr", "km", "mi", "'", "\"", "lap")

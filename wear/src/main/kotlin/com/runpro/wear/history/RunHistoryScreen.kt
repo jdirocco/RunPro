@@ -241,11 +241,6 @@ private fun HistoryRunRow(
 }
 
 @Composable
-internal fun CenteredText(text: String) {
-    Text(text, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-}
-
-@Composable
 internal fun syncStateText(state: RunSyncState): String = stringResource(
     when (state) {
         RunSyncState.PENDING_EXPORT -> R.string.history_sync_pending_export

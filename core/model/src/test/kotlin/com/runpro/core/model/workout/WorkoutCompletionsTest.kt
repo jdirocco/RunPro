@@ -6,7 +6,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Caret completions of the phone editor (#226), the same cases as `web/workout-editor/test.cjs`. */
+/** Caret completions of the phone editor (#226), the same cases as the removed HTML prototype's tests. */
 class WorkoutCompletionsTest {
     private fun complete(text: String, caret: Int, choice: String): String {
         val context = assertNotNull(WorkoutCompletions.context(text, caret), text)

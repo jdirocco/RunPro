@@ -1,6 +1,6 @@
 package com.runpro.core.model.workout
 
-/** Highlighting class of a [SyntaxToken] (#226, the phone editor's port of `web/workout-editor/`). */
+/** Highlighting class of a [SyntaxToken] (#226, the phone editor's port of the HTML prototype). */
 enum class SyntaxKind {
     /** `name: <text>` line. */
     NAME,
