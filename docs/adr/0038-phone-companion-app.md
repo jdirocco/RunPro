@@ -1,6 +1,6 @@
 # ADR 0038: Phone Companion App and Bidirectional Watch Config Sync
 
-- Status: proposed
+- Status: accepted (2026-12-12: implemented by #221, #222, #224, #225, #226; phone recording deferred by owner decision)
 - Date: 2026-12-09
 
 ## Context

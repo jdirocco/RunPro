@@ -1,7 +1,7 @@
 # RunPro release plan
 
 RunPro is a standalone Wear OS running app for the Galaxy Watch 5 Pro (and other Wear OS 4+ watches),
-followed after the watch 1.0 by a full Android phone version (milestone M7).
+with a lightweight Android phone companion (milestone M7, ADR 0038); the watch is the only recording device.
 It does one sport, running, and it does it reliably: it never loses a workout, and it keeps external
 BLE sensors (heart-rate strap, footpod, Stryd) connected for the whole run.
 
@@ -24,10 +24,11 @@ screens, laps, intervals, zones, alerts, sensor sources, FIT export, Strava) and
 **Non-goals (1.0)**: other sports, maps and navigation, social features, training plans, ANT+ (Wear OS has
 no ANT+), iOS.
 
-**After 1.0 (M7, phone app)**: record runs on the phone (phone GPS, BLE sensors connected to the phone),
-full history and richer analysis (charts, run comparison), configure the watch (data screens, workouts,
-sensors) from the phone. The phone reuses the pure Kotlin core (engine, journal, FIT, BLE protocol,
-dynamics), so the same reliability invariants R1–R8 apply to it.
+**After 1.0 (M7, phone companion, ADR 0038)**: the phone app stays a companion of the watch: run history and
+richer analysis of watch runs (charts, run comparison, weekly trends), Strava and Health Connect, and watch
+configuration (settings, zones, data screens, workouts) from the phone. Recording runs on the phone (phone GPS,
+BLE sensors connected to the phone) is deferred with no date; the pure Kotlin core and the `files/runs/` store
+stay compatible with it, so R1–R8 would apply unchanged if it is added later.
 
 ## 2. Why Gear Tracker loses the strap (hypotheses to design against)
 
@@ -84,7 +85,7 @@ with the `field-report` template, including the exported sensor log.
 | **M4 Export and sync** | FIT export, phone companion, Strava upload, Health Connect, history on watch | 20 runs imported into Strava with matching distance/time |
 | **M5 Running analysis** | IMU dynamics estimates, post-run analysis screens, comparison vs Galaxy Health / Stryd | Estimates within agreed tolerance on 10 reference runs |
 | **M6 Release** | Play Console internal → closed testing, privacy policy, store listing, 1.0 | 2 weeks of daily use with 0 lost runs, then 1.0 |
-| **M7 Phone app** | Recording on the phone, BLE sensors on the phone, phone run UI, history and analysis, watch configuration from the phone, phone release | 10 phone-only runs with 0 lost, then phone 1.1 release |
+| **M7 Phone companion** | Companion shell, history and analysis of watch runs, watch configuration and workouts from the phone, companion release (no phone recording, ADR 0038) | Watch configuration from the phone validated in the field, then 1.1 release (watch + phone companion) |
 
 M1 and M2 come before any UI polish: the main reason this app exists is reliability.
 
@@ -99,7 +100,7 @@ M1 and M2 come before any UI polish: the main reason this app exists is reliabil
 | M4 Export and sync | 2027-04-04 |
 | M5 Running analysis | 2027-05-02 |
 | M6 Release (watch 1.0) | 2027-05-30 |
-| M7 Phone app | 2027-07-31 |
+| M7 Phone companion | 2027-07-31 |
 
 ## 6. Testing strategy
 
