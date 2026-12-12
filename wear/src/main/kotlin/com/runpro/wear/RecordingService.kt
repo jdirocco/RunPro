@@ -15,6 +15,7 @@ import com.runpro.core.ble.BleLinkStatus
 import com.runpro.core.ble.BleLogLine
 import com.runpro.core.ble.SensorDiagnostics
 import com.runpro.core.ble.SourceDiagnostic
+import com.runpro.core.journal.JournalReadCancelledException
 import com.runpro.core.model.ImuMode
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunMode
@@ -159,6 +160,9 @@ class RecordingService : Service() {
     /** A run was started or restored; the engine may not have processed the start yet. */
     @Volatile private var requestedRun = false
 
+    /** A sticky background restart is finalizing an unresumable journal and should stop after Save. */
+    @Volatile private var backgroundSave = false
+
     @Volatile private var lastPhase = RunPhase.IDLE
 
     /** Engine thread only: the run mode the exercise and fused location last followed (#218). */
@@ -173,6 +177,14 @@ class RecordingService : Service() {
             get() = this@RecordingService.recovery.state
 
         internal fun recoverRun(mode: RecoveryMode) = restoreRun(mode)
+        internal fun cancelRecovery() = this@RecordingService.recovery.cancelRestore()
+        internal fun discardRecovery() = this@RecordingService.recovery.discard { leave() }
+        internal fun retryRecovery() {
+            this@RecordingService.recovery.retry { mode, background ->
+                restoreRun(mode, background)
+            }
+        }
+        internal fun dismissRecoveryProblem() = this@RecordingService.recovery.dismissProblem()
         val exercise: StateFlow<ExerciseStatus> get() = this@RecordingService.exercise.status
         val imu: StateFlow<ImuStatus> get() = this@RecordingService.imu.status
         val location: StateFlow<LocationStatus> get() = this@RecordingService.location.status
@@ -199,12 +211,8 @@ class RecordingService : Service() {
         recovery = WatchRunRecovery(
             this,
             main,
-            requestSync = { requestPhoneSync() },
             finishExercise = { exercise.finishRecoveredExercise() },
-            onScanFailure = { error ->
-                engine.restore { throw error }
-                leave()
-            }
+            onScanFailure = { leave() }
         )
         engine = RecordingEngine(
             sessionFactory = { createSession() },
@@ -226,9 +234,13 @@ class RecordingService : Service() {
         return LocalBinder()
     }
 
-    private fun checkRecovery(ready: (() -> Unit)? = null, sticky: Boolean = false) {
-        recovery.check(sticky, ready) { background ->
-            restoreRun(RecoveryMode.RESUME_SAME_BOOT, background)
+    private fun checkRecovery(
+        ready: (() -> Unit)? = null,
+        onPending: (() -> Unit)? = null,
+        sticky: Boolean = false
+    ) {
+        recovery.check(sticky, ready, onPending) { mode, background ->
+            restoreRun(mode, background)
         }
     }
 
@@ -285,7 +297,10 @@ class RecordingService : Service() {
             leave()
             return
         }
-        checkRecovery(ready = { startRun(warmUp) })
+        checkRecovery(
+            ready = { startRun(warmUp) },
+            onPending = { foreground.leave() }
+        )
     }
 
     /**
@@ -365,7 +380,7 @@ class RecordingService : Service() {
     }
 
     /** The engine serializes restore with sensor delivery; its state flow survives the recovery. */
-    @Suppress("TooGenericExceptionCaught") // Publish restore failures.
+    @Suppress("TooGenericExceptionCaught") // Publish restore failures without killing the engine.
     private fun restoreRun(mode: RecoveryMode, fromBackground: Boolean = false) {
         if (!recovery.state.value.pending || (
                 mode == RecoveryMode.RESUME_SAME_BOOT &&
@@ -374,23 +389,40 @@ class RecordingService : Service() {
         ) {
             return
         }
-        val file = recovery.choose() ?: return
+        val candidate = recovery.choose(mode) ?: return
         requestedRun = true
+        backgroundSave = fromBackground && mode == RecoveryMode.SAVE
         // A cold launch created a bound-only service. Keep it started after the activity unbinds;
         // the null-action start is a no-op while requestedRun/recording is active.
         if (!fromBackground) startService(Intent(this, RecordingService::class.java))
         engine.restore {
             try {
                 JournalRecovery.restore(
-                    file,
+                    candidate.file,
                     mode,
                     clock = SystemClock::elapsedRealtimeNanos,
-                    progress = recovery.progress
-                ).also { recovery.restored() }
+                    progress = recovery.progress,
+                    cancelled = recovery.isRestoreCancelled
+                )
+            } catch (_: JournalReadCancelledException) {
+                main.post {
+                    if (!recovery.state.value.restoring) return@post
+                    requestedRun = false
+                    backgroundSave = false
+                    foreground.leave()
+                    stopSelf()
+                    recovery.cancelled(candidate)
+                }
+                null
             } catch (error: Exception) {
-                recovery.failed(error)
-                main.post { leave() }
-                throw error
+                main.post {
+                    requestedRun = false
+                    backgroundSave = false
+                    foreground.leave()
+                    stopSelf()
+                    recovery.failed(error, candidate)
+                }
+                null
             }
         }
         if (mode == RecoveryMode.RESUME_SAME_BOOT) {
@@ -450,6 +482,8 @@ class RecordingService : Service() {
         runBattery.follow(state, changed)
         // Lock-free: a run left unstopped by this process makes the next recovery check scan again (#212).
         recovery.follow(state)
+        // Clear restoring only after the engine published the restored run so the UI never flashes Home.
+        if (state.phase != RunPhase.IDLE && recovery.state.value.restoring) recovery.restored()
         followRun(state, changed)
         // Only queues to the IMU thread, and only when something changed.
         imu.follow(state, imuMode)
@@ -460,21 +494,31 @@ class RecordingService : Service() {
             }
             if (!changed) return@post
             RunTileService.requestUpdate(this)
-            when {
-                ServiceStartPolicy.needsForeground(state.phase) -> notification.update(state)
+            onPhaseChanged(state, previous)
+        }
+    }
 
-                state.phase == RunPhase.STOPPED -> onStopped(state)
+    private fun onPhaseChanged(state: RunState, previous: RunPhase) {
+        when {
+            ServiceStartPolicy.needsForeground(state.phase) -> notification.update(state)
 
-                // The warm-up was cancelled: no run, so no foreground and no notification.
-                state.phase == RunPhase.IDLE && previous == RunPhase.PREPARING -> leave()
+            state.phase == RunPhase.STOPPED -> onStopped(state)
 
-                // The summary was left or timed out (#213); a new run resets it too, and keeps the service.
-                state.phase == RunPhase.IDLE &&
-                    previous == RunPhase.STOPPED &&
-                    !requestedRun -> leave()
+            // The warm-up was cancelled: no run, so no foreground and no notification.
+            state.phase == RunPhase.IDLE && previous == RunPhase.PREPARING -> leave()
 
-                else -> Unit
+            // The summary was left or timed out (#213); a new run resets it too, and keeps the service.
+            state.phase == RunPhase.IDLE &&
+                previous == RunPhase.STOPPED &&
+                !requestedRun -> {
+                if (RecoveryScanner.of(this).known()?.primary != null) {
+                    checkRecovery()
+                } else {
+                    leave()
+                }
             }
+
+            else -> Unit
         }
     }
 
@@ -516,6 +560,10 @@ class RecordingService : Service() {
         if (state.journalSaved && stopReason != StopReason.USER) requestPhoneSync()
         if (state.journalFailed) {
             Log.e(TAG, "journal failed; retained file needs recovery", engine.failure.value)
+        }
+        if (backgroundSave) {
+            backgroundSave = false
+            leave()
         }
     }
 

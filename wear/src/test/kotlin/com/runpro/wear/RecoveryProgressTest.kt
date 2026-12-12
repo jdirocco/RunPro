@@ -11,15 +11,18 @@ import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.runpro.core.model.Timestamp
 import com.runpro.core.recording.EngineInput
 import com.runpro.core.recording.RecoveryEstimate
+import com.runpro.core.recording.RecoveryMode
 import com.runpro.wear.sync.WatchStorage
 import java.io.File
 import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -43,8 +46,12 @@ class RecoveryProgressTest {
     }
 
     @Test
-    fun `restoring shows the explanation, the progress ring and minutes left`() {
-        show(RunRecoveryState(restoring = true, progress = 0.4f, remainingSeconds = 150))
+    fun `restoring shows the explanation, the progress ring, minutes left, and cancel`() {
+        var cancelled = false
+        show(
+            RunRecoveryState(restoring = true, progress = 0.4f, remainingSeconds = 150),
+            cancel = { cancelled = true }
+        )
         compose.onNodeWithText("Interrupted run").assertIsDisplayed()
         compose.onNodeWithText(
             "Restoring your run. A long run can take a few minutes."
@@ -56,6 +63,8 @@ class RecoveryProgressTest {
                 0f..1f
             )
         )
+        compose.onNodeWithTag("recovery-cancel").assertIsDisplayed().performClick()
+        assertTrue(cancelled)
         compose.onNodeWithTag("recovery-resume").assertDoesNotExist()
     }
 
@@ -74,6 +83,7 @@ class RecoveryProgressTest {
             "Recupero della corsa. Una corsa lunga può richiedere qualche minuto."
         ).assertIsDisplayed()
         compose.onNodeWithText("10% · circa 3 min rimanenti").assertIsDisplayed()
+        compose.onNodeWithText("Interrompi").assertIsDisplayed()
     }
 
     @Test
@@ -83,14 +93,16 @@ class RecoveryProgressTest {
             file.extension ==
                 "journal"
         }!!.single()
-        val recovery = WatchRunRecovery(app, Handler(Looper.getMainLooper()), requestSync = {})
-        recovery.check { }
+        val recovery = WatchRunRecovery(app, Handler(Looper.getMainLooper()))
+        recovery.check { _, _ -> }
         awaitRecovery("prompt ready") { recovery.state.value.pending }
 
-        recovery.choose()
+        recovery.choose(RecoveryMode.RESUME_SAME_BOOT)
         assertEquals(
             RunRecoveryState(
                 restoring = true,
+                canResume = true,
+                hasCandidate = true,
                 progress = 0f,
                 remainingSeconds = RecoveryEstimate.totalSeconds(journal.length())
             ),
@@ -112,13 +124,13 @@ class RecoveryProgressTest {
         recovery.close()
     }
 
-    private fun show(state: RunRecoveryState) {
-        compose.setContent { RecoveryScreen(state, resume = {}, save = {}) }
+    private fun show(state: RunRecoveryState, cancel: () -> Unit = {}) {
+        compose.setContent { RecoveryScreen(state, resume = {}, save = {}, cancel = cancel) }
         compose.onNodeWithTag("run-recovery").assertIsDisplayed()
     }
 
     private fun interruptedRun() {
-        val recovery = WatchRunRecovery(app, Handler(Looper.getMainLooper()), requestSync = {})
+        val recovery = WatchRunRecovery(app, Handler(Looper.getMainLooper()))
         val now = Timestamp(SystemClock.elapsedRealtimeNanos(), System.currentTimeMillis())
         recovery.createSession().use {
             it.handle(EngineInput.Prepare(now))

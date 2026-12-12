@@ -68,9 +68,7 @@ class MainActivityRecoveryTest {
                 app,
                 android.os.Handler(
                     android.os.Looper.getMainLooper()
-                ),
-                requestSync = {
-                }
+                )
             )
         val now = Timestamp(SystemClock.elapsedRealtimeNanos(), System.currentTimeMillis())
         val id = recovery.createSession().use {
@@ -103,6 +101,7 @@ class MainActivityRecoveryTest {
             compose.onNodeWithTag("run-recovery").assertIsDisplayed()
             compose.onNodeWithText("Resume run").assertIsDisplayed()
             compose.onNodeWithText("Save and finish").assertIsDisplayed()
+            compose.onNodeWithText("Discard").assertIsDisplayed()
             compose.onNodeWithTag("scrolling-list").assertDoesNotExist()
             var moved = false
             scenario.onActivity {
@@ -192,6 +191,43 @@ class MainActivityRecoveryTest {
                         "journal"
                 }
             )
+        }
+    }
+
+    @Test
+    fun `reboot cold launch offers Save and Discard without Resume and Discard shows Home`() {
+        val id = interruptedRun()
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 8)
+        val binder = bind(service().get())
+        awaitRecovery("prompt ready") { binder.recovery.value.pending }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithTag("run-recovery").assertIsDisplayed()
+            compose.onNodeWithText("Save and finish").assertIsDisplayed()
+            compose.onNodeWithText("Discard").assertIsDisplayed()
+            compose.onNodeWithTag("recovery-resume").assertDoesNotExist()
+            var moved = false
+            scenario.onActivity {
+                it.moveToBack = {
+                    moved = true
+                    true
+                }
+                it.ambientCallback.onEnterAmbient(
+                    AmbientLifecycleObserver.AmbientDetails(false, false)
+                )
+            }
+            assertFalse(moved)
+
+            compose.onNodeWithTag("recovery-discard").performClick()
+            compose.onNodeWithText("Discard run permanently?").assertIsDisplayed()
+            compose.onNodeWithTag("confirm-discard-keep").performClick()
+            compose.onNodeWithTag("recovery-save").assertIsDisplayed()
+
+            compose.onNodeWithTag("recovery-discard").performClick()
+            compose.onNodeWithTag("confirm-discard-delete").performClick()
+            awaitRecovery("discarded") { !binder.recovery.value.blocked }
+            compose.onNodeWithTag("run-recovery").assertDoesNotExist()
+            compose.onNodeWithTag("home").assertIsDisplayed()
+            assertFalse(WatchStorage.journals(app).resolve("$id.journal").exists())
         }
     }
 

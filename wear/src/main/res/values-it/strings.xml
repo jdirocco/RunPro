@@ -439,7 +439,11 @@
     <string name="recovery_restoring">Recupero della corsa. Una corsa lunga può richiedere qualche minuto.</string>
     <string name="recovery_time_left">%1$d%% · circa %2$d min rimanenti</string>
     <string name="recovery_time_left_short">%1$d%% · meno di un minuto</string>
-    <string name="recovery_failed">Recupero fallito. Il giornale è conservato. Riapri RunPro per riprovare.</string>
+    <string name="recovery_cancel">Interrompi</string>
+    <string name="recovery_discarding">Eliminazione corsa…</string>
+    <string name="recovery_retry">Riprova</string>
+    <string name="recovery_continue">Continua</string>
+    <string name="recovery_failed">Recupero fallito. Il giornale è conservato.</string>
     <!-- Calibrazione indoor (#219) -->
     <string name="stop_calibrate">Calibra e salva</string>
     <string name="calibrate_title">Distanza del tapis roulant</string>

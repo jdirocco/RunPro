@@ -69,6 +69,31 @@ screen said "Interrupted run". Now:
   one state per whole percent with a time left from `RecoveryEstimate` (journal size at a conservative
   20 kB/s, then the measured pace once 5 % took 2 s).
 
+## Amendment 2026-12-12 (#256): scan-only startup, user-controlled Discard, and cancellable restore
+
+Replaying and finalizing a long unstopped journal inside `RecoveryScanner.scan()` after a reboot blocked app
+startup under `checking = true`, during which ambient sent the activity to the watch face and repeated
+launches appeared to close immediately; meanwhile, users could neither discard an unclosed run nor interrupt
+a long restore in progress, and a restore failure closed the `RecordingEngine` queue. Now:
+
+- `RecoveryScanner.scan()` only inspects journals with `JournalReader.status` and orders pending candidates
+  (latest same-boot journal first with `canResume = true`, others with `canResume = false`). It never runs
+  `JournalRecovery.restore(..., SAVE)` during the scan.
+- On cold launch, any pending run is presented immediately on `RecoveryScreen`: same-boot candidates offer
+  **Resume run**, **Save and finish**, and **Discard**; different-boot or legacy candidates offer **Save and
+  finish** and **Discard** (never **Resume run**). Sticky background restarts with an unknown boot still
+  auto-finalize via `RecoveryMode.SAVE`.
+- **Discard** opens the two-step `ConfirmDiscardScreen` and deletes the journal and its `.reserve` file on
+  `runpro-recovery` under `WatchStorage.lock` (clearing its boot marker and ending an orphaned exercise).
+- `JournalReader.read`, `replayJournal`, `FileJournalOutput.resume`, and `JournalRecovery.restore` accept a
+  `cancelled` predicate and throw `JournalReadCancelledException` before mutating the file. The restoring
+  screen exposes **Cancel** (`BackHandler` and `recovery-cancel`), returning to the recovery prompt with the
+  journal bytes untouched.
+- `RecordingEngine.restore` accepts a nullable session factory: a cancelled or handled failure returns `null`,
+  leaving the `IDLE` engine alive and open for retry, discard, or a new run. `WatchRunRecovery.restored()`
+  clears `restoring` only after `onProcessed` sees the restored non-`IDLE` run published, avoiding a Home
+  screen flash.
+
 ## Evidence
 
 - `EngineRecoveryTest`: worker isolation, nonblocking submission during a blocked restore, stable state

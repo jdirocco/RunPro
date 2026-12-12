@@ -74,4 +74,21 @@ class EngineRecoveryTest {
             engine.close()
         }
     }
+
+    @Test
+    fun `a cancelled restore returning null keeps the engine idle and ready for a new run`() =
+        runBlocking {
+            val engine = RecordingEngine()
+            try {
+                assertTrue(engine.restore { null })
+                assertTrue(engine.submit(prepare(0)))
+                assertTrue(engine.submit(start(0)))
+                withTimeout(10.seconds) { engine.state.first { it.phase == RunPhase.RUNNING } }
+                assertTrue(engine.submit(stop(5)))
+                withTimeout(10.seconds) { engine.state.first { it.phase == RunPhase.STOPPED } }
+                assertEquals(5.seconds, engine.state.value.totals.timer)
+            } finally {
+                engine.close()
+            }
+        }
 }

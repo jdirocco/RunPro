@@ -98,6 +98,10 @@ class MainActivity : ComponentActivity() {
         MutableStateFlow(RunRecoveryState())
     )
     private var chooseRecovery: (RecoveryMode) -> Unit = {}
+    private var cancelRecovery: () -> Unit = {}
+    private var discardRecovery: () -> Unit = {}
+    private var retryRecovery: () -> Unit = {}
+    private var dismissRecoveryProblem: () -> Unit = {}
     private var bound = false
     private var resumed = false
     private var getReadyFromTile = false
@@ -130,6 +134,10 @@ class MainActivity : ComponentActivity() {
                 battery = it.battery
                 recovery = it.recovery
                 chooseRecovery = it::recoverRun
+                cancelRecovery = it::cancelRecovery
+                discardRecovery = it::discardRecovery
+                retryRecovery = it::retryRecovery
+                dismissRecoveryProblem = it::dismissRecoveryProblem
                 bound = true
                 pendingAmbient?.let { details ->
                     pendingAmbient = null
@@ -147,6 +155,10 @@ class MainActivity : ComponentActivity() {
             battery = MutableStateFlow(null)
             recovery = MutableStateFlow(RunRecoveryState())
             chooseRecovery = {}
+            cancelRecovery = {}
+            discardRecovery = {}
+            retryRecovery = {}
+            dismissRecoveryProblem = {}
             bound = false
         }
     }
@@ -223,7 +235,11 @@ class MainActivity : ComponentActivity() {
                 recoveryState.blocked -> RecoveryScreen(
                     recoveryState,
                     resume = { chooseRecovery(RecoveryMode.RESUME_SAME_BOOT) },
-                    save = { chooseRecovery(RecoveryMode.SAVE) }
+                    save = { chooseRecovery(RecoveryMode.SAVE) },
+                    discard = discardRecovery,
+                    cancel = cancelRecovery,
+                    retry = retryRecovery,
+                    dismissProblem = dismissRecoveryProblem
                 )
 
                 display != null -> {
