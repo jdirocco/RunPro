@@ -40,10 +40,11 @@ retention and the prohibition on cross-boot timestamp comparisons remain unchang
   completed runs are not recovery candidates. Multiple candidates remain separate; the caller must
   select the interrupted service's run rather than start several recordings.
 - `JournalRecovery.restore` replays intact records in file order to reconstruct the original run id,
-  state, laps, totals, latest values and source gates. It validates the history before opening it for
-  writes. Existing records are never written a second time. `JournalWriter.resume` independently checks
-  the file, truncates only the damaged suffix at `validLength`, syncs that truncation, and continues
-  after the prefix without another header. No other writer may be using the file during recovery.
+  state, laps, totals, latest values and source gates. Existing records are never written a second time.
+  Since #258 (ADR 0043), `JournalWriter.resume` owns one channel/read and supplies that validated history
+  to a rebuild callback before any mutation, replacing the independent second read. Only after successful
+  replay does it truncate the damaged suffix at `validLength`, sync and continue after the prefix without
+  another header. No other writer may be using the file during recovery.
 - Recovery defaults to **SAVE**: after the runner accepts an offer to save, append a synced stop with
   `StopReason.RECOVERY` at the latest retained timestamp. A reboot or unknown boot identity always uses
   this mode. It never compares old uptime with new uptime, even if the new uptime is numerically larger,

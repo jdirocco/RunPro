@@ -94,6 +94,15 @@ a long restore in progress, and a restore failure closed the `RecordingEngine` q
   clears `restoring` only after `onProcessed` sees the restored non-`IDLE` run published, avoiding a Home
   screen flash.
 
+## Amendment 2026-12-12 (#258): one read, stable prompt binding and timings
+
+ADR 0043 supersedes the double-read implementation above: the writer's validated read supplies the
+history to rebuild before any mutation. Progress covers byte decoding, sparse replay counts and the
+synced finish. The activity retains its binding across stop/start while recovery is blocked, releases
+it on destruction, and avoids duplicate registration on wake. The sensor log now records prompt-ready
+and screen-shown times, choices, journal bytes, queue/execution duration, completion, cancellation/failure
+and confirmed deletion, separating the unmeasured user wait in the original F4 report from restore work.
+
 ## Evidence
 
 - `EngineRecoveryTest`: worker isolation, nonblocking submission during a blocked restore, stable state

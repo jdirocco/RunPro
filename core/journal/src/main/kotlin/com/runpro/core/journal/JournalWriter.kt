@@ -243,16 +243,23 @@ class JournalWriter private constructor(
         /**
          * Continues an unfinished journal after removing only its damaged tail. The previous writer must
          * be closed. Unknown records and completed/unstarted files are refused without changing the file.
-         * [progress] is told how far the read that finds the valid prefix has got (#250).
+         * [progress] observes the read. [beforeResume] can rebuild/validate that same decoded history before
+         * any truncation or write; throwing or cancelling leaves the file unchanged (#258). No other writer
+         * may use the file during the read, callback or continuation.
          */
         fun resume(
             file: Path,
             clock: MonotonicClock = MonotonicClock.SYSTEM,
             policy: JournalPolicy = JournalPolicy(),
             progress: ReadProgress? = null,
-            cancelled: () -> Boolean = { false }
-        ): JournalWriter =
-            JournalWriter(FileJournalOutput.resume(file, progress, cancelled), clock, policy, null)
+            cancelled: () -> Boolean = { false },
+            beforeResume: (JournalContents) -> Unit = {}
+        ): JournalWriter = JournalWriter(
+            FileJournalOutput.resume(file, progress, cancelled, beforeResume),
+            clock,
+            policy,
+            null
+        )
 
         /**
          * Appends the post-run [record] (only a [JournalRecord.DistanceCalibrated], #219) to the stopped journal

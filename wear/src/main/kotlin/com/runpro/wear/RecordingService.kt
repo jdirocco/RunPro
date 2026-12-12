@@ -176,6 +176,7 @@ class RecordingService : Service() {
         internal val recovery: StateFlow<RunRecoveryState>
             get() = this@RecordingService.recovery.state
 
+        internal fun recoveryScreenShown() = this@RecordingService.recovery.screenShown()
         internal fun recoverRun(mode: RecoveryMode) = restoreRun(mode)
         internal fun cancelRecovery() = this@RecordingService.recovery.cancelRestore()
         internal fun discardRecovery() = this@RecordingService.recovery.discard { leave() }
@@ -213,7 +214,8 @@ class RecordingService : Service() {
             this,
             main,
             finishExercise = { exercise.finishRecoveredExercise() },
-            onScanFailure = { leave() }
+            onScanFailure = { leave() },
+            note = sensorLog::note
         )
         engine = RecordingEngine(
             sessionFactory = { createSession() },
@@ -397,6 +399,7 @@ class RecordingService : Service() {
         // the null-action start is a no-op while requestedRun/recording is active.
         if (!fromBackground) startService(Intent(this, RecordingService::class.java))
         engine.restore {
+            recovery.restoreStarted(candidate)
             try {
                 JournalRecovery.restore(
                     candidate.file,
@@ -484,7 +487,11 @@ class RecordingService : Service() {
         // Lock-free: a run left unstopped by this process makes the next recovery check scan again (#212).
         recovery.follow(state)
         // Clear restoring only after the engine published the restored run so the UI never flashes Home.
-        if (state.phase != RunPhase.IDLE && recovery.state.value.restoring) recovery.restored()
+        if (state.phase != RunPhase.IDLE &&
+            recovery.state.value.restoring
+        ) {
+            recovery.restored(state.journalSaved)
+        }
         followRun(state, changed)
         // Only queues to the IMU thread, and only when something changed.
         imu.follow(state, imuMode)

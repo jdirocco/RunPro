@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.lifecycle.lifecycleScope
 import androidx.wear.ambient.AmbientLifecycleObserver
 import com.runpro.core.ble.BleSensorKind
 import com.runpro.core.ble.SourceDiagnostic
@@ -63,9 +64,11 @@ import com.runpro.wear.tile.RunTile
 import com.runpro.wear.workouts.WatchWorkoutSync
 import com.runpro.wear.workouts.WatchWorkouts
 import com.runpro.wear.workouts.WorkoutLibraryState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * Binds to [RecordingService] and shows [RunProScreen], [RunHistoryHost] and diagnostics (#20).
@@ -98,11 +101,15 @@ class MainActivity : ComponentActivity() {
         MutableStateFlow(RunRecoveryState())
     )
     private var chooseRecovery: (RecoveryMode) -> Unit = {}
+    private var recoveryScreenShown: () -> Unit = {}
     private var cancelRecovery: () -> Unit = {}
     private var discardRecovery: () -> Unit = {}
     private var retryRecovery: () -> Unit = {}
     private var dismissRecoveryProblem: () -> Unit = {}
     private var bound = false
+    private var bindingRegistered = false
+    private var started = false
+    private var recoveryObservation: Job? = null
     private var resumed = false
     private var getReadyFromTile = false
 
@@ -133,7 +140,9 @@ class MainActivity : ComponentActivity() {
                 diagnostics = it.diagnostics
                 battery = it.battery
                 recovery = it.recovery
+                observeRecovery(it.recovery)
                 chooseRecovery = it::recoverRun
+                recoveryScreenShown = it::recoveryScreenShown
                 cancelRecovery = it::cancelRecovery
                 discardRecovery = it::discardRecovery
                 retryRecovery = it::retryRecovery
@@ -148,6 +157,7 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            recoveryObservation?.cancel()
             runState = MutableStateFlow(RunState())
             exercise = MutableStateFlow(ExerciseStatus())
             location = MutableStateFlow(LocationStatus())
@@ -155,6 +165,7 @@ class MainActivity : ComponentActivity() {
             battery = MutableStateFlow(null)
             recovery = MutableStateFlow(RunRecoveryState())
             chooseRecovery = {}
+            recoveryScreenShown = {}
             cancelRecovery = {}
             discardRecovery = {}
             retryRecovery = {}
@@ -216,8 +227,8 @@ class MainActivity : ComponentActivity() {
             val saved = rememberSaveableStateHolder()
             val display = ambient
             val recoveryState by recovery.collectAsState()
-            LaunchedEffect(recoveryState.blocked) {
-                if (!recoveryState.blocked) getReadyIfAsked()
+            LaunchedEffect(recoveryState.pending, recoveryState.blocked) {
+                recoveryChanged(recoveryState)
             }
             // Swipe-to-dismiss is off (#142): the back button closes the open screen, the topmost first.
             BackHandler(
@@ -520,7 +531,22 @@ class MainActivity : ComponentActivity() {
         WorkoutPreferences.save(this, workoutSettings)
     }
 
+    private fun recoveryChanged(state: RunRecoveryState) {
+        if (state.pending) recoveryScreenShown()
+        if (!state.blocked) getReadyIfAsked()
+    }
+
+    private fun observeRecovery(states: StateFlow<RunRecoveryState>) {
+        recoveryObservation?.cancel()
+        // Unlike the window recomposer this collector also runs while the screen is off, so an empty
+        // scan or completed recovery releases the idle binding without waiting for another wake.
+        recoveryObservation = lifecycleScope.launch {
+            states.collect { if (!it.blocked && !started) releaseBinding() }
+        }
+    }
+
     override fun onDestroy() {
+        releaseBinding()
         history.close()
         workouts.close()
         super.onDestroy()
@@ -528,8 +554,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        started = true
         val intent = Intent(this, RecordingService::class.java)
-        bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        if (!bindingRegistered) {
+            bindingRegistered = bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        }
     }
 
     override fun onResume() {
@@ -549,10 +578,20 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        started = false
         pendingAmbient = null
-        bound = false
-        unbindService(connection)
+        // A recovery prompt/restore has no foreground run yet. Screen-off must not destroy its only
+        // service and recreate every worker on wake (#258). Release on leaving recovery or destruction.
+        if (!recovery.value.blocked) releaseBinding()
         super.onStop()
+    }
+
+    private fun releaseBinding() {
+        if (!bindingRegistered) return
+        bindingRegistered = false
+        bound = false
+        recoveryObservation?.cancel()
+        unbindService(connection)
     }
 
     private fun reloadConfig() {

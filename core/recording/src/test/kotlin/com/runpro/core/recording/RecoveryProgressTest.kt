@@ -22,7 +22,7 @@ import org.junit.jupiter.api.io.TempDir
 /** #250: the recovery screen shows real restore progress and a time estimate without slowing the restore. */
 class RecoveryProgressTest {
     @Test
-    fun `restore reports both reads as rising sparse progress and recovers the same run`(
+    fun `restore reports one read and replay as rising sparse progress and recovers the same run`(
         @TempDir dir: Path
     ) {
         val file = longRun(dir.resolve("long.journal"))
@@ -42,12 +42,13 @@ class RecoveryProgressTest {
         reports.zipWithNext().forEach { (before, after) ->
             assertTrue(after >= before, "$before then $after")
         }
-        val maxReports = 2 * (Files.size(plain) / JournalReader.PROGRESS_STEP_BYTES + 1)
+        // Sparse byte reads plus at most 50 replay updates and one synced completion.
+        val maxReports = Files.size(plain) / JournalReader.PROGRESS_STEP_BYTES + 52
         assertTrue(reports.size <= maxReports, "${reports.size} reports")
     }
 
     @Test
-    fun `cancelling restore mid-read or mid-resume leaves the journal unchanged`(
+    fun `cancelling restore mid-read or mid-replay leaves the journal unchanged`(
         @TempDir dir: Path
     ) {
         val file = longRun(dir.resolve("cancel.journal"))
@@ -65,7 +66,7 @@ class RecoveryProgressTest {
         }
         assertContentEquals(original, Files.readAllBytes(file))
 
-        // Cancel during pass 2 (JournalWriter.resume)
+        // Cancel while replaying the decoded history before opening the continuation
         val cancelPass2 = AtomicBoolean(false)
         assertFailsWith<JournalReadCancelledException> {
             JournalRecovery.restore(
@@ -76,6 +77,21 @@ class RecoveryProgressTest {
             )
         }
         assertContentEquals(original, Files.readAllBytes(file))
+    }
+
+    @Test
+    fun `SAVE reaches full progress only after the retained stop is durable`(@TempDir dir: Path) {
+        val file = longRun(dir.resolve("saved.journal"))
+        val before = Files.readAllBytes(file)
+        var completed = false
+        JournalRecovery.restore(file, RecoveryMode.SAVE, progress = { fraction ->
+            if (fraction == 1f) {
+                assertTrue(JournalReader.read(file).isStopped)
+                completed = true
+            }
+        }).use { assertTrue(it.state.journalSaved) }
+        assertTrue(completed)
+        assertContentEquals(before, Files.readAllBytes(file).copyOf(before.size))
     }
 
     @Test

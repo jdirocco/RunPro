@@ -69,6 +69,13 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
    (confirmed) to verify the unfinished journal is deleted and a new run can start immediately. Journals from
    builds without a boot marker also offer **Save and finish** / **Discard** on cold launch (while sticky
    background restarts with an unknown boot still auto-save).
+   For #258, use a short (4–5 min) run immediately after boot. Let the screen go off/on several times
+   while the choice is pending: the sensor log should show one service lifetime, a `recovery prompt`
+   and `recovery screen shown`, then `recovery choice=SAVE`, `recovery restore started` and
+   `recovery restore completed` with the same journal, bytes, `wait_ms`, `queue_ms`, `duration_ms`,
+   `total_ms` and `journal_saved=true`. Record tap-to-summary latency (expected a few seconds), separating
+   user wait from execution. Repeat with confirmed Discard and check `recovery choice=DISCARD` and
+   `recovery discard completed ... deleted=true`; Cancel or failed recovery must retain the journal.
 4. Separately exercise system process death (without force-stop) during a run. A `START_STICKY` restart
    in the same boot must resume automatically without a new start tap, using only the foreground types
    allowed from the background. Inspect `RecordingService` / `RunRecovery` and sensor logs for errors.

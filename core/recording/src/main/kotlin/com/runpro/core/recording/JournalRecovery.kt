@@ -24,8 +24,8 @@ enum class RecoveryMode {
 
 /**
  * How far [JournalRecovery.restore] has got, as a fraction in `0..1` (#250), on the restoring thread. A restore
- * reads the journal twice (to rebuild the run, then to find the prefix the writer continues): the first read
- * covers `0..0.5`, the second `0.5..1`. Calls are as sparse as [ReadProgress] and never go backwards.
+ * reads/decodes once (`0..0.5` by bytes), rebuilds that history (`0.5..0.99` by record count), then syncs
+ * the continuation/stop (`1`). Both read and replay reports are sparse and never go backwards.
  */
 fun interface RestoreProgress {
     fun restored(fraction: Float)
@@ -84,27 +84,44 @@ object JournalRecovery {
         cancelled: () -> Boolean = { false }
     ): RecordingSession {
         val total = if (progress == null) 0L else Files.size(file)
-        val contents = JournalReader.read(
+        lateinit var rebuilt: RecordingStateMachine
+        lateinit var last: com.runpro.core.model.Timestamp
+        val writer = JournalWriter.resume(
             file,
+            clock,
+            policy,
+            progress = progress?.let { observer ->
+                ReadProgress { bytes ->
+                    val read = if (total <= 0) 1f else (bytes.toFloat() / total).coerceIn(0f, 1f)
+                    observer.restored(read * HALF)
+                }
+            },
             cancelled = cancelled,
-            progress = progress?.let { pass(it, total, first = true) }
+            beforeResume = { contents ->
+                val start = contents.records.firstOrNull() as? JournalRecord.RunStarted
+                requireNotNull(start) { "The journal must begin with a run start" }
+                // The writer owns the channel and has validated the prefix, but has not mutated it yet.
+                rebuilt = startedMachine(start, config)
+                last = replayJournal(
+                    contents,
+                    rebuilt,
+                    cancelled = cancelled,
+                    replayed = progress?.let { observer ->
+                        { count ->
+                            observer.restored(HALF + REPLAY_WEIGHT * count / contents.records.size)
+                        }
+                    }
+                )
+                rebuilt.automaticLaps = mode == RecoveryMode.RESUME_SAME_BOOT
+            }
         )
-        require(contents.skippedRecords == 0) { "Cannot recover a journal with unknown records" }
-        require(!contents.isStopped) { "The run is already stopped" }
-        val start = contents.records.firstOrNull() as? JournalRecord.RunStarted
-        requireNotNull(start) { "The journal must begin with a run start" }
-        // Validate/rebuild before opening for writes so invalid histories remain untouched.
-        val rebuilt = startedMachine(start, config)
-        val last = replayJournal(contents, rebuilt, cancelled = cancelled)
-        rebuilt.automaticLaps = mode == RecoveryMode.RESUME_SAME_BOOT
-        val prefixProgress = progress?.let { pass(it, total, first = false) }
-        val writer = JournalWriter.resume(file, clock, policy, prefixProgress, cancelled)
         val session = RecordingSession(rebuilt, writer)
         if (cancelled()) {
             session.abort()
             throw JournalReadCancelledException()
         }
         if (mode == RecoveryMode.SAVE) finishSave(session, last)
+        progress?.restored(1f)
         return session
     }
 
@@ -118,12 +135,6 @@ object JournalRecovery {
         }
     }
 
-    /** One of the two reads of a restore, as half of its [RestoreProgress]. */
-    private fun pass(progress: RestoreProgress, total: Long, first: Boolean) =
-        ReadProgress { bytes ->
-            val read = if (total <= 0) 1f else (bytes.toFloat() / total).coerceIn(0f, 1f)
-            progress.restored(if (first) read / 2 else HALF + read / 2)
-        }
-
     private const val HALF = 0.5f
+    private const val REPLAY_WEIGHT = 0.49f
 }

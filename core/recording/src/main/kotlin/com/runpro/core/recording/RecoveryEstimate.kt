@@ -9,7 +9,7 @@ package com.runpro.core.recording
  * extrapolated instead, so a slower or faster watch corrects the first guess.
  */
 object RecoveryEstimate {
-    /** Journal bytes restored per second (both reads and the replay) before a measurement exists. */
+    /** Journal bytes restored per second (read, replay and sync) before a measurement exists. */
     const val BYTES_PER_SECOND = 20_000L
 
     const val MEASURED_FRACTION = 0.05f

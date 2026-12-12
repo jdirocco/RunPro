@@ -133,8 +133,9 @@ la corsa non viene considerata salvata correttamente.
 l'orologio, la schermata fissa **Interrupted run** offre **Resume run** (riprendi la stessa corsa, ancora
 in pausa se lo era) e **Save and finish** (salva fino all'ultimo istante rimasto nel giornale e invia
 al telefono quando disponibile). Non avviare un'altra corsa prima di scegliere. Dopo un riavvio
-dell'orologio, o per i vecchi giornali senza identificatore di avvio, RunPro salva automaticamente:
-la corsa compare in **Cronologia** senza aggiungere il tempo passato a orologio spento. Se il sistema
+dell'orologio, o per i vecchi giornali senza identificatore di avvio, scegli **Save and finish** oppure
+**Discard** (con seconda conferma). Il salvataggio porta la corsa in **Cronologia** senza aggiungere
+il tempo passato a orologio spento. Se il sistema
 chiude soltanto il processo e riavvia il servizio nello stesso avvio dell'orologio, RunPro riprende
 automaticamente. Un errore di recupero conserva il giornale e viene mostrato: riapri l'app per riprovare.
 All'apertura RunPro controlla i giornali una sola volta per processo (#212): se il controllo dura più di
@@ -145,6 +146,12 @@ Il recupero di una corsa lunga può richiedere qualche minuto (#250): dopo la sc
 l'attesa, mostra un anello di avanzamento sul bordo e una stima approssimativa del tempo rimanente
 (per esempio **40% · about 3 min left**). La prima stima dipende dalla dimensione del giornale; dopo
 qualche secondo viene corretta con la velocità misurata sull'orologio.
+Durante la scelta o il recupero, spegnere e riaccendere lo schermo conserva il collegamento al servizio
+(#258). Il giornale viene letto una sola volta; il registro sensori riporta comparsa della schermata,
+scelta, dimensione del file, attesa dell'utente, attesa in coda, durata del recupero e risultato.
+Per F4 annota il tempo dal tocco di **Save and finish** al riepilogo: per una corsa di 4–5 minuti
+ci si aspetta qualche secondo. Per **Discard** controlla anche la riga `deleted=true`; un'interruzione
+o un errore di recupero devono lasciare il file intatto.
 Le verifiche sull'orologio sono F3/F4 in `docs/FIELD_TESTING.md`; i test automatici non sono risultati
 misurati sul dispositivo.
 

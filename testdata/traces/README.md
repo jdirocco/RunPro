@@ -113,3 +113,10 @@ run id/duration and 144.713 s monitor contention. It is a diagnostic schedule, *
 the original journal/sensor samples were not attached. `WatchCalibrationAdviceTest` uses its run id
 and duration to construct synthetic GPS/footpod data, then latches reproduce a stalled analysis while
 sync completes. It does not sleep for the reported delay or claim synthetic samples were measured.
+
+`2026-12-12-reboot-recovery.json` (#258) transcribes the boot-local service/STOPPED lines of that
+original F3/F4 sensor log. The Save window has three service starts and two destroys; the Discard
+window has five starts and four destroys. Prompt/tap times and the original journal were not captured:
+144.943 s from first open to STOPPED is not a measured restore duration. `MainActivityRecoveryTest`
+uses the observed windows to model stop/wake cycles with a synthetic interrupted journal, checking
+that one binding survives. Save/log tests use synthetic journals; no watch latency result is inferred.

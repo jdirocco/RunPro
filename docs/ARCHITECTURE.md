@@ -253,14 +253,20 @@ Factory/recovery or unexpected processing failures close submission. Reset after
 session/file through the factory. Details and evidence: ADR 0032.
 
 At startup, `JournalRecovery.scan(directory)` finds unfinished `.journal` files without changing them.
-`JournalRecovery.restore(file)` rebuilds state and saves with `StopReason.RECOVERY` at the latest retained
+`JournalRecovery.restore(file)` reads/decodes once through `JournalWriter.resume` and rebuilds that
+validated history in its `beforeResume` callback before any mutation (ADR 0043, #258). It saves with
+`StopReason.RECOVERY` at the latest retained
 time. A service restart that verifies the same boot and run ownership can instead select
 `RecoveryMode.RESUME_SAME_BOOT`, retaining Running/Paused state and appending after the valid prefix.
-After reboot or when boot continuity is unknown, automatically save; never compare timestamps across boots.
+After reboot or when boot continuity is unknown, manual launch offers Save/Discard; sticky restarts save.
+Never compare timestamps across boots.
 Unknown records are refused, completed journals are not reopened, and recovery never deletes a file.
+The activity retains its service binding across screen-off while recovery is blocked; it avoids duplicate
+binds on wake and always releases the binding on destruction. Recovery prompt/screen, choices,
+worker queue/execution timing, outcomes and confirmed deletions go to the bounded sensor-log worker.
 The watch adapter commits each journal's boot count before Start, scans on idle bind/new-run requests
 and sticky restarts, and offers a fixed Resume / Save choice on same-boot manual launch. Sticky restarts
-auto-resume; different/unknown boots auto-save and request phone sync. `RecordingEngine.restore` performs
+auto-resume; different/unknown boots on sticky restart auto-save and request phone sync. `RecordingEngine.restore` performs
 idle-only session replacement on its worker without replacing the state flow. Policy and evidence:
 ADRs 0007 and 0034.
 
