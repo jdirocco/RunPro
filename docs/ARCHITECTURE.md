@@ -592,6 +592,12 @@ WatchSensorLog (runpro-sensor-log) ─► files/sensor-log    DiagnosticsExport 
   `sensor-<n>.log`, reusing the newest file on open while under 256 KiB, rolling per 256 KiB, and
   pruning oldest segments only once total bytes exceed 2 MiB (#206). `WatchSensorLog` queues
   lines to its bounded thread; a full queue drops lines (counted), an I/O error disables it.
+- At service creation, that same worker queries Android's retained `ApplicationExitInfo` history (#260).
+  `ProcessExit` (pure Kotlin) filters strictly newer timestamps and formats UTC exit time, reason,
+  description (including the public subreason name), importance and sampled PSS/RSS. `WatchProcessExits`
+  persists the newest timestamp in private preferences only after the whole batch reaches the log;
+  failed writes leave it retryable. History/cursor failures stay diagnostic-only. A process death
+  between append and cursor commit can repeat a line; ordinary service recreation does not.
 - `SensorDiagnostics.snapshot` lists paired sensors first (name, link state, RSSI, drops, reconnects),
   then every other source; each row has the age of its newest sample, its count, its last sensor event
   and GPS fix. Silent after 5 s without a sample.

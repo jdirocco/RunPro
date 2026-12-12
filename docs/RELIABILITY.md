@@ -524,6 +524,13 @@ Diagnostics only observe; none of it is an engine input or a recording command.
   its callers (R6).
 - `RecordingServiceBleTest` runs a real service: the live view shows the strap link and its samples, the
   sensor log records phases, transitions and a GATT 133 dropout, and the run keeps recording (R4).
+- `ProcessExitTest` (#260, `:core:ble`) checks strictly newer exits in timestamp order, equal timestamps,
+  UTC line formatting, reason names, descriptions/subreasons and optional memory samples.
+  `WatchProcessExitsTest` (`:wear`, API 30/34) checks Android history mapping, a persistent cursor across
+  recreation, batch retry after failed appends, non-fatal unavailable history, real sensor-log writes
+  and retry after an unwritable log; `RecordingServiceTest` checks the startup hook into the real log.
+  Querying, appending and cursor persistence use only the existing
+  bounded sensor-log worker (R6); the recording/journal/recovery policies are unchanged (R1–R5/R7/R8).
 - `DiagnosticsTransferTest` (`:core:sync`) checks the bundle content, exact storage on the phone, a
   corrupted transfer discarded and reported, an unreachable phone, and a path-like name refused before
   anything is stored. `DiagnosticsExportTest` (`:wear`) checks the exported zip holds the summary, the

@@ -351,6 +351,15 @@ Report phone model/API, locale/theme, recipient, actual filenames, provider resu
 
    It prints the run id, duration and per-source sample and event counts, and "played back N of N
    records". Report the output, the RSSI range you saw and the export time on the field-report issue.
+5. On a test run, force-stop RunPro (F3), reopen it and recover/save the run, then export logs again.
+   After `service started`, expect a line such as
+   `previous process exit 2026-12-12T12:47:13Z reason=USER_REQUESTED importance=100`.
+   The exit time is UTC, distinct from the line's logging time. Crash/ANR or package-update tests should
+   instead show `CRASH` / `ANR` / `PACKAGE_UPDATED` (older Android versions may report an update as
+   `USER_REQUESTED`). The system description in parentheses retains the subreason name when available;
+   `pss=...kB` / `rss=...kB` appear only if Android sampled memory. Close/reopen RunPro and export once
+   more: previously logged exits must not repeat. Android retains a limited history; an unavailable
+   history or a full/unwritable sensor log must never interrupt recording.
 
 ## Settings check (#27)
 
