@@ -441,6 +441,113 @@ class BleReconnectStateMachineTest {
         assertEquals(listOf(1_000L, 2_000L), delays)
     }
 
+    @Test
+    fun `never seen sensors slow down after three consecutive connect timeouts`() {
+        for (lateCallback in listOf(false, true)) {
+            val rig = Rig()
+            rig.machine.start(0)
+            for (delay in listOf(1_000L, 2_000L, 15_000L, 30_000L, 60_000L, 60_000L)) {
+                val request = rig.port.requests.last()
+                if (lateCallback) {
+                    rig.now += request.timeoutMillis
+                    rig.machine.completed(request.id, 0, rig.now)
+                } else {
+                    rig.advance(request.timeoutMillis)
+                }
+                assertEquals(delay, rig.backoffDelay())
+                val count = rig.port.requests.size
+                rig.machine.completed(request.id, 0, rig.now) // Stale callback cannot count twice.
+                rig.advance(delay - 1)
+                assertEquals(count, rig.port.requests.size)
+                rig.advance(1)
+                assertEquals(count + 1, rig.port.requests.size)
+            }
+            assertTrue(rig.log.any { "3 consecutive connect timeouts" in it.reason })
+        }
+    }
+
+    @Test
+    fun `a successful connect or explicit failure breaks consecutive connect timeouts`() {
+        for (failure in listOf("connect status", "disconnect", "discovery timeout")) {
+            val rig = Rig()
+            rig.machine.start(0)
+            repeat(2) {
+                rig.advance(3_000)
+                rig.advance(rig.backoffDelay())
+            }
+            when (failure) {
+                "connect status" -> rig.complete(133)
+
+                "disconnect" -> rig.machine.disconnected(rig.session, 133, rig.now)
+
+                else -> {
+                    rig.complete()
+                    rig.advance(5_000)
+                }
+            }
+            rig.advance(rig.backoffDelay())
+            rig.advance(3_000)
+            assertEquals(8_000L, rig.backoffDelay(), failure)
+            rig.advance(8_000)
+            rig.advance(3_000)
+            assertEquals(8_000L, rig.backoffDelay(), failure)
+            rig.advance(8_000)
+            rig.advance(3_000)
+            assertEquals(15_000L, rig.backoffDelay(), failure)
+        }
+    }
+
+    @Test
+    fun `first measurement ends slow timeouts and protects later timeouts and silence for R8`() {
+        val rig = Rig()
+        rig.machine.start(0)
+        repeat(5) {
+            rig.advance(3_000)
+            rig.advance(rig.backoffDelay())
+        }
+        rig.ready()
+        rig.machine.notification(rig.session, HR, rig.now)
+        rig.machine.disconnected(rig.session, 133, rig.now)
+        assertEquals(1_000L, rig.backoffDelay())
+        rig.advance(1_000)
+        for (delay in listOf(2_000L, 4_000L, 8_000L, 8_000L, 8_000L, 8_000L)) {
+            rig.advance(3_000)
+            assertEquals(delay, rig.backoffDelay())
+            rig.advance(delay)
+        }
+        repeat(5) {
+            rig.ready()
+            rig.advance(5_000)
+            rig.complete()
+            rig.advance(1_000)
+            assertEquals(8_000L, rig.backoffDelay())
+            rig.advance(8_000)
+        }
+        rig.ready()
+        rig.machine.notification(rig.session, HR, rig.now)
+        assertEquals(BleConnectionState.STREAMING, rig.machine.state)
+    }
+
+    @Test
+    fun `stop and start reset timeout history and the streamed exemption`() {
+        val rig = Rig()
+        rig.ready()
+        rig.machine.notification(rig.session, HR, rig.now)
+        rig.machine.stop(rig.now)
+        repeat(2) {
+            rig.machine.start(rig.now)
+            for (delay in listOf(1_000L, 2_000L, 15_000L)) {
+                rig.advance(3_000)
+                assertEquals(delay, rig.backoffDelay())
+                rig.advance(delay)
+            }
+            rig.machine.stop(rig.now)
+            val count = rig.port.requests.size
+            rig.advance(60_000)
+            assertEquals(count, rig.port.requests.size)
+        }
+    }
+
     private class Rig(characteristics: List<UUID> = listOf(HR)) {
         val port = FakeGatt()
         val log = mutableListOf<BleTransition>()

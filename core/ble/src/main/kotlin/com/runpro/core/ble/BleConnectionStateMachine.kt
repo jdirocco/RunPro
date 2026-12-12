@@ -9,7 +9,7 @@ import java.util.UUID
  *
  * [characteristics] are required periodic measurement notifications, not optional battery readings.
  * Each has a five-second watchdog. Resubscription must restore actual data, not just successful CCCD
- * writes. A sensor whose sessions keep subscribing without ever notifying retries slowly (#242). This
+ * writes. A sensor that never notifies retries slowly after repeated silent setups or connect timeouts. This
  * class never pauses/stops a run, owns no thread, and does not parse or retain payloads.
  */
 // Keep the lifecycle and its transition helpers together; the operation queue is separate.
@@ -32,6 +32,8 @@ class BleConnectionStateMachine(
     private var subscribedOnce = false
     private var sessionData = false
     private var silentSessions = 0
+    private var connectTimeouts = 0
+    private var streamed = false
 
     var state = BleConnectionState.IDLE
         private set
@@ -42,6 +44,8 @@ class BleConnectionStateMachine(
         wanted = true
         retry = 0
         silentSessions = 0
+        connectTimeouts = 0
+        streamed = false
         if (state == BleConnectionState.IDLE) connect(autoConnect = false)
     }
 
@@ -61,7 +65,7 @@ class BleConnectionStateMachine(
         time(nowMillis)
         val request = queue.active?.takeIf { it.id == requestId } ?: return
         if (queue.timedOut(now)) {
-            recover("${request.operation} timeout")
+            recover("${request.operation} timeout", request.operation == GattOperation.CONNECT)
         } else if (status != 0) {
             recover("${request.operation} status=$status")
         } else {
@@ -93,6 +97,8 @@ class BleConnectionStateMachine(
         lastData[characteristic] = now
         received += characteristic
         sessionData = true
+        streamed = true
+        connectTimeouts = 0
         silentSessions = 0
         if (received.containsAll(characteristics)) {
             retry = 0
@@ -105,7 +111,10 @@ class BleConnectionStateMachine(
     fun tick(nowMillis: Long) {
         time(nowMillis)
         when {
-            queue.timedOut(now) -> recover("${queue.active?.operation} timeout")
+            queue.timedOut(now) -> recover(
+                "${queue.active?.operation} timeout",
+                queue.active?.operation == GattOperation.CONNECT
+            )
 
             state == BleConnectionState.CLOSING && now >= deadline -> close()
 
@@ -138,6 +147,7 @@ class BleConnectionStateMachine(
     private fun advance(operation: GattOperation) {
         when (operation) {
             GattOperation.CONNECT -> {
+                connectTimeouts = 0
                 transition(BleConnectionState.DISCOVERING_SERVICES, "connected")
                 queue.add(session, GattOperation.DISCOVER_SERVICES)
             }
@@ -180,7 +190,12 @@ class BleConnectionStateMachine(
         }
     }
 
-    private fun recover(reason: String) {
+    private fun recover(reason: String, connectTimeout: Boolean = false) {
+        connectTimeouts = if (connectTimeout) {
+            (connectTimeouts + 1).coerceAtMost(SESSIONS_BEFORE_SLOW + SLOW_BACKOFF_MILLIS.lastIndex)
+        } else {
+            0
+        }
         queue.clear()
         transition(BleConnectionState.CLOSING, reason)
         close()
@@ -204,14 +219,19 @@ class BleConnectionStateMachine(
         if (wanted) {
             val fast = BACKOFF_MILLIS[retry.coerceAtMost(BACKOFF_MILLIS.lastIndex)]
             retry = (retry + 1).coerceAtMost(BACKOFF_MILLIS.lastIndex)
-            val slow = silentSessions - SILENT_SESSIONS_BEFORE_SLOW
-            if (slow >= 0) {
-                val step = slow.coerceAtMost(SILENT_BACKOFF_MILLIS.lastIndex)
-                val delay = SILENT_BACKOFF_MILLIS[step]
+            val slow = maxOf(silentSessions, connectTimeouts) - SESSIONS_BEFORE_SLOW
+            if (!streamed && slow >= 0) {
+                val step = slow.coerceAtMost(SLOW_BACKOFF_MILLIS.lastIndex)
+                val delay = SLOW_BACKOFF_MILLIS[step]
+                val cause = if (connectTimeouts >= silentSessions) {
+                    "$connectTimeouts consecutive connect timeouts"
+                } else {
+                    "$silentSessions silent sessions"
+                }
                 deadline = now + delay
                 transition(
                     BleConnectionState.BACKOFF,
-                    "retry in $delay ms after $silentSessions silent sessions"
+                    "retry in $delay ms after $cause"
                 )
             } else {
                 deadline = now + fast
@@ -242,11 +262,11 @@ class BleConnectionStateMachine(
         val BACKOFF_MILLIS = listOf(1_000L, 2_000L, 4_000L, 8_000L)
 
         /**
-         * Consecutive sessions that subscribed but closed without a single notification after which
-         * the sensor is treated as silent (#242, ADR 0042): it is reachable but sends nothing, so
-         * reconnecting every 8 s only spends the radio. Any notification returns to [BACKOFF_MILLIS].
+         * Before any measurement in this lifetime, three silent setups (#242) or consecutive connect
+         * timeouts (#259) enable slow retries (ADR 0042). A measurement permanently restores the fast
+         * schedule until stop/start, including after later timeouts or silent setups (R8).
          */
-        const val SILENT_SESSIONS_BEFORE_SLOW = 3
-        val SILENT_BACKOFF_MILLIS = listOf(15_000L, 30_000L, 60_000L)
+        const val SESSIONS_BEFORE_SLOW = 3
+        val SLOW_BACKOFF_MILLIS = listOf(15_000L, 30_000L, 60_000L)
     }
 }

@@ -306,6 +306,14 @@ controllata degli avvisi e dello stop automatico è F11 in `docs/FIELD_TESTING.m
 4. In Samsung Health disattiva **Rileva automaticamente gli allenamenti** per la corsa, così non parte un
    secondo allenamento in parallelo.
 
+**Sensori associati ma non indossati.** Se la fascia o il footpod non ha ancora inviato dati durante
+questa preparazione/corsa, dopo tre tentativi consecutivi scaduti (oppure tre connessioni senza dati)
+RunPro rallenta i tentativi a 15, 30 e poi 60 secondi per limitare il consumo. Quando lo indossi e lo
+riporti vicino, il primo dato può quindi richiedere fino a un minuto più il tempo di connessione.
+Dopo il primo dato, i tentativi restano rapidi per tutta la sessione: al ritorno da una perdita di
+segnale il sensore deve riprendere entro 10 secondi. La registrazione continua con le fonti disponibili.
+La prova sul campo è F18 in `docs/FIELD_TESTING.md`.
+
 ### Fonte del battito durante la corsa
 
 L’icona accanto al battito distingue fascia e polso. La fascia ha priorità quando invia dati validi;
