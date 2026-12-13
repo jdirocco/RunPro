@@ -384,7 +384,7 @@ $ ./rp handoff "Journal writer done, reader missing corrupt-tail test. Next: CRC
 
 Appends a dated entry to `docs/HANDOFF.md` with the current branch.
 
-### `./rp install [SERIAL] [--force]`: put the build on the watch
+### `./rp install [SERIAL] [--force] [--debug]`: put the build on the watch
 
 Follow [WATCH_SETUP.md](WATCH_SETUP.md) to enable developer options, pair, and connect the Galaxy Watch
 5 Pro over Wi-Fi ADB. Put SDK `platform-tools` on `PATH`. Once connected:
@@ -393,11 +393,15 @@ Follow [WATCH_SETUP.md](WATCH_SETUP.md) to enable developer options, pair, and c
 ./rp install                                 # use the sole connected ADB device
 ANDROID_SERIAL=192.0.2.10:39517 ./rp install   # select the watch when a phone is also connected
 ./rp install 192.0.2.10:39517                 # explicit serial overrides ANDROID_SERIAL
+./rp install --debug                         # debuggable build, for run-as file access
 ```
 
 Use your watch's serial from `adb devices -l` in place of the example. The command rejects ambiguous,
-offline, unauthorized and non-watch targets before building. It builds `:wear:assembleDebug` and installs
-`wear/build/outputs/apk/debug/wear-debug.apk` with `adb -s SERIAL install -r`, retaining app data.
+offline, unauthorized and non-watch targets before building. It builds `:wear:assembleFieldtest` (R8,
+not debuggable, debug-signed: ADR 0044) and installs `wear/build/outputs/apk/fieldtest/wear-fieldtest.apk`
+with `adb -s SERIAL install -r`, retaining app data. `--debug` builds and installs `wear-debug.apk`
+instead; use it only for field tests that copy files with `adb ... run-as` (IMU streams, pushed workout
+fixtures). Both builds share the package name and key, so either replaces the other in place.
 Before building and again immediately before `adb install -r`, it checks `files/journals` with `run-as`
 (debug builds) and the foreground state of `RecordingService` with `dumpsys activity services`.
 Any journal or a foreground recorder blocks installation with the journal/run ids and the message

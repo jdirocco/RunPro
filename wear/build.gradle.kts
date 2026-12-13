@@ -56,6 +56,21 @@ android {
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    buildTypes {
+        // What `./rp install` puts on the watch (ADR 0044): optimised like a release, not debuggable,
+        // signed with the debug key so it replaces the debug build in place.
+        create("fieldtest") {
+            initWith(getByName("release"))
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = signingConfigs.getByName("debug")
+            versionNameSuffix = "-fieldtest"
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -83,6 +98,13 @@ android {
 
 kotlin {
     jvmToolchain(21)
+}
+
+androidComponents {
+    // Same sources as debug: the JVM tests run once, on the debug variant.
+    beforeVariants(selector().withBuildType("fieldtest")) { variant ->
+        variant.hostTests.values.forEach { it.enable = false }
+    }
 }
 
 dependencies {
