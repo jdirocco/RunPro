@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.os.Binder
 import android.os.Handler
 import android.os.HandlerThread
@@ -37,6 +38,7 @@ import com.runpro.core.recording.imu.ImuCapture
 import com.runpro.core.recording.imu.ImuStatus
 import com.runpro.core.recording.location.FusedLocationController
 import com.runpro.core.recording.location.LocationStatus
+import com.runpro.core.recording.service.BatterySetup
 import com.runpro.core.recording.service.BatteryUse
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.core.recording.service.ServiceStartPolicy
@@ -44,6 +46,7 @@ import com.runpro.core.recording.service.ServiceStartPolicy.Decision
 import com.runpro.core.recording.service.SummaryHold
 import com.runpro.core.recording.service.WarmUpTimeout
 import com.runpro.wear.ble.BleObserver
+import com.runpro.wear.ble.BlePreferences
 import com.runpro.wear.ble.WatchBle
 import com.runpro.wear.diagnostics.RunBattery
 import com.runpro.wear.diagnostics.RunLogNotes
@@ -209,7 +212,7 @@ class RecordingService : Service() {
         sensorLog.previousProcessExits(this)
         debugTrace = DebugTrace(WatchStorage.traces(this), sensorLog::note)
         runLog = RunLogNotes(sensorLog)
-        runBattery = RunBattery(sensorLog)
+        runBattery = RunBattery(sensorLog::note)
         recovery = WatchRunRecovery(
             this,
             main,
@@ -291,6 +294,18 @@ class RecordingService : Service() {
         super.onDestroy()
     }
 
+    /** Main thread: reads the preferences the battery-setup line of #270 reports. */
+    private fun batterySetup(): BatterySetup {
+        val runSettings = WorkoutPreferences.load(this).runSettings
+        return BatterySetup(
+            keepScreenOn = runSettings.keepScreenOn,
+            imuMode = imuMode,
+            runMode = runSettings.runMode,
+            pairedSensors = BlePreferences.load(this).size,
+            debuggableBuild = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        )
+    }
+
     private fun checkBeforeStart(warmUp: Boolean) {
         if (engine.state.value.phase != RunPhase.IDLE) {
             startRun(warmUp)
@@ -317,6 +332,7 @@ class RecordingService : Service() {
         }
         requestedRun = true
         imuMode = ImuPreferences.load(this)
+        runBattery.setup = batterySetup()
         // The live view shows this run's sources only.
         if (!ServiceStartPolicy.needsForeground(engine.state.value.phase)) diagnostics.reset()
         if (engine.state.value.phase == RunPhase.STOPPED) engine.submit(EngineInput.Reset)
@@ -394,6 +410,7 @@ class RecordingService : Service() {
         }
         val candidate = recovery.choose(mode) ?: return
         requestedRun = true
+        runBattery.setup = batterySetup()
         backgroundSave = fromBackground && mode == RecoveryMode.SAVE
         // A cold launch created a bound-only service. Keep it started after the activity unbinds;
         // the null-action start is a no-op while requestedRun/recording is active.

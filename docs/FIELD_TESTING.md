@@ -593,7 +593,9 @@ Done when a 1 h run with watch GPS and the HR strap uses less than 8 % of the ba
 5. During the run open the tile: it must show **Recording** (or **Paused**) and **Back to the run**.
 6. Stop after 60 minutes. The summary shows `Battery <start>% → <end>% · <rate> %/h`. Export the logs
    (**Settings → Diagnostics → Export logs**): the sensor log has the line
-   `battery <start>% -> <end>% in 1:00:xx: <rate> %/h (budget 8.0 %/h, within|over)`.
+   `battery <start>% -> <end>% in 1:00:xx: <rate> %/h (budget 8.0 %/h, within|over)`, and at the start the line
+   `battery setup: <keep screen on|always-on screen>, imu <mode>, <outdoor|indoor>, <n> paired sensors, <debuggable|release> build`
+   (#270); report both.
 7. After the run, back on the setup screen, lower the wrist: the watch face must take over (RunPro does not
    stay on the always-on screen without a run).
 

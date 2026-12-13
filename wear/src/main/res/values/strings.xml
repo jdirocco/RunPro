@@ -202,7 +202,7 @@
     <string name="settings_run_mode_outdoor">Outdoor (GPS)</string>
     <string name="settings_run_mode_indoor">Indoor (treadmill)</string>
     <string name="settings_run_mode_note">Run mode is the default for the next run; tapping the GPS chip in the warm-up switches it and is remembered.</string>
-    <string name="settings_keep_screen_on_note">Keeps the screen awake during warm-up and active runs when Always On Display is off (uses more battery).</string>
+    <string name="settings_keep_screen_on_note">Keeps the screen awake during warm-up and active runs when Always On Display is off. Uses much more battery than the always-on screen: leave it off for long runs.</string>
     <string name="settings_max_hr">Max HR: %1$s</string>
     <string name="settings_resting_hr">Resting HR: %1$s</string>
     <string name="settings_weight">Weight: %1$s</string>

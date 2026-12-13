@@ -266,13 +266,13 @@
     <string name="watch_theme_light">Sunlight Light</string>
     <string name="watch_theme_note">Ambient always-on mode on the watch always stays dark.</string>
     <string name="watch_keep_screen_on">Keep screen on</string>
-    <string name="watch_keep_screen_on_note">Keeps the watch awake during warm-up and runs when Always On Display is off (uses more battery).</string>
+    <string name="watch_keep_screen_on_note">Keeps the watch awake during warm-up and runs when Always On Display is off. Uses much more battery than the always-on screen: leave it off for long runs.</string>
     <string name="watch_advanced_card_title">Sensors &amp; diagnostics</string>
     <string name="watch_imu_mode_label">IMU capture mode</string>
     <string name="watch_imu_off">Off</string>
     <string name="watch_imu_accel">Accelerometer</string>
     <string name="watch_imu_accel_gyro">Accel + Gyro</string>
-    <string name="watch_imu_note">Writes 50 Hz motion data into a separate watch stream without affecting the run journal.</string>
+    <string name="watch_imu_note">Writes 50 Hz motion data into a separate watch stream without affecting the run journal. Costs extra battery: turn it off when you do not need motion data.</string>
     <string name="watch_debug_trace">Debug trace</string>
     <string name="watch_debug_trace_note">Stores raw sensor data, including location, on the watch for debugging.</string>
 

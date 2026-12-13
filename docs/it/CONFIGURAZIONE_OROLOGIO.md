@@ -436,7 +436,7 @@ ambra, anche quando il valore è sconosciuto. Le etichette riportano comunque l�
 
 Prima di correre, apri **Impostazioni**: scegli il **Tema** (**Scuro** su sfondo nero,
 predefinito per OLED, oppure **Chiaro** su sfondo bianco per correre in pieno sole), **Tieni schermo acceso**
-(mantiene lo schermo sveglio durante la preparazione e la corsa quando Always On Display è spento, con maggior consumo di batteria), unità metriche
+(mantiene lo schermo sveglio durante la preparazione e la corsa quando Always On Display è spento; consuma molta più batteria dello schermo always-on, quindi lasciala spenta nelle corse lunghe), unità metriche
 (km, min/km, kg) o imperiali (mi, min/mi, lb), frequenza cardiaca massima, FC soglia (LTHR), FC a
 riposo, passo soglia, peso, **Zone e avvisi**, pausa automatica, conto alla rovescia e
 traccia di debug. Per i valori del profilo usa **Aumenta/Diminuisci**, poi **Salva**; **Annulla** scarta la
@@ -581,7 +581,12 @@ Prima di correre, in fondo ad **Allenamenti**, il pulsante **IMU** alterna **acc
 **Disattivato**. La corsa usa l'impostazione con cui è partita. RunPro registra a 50 Hz solo mentre la corsa
 è in corso (non in pausa) in file separati (`files/imu`), che il telefono non riceve e che restano
 sull'orologio (i più vecchi vengono cancellati oltre 300 MB). Se lo spazio libero scende sotto 100 MB o la
-batteria è in riserva, la registrazione IMU si ferma e la corsa continua normalmente.
+batteria è in riserva, la registrazione IMU si ferma e la corsa continua normalmente. La registrazione IMU
+consuma batteria in più: disattivala se non ti servono i dati di movimento.
+
+All'inizio di ogni corsa il log dei sensori riceve una riga `battery setup: ...` con schermo acceso o always-on,
+modalità IMU, corsa all'aperto o al chiuso, numero di sensori associati e tipo di build (#270): serve a
+spiegare il consumo riportato dalla riga `battery ... %/h` alla fine.
 
 Per copiare i file sul Mac e controllarli (frequenza, buchi):
 

@@ -279,13 +279,13 @@
     <string name="watch_theme_light">Chiaro luce solare</string>
     <string name="watch_theme_note">La modalità Always-On sull\'orologio rimane sempre scura.</string>
     <string name="watch_keep_screen_on">Tieni schermo acceso</string>
-    <string name="watch_keep_screen_on_note">Mantiene lo schermo acceso durante preparazione e corsa quando Always-On Display è spento (consuma più batteria).</string>
+    <string name="watch_keep_screen_on_note">Mantiene lo schermo acceso durante preparazione e corsa quando Always-On Display è spento. Consuma molta più batteria dello schermo always-on: lascialo spento nelle corse lunghe.</string>
     <string name="watch_advanced_card_title">Sensori e diagnostica</string>
     <string name="watch_imu_mode_label">Acquisizione IMU</string>
     <string name="watch_imu_off">Spento</string>
     <string name="watch_imu_accel">Accelerometro</string>
     <string name="watch_imu_accel_gyro">Accel. + giroscopio</string>
-    <string name="watch_imu_note">Registra i dati di movimento a 50 Hz in un flusso separato senza influire sul giornale della corsa.</string>
+    <string name="watch_imu_note">Registra i dati di movimento a 50 Hz in un flusso separato senza influire sul giornale della corsa. Consuma batteria in più: disattivala se non ti servono i dati di movimento.</string>
     <string name="watch_debug_trace">Traccia di debug</string>
     <string name="watch_debug_trace_note">Salva i dati grezzi dei sensori, inclusa la posizione, sull\'orologio per la diagnosi.</string>
 
