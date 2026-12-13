@@ -28,7 +28,7 @@ class InstallTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         (self.root / "gradlew").touch()
-        self.apk = self.root / "wear/build/outputs/apk/debug/wear-debug.apk"
+        self.apk = self.root / "wear/build/outputs/apk/fieldtest/wear-fieldtest.apk"
         self.apk.parent.mkdir(parents=True)
         self.apk.touch()
         self.devices = f"List of devices attached\n{WATCH}\tdevice product:watch model:Galaxy_Watch5_Pro\n"
@@ -67,7 +67,7 @@ class InstallTest(unittest.TestCase):
             stdout = self.services
         elif command[-4:] == ["shell", "dumpsys", "package", "com.runpro.wear"]:
             stdout = self.package
-        elif command == ["./gradlew", ":wear:assembleDebug"] and self.journals_after_build is not None:
+        elif command == ["./gradlew", ":wear:assembleFieldtest"] and self.journals_after_build is not None:
             self.journals = self.journals_after_build
         status = self.failures.get(tuple(command), 0)
         return subprocess.CompletedProcess(command, status, stdout, "test command failure" if status else "")
@@ -96,7 +96,7 @@ class InstallTest(unittest.TestCase):
             ["adb", "-s", WATCH, "shell", "getprop", "ro.build.characteristics"],
             self.journal_command(),
             self.service_command(),
-            ["./gradlew", ":wear:assembleDebug"],
+            ["./gradlew", ":wear:assembleFieldtest"],
             self.journal_command(),
             self.service_command(),
             ["adb", "-s", WATCH, "install", "-r", str(self.apk)],
@@ -156,7 +156,7 @@ class InstallTest(unittest.TestCase):
         fixture = json.loads(trace.read_text())
         self.journals_after_build = fixture["syntheticJournalListing"]
         self.assertIn(self.journals_after_build.strip(), self.install())
-        self.assertIn(["./gradlew", ":wear:assembleDebug"], self.calls)
+        self.assertIn(["./gradlew", ":wear:assembleFieldtest"], self.calls)
         self.assertFalse(any("install" in command for command in self.calls))
 
     def test_first_install_missing_directory_and_non_debug_build_use_service_check(self):
@@ -266,14 +266,29 @@ class InstallTest(unittest.TestCase):
         self.assert_no_build_or_install()
 
     def test_failed_build_preserves_exit_code_and_does_not_install_stale_apk(self):
-        self.failures[("./gradlew", ":wear:assembleDebug")] = 7
+        self.failures[("./gradlew", ":wear:assembleFieldtest")] = 7
         self.assertEqual(7, self.install())
         self.assertFalse(any("install" in command for command in self.calls))
 
     def test_missing_apk_after_build_is_reported(self):
         self.apk.unlink()
-        self.assertIn("wear-debug.apk", self.install())
+        self.assertIn("wear-fieldtest.apk", self.install())
         self.assertFalse(any("install" in command for command in self.calls))
+
+    def test_debug_flag_builds_and_installs_the_debuggable_apk(self):
+        debug = self.root / "wear/build/outputs/apk/debug/wear-debug.apk"
+        debug.parent.mkdir(parents=True)
+        debug.touch()
+        for args in (("--debug",), (WATCH, "--debug"), ("--debug", "--force")):
+            with self.subTest(args=args):
+                self.calls.clear()
+                self.assertEqual(0, self.install(*args))
+                self.assertIn(["./gradlew", ":wear:assembleDebug"], self.calls)
+                self.assertIn(["adb", "-s", WATCH, "install", "-r", str(debug)], self.calls)
+                self.assertNotIn(["./gradlew", ":wear:assembleFieldtest"], self.calls)
+
+    def test_repeated_debug_flag_is_rejected(self):
+        self.assertIn("usage:", self.install("--debug", "--debug"))
 
     def test_failed_install_preserves_exit_code(self):
         self.failures[("adb", "-s", WATCH, "install", "-r", str(self.apk))] = 9

@@ -20,7 +20,9 @@ Commands:
   check               run the local quality gate (ADR numbering check + ./gradlew check)
   pr                  push the branch and open a PR that closes the issue
   handoff "<text>"    append a handoff note to docs/HANDOFF.md
-  install [SERIAL] [--force]  build and install :wear on one watch; refuse during a run unless forced
+  install [SERIAL] [--force] [--debug]
+                      build and install the :wear fieldtest build (R8, not debuggable) on one watch;
+                      --debug installs the debuggable build (run-as file access). Refuse during a run unless forced
   sync                create labels, milestones, issues from plan/backlog.md, add them to the Project
 """
 import json
@@ -1195,9 +1197,12 @@ def check_install_run(adb):
 
 def cmd_install(args):
     force = "--force" in args
-    serials = [arg for arg in args if arg != "--force"]
-    if len(serials) > 1 or any(arg.startswith("-") for arg in serials) or args.count("--force") > 1:
-        sys.exit("usage: ./rp install [SERIAL] [--force] (or set ANDROID_SERIAL)")
+    # Optimised, non-debuggable build by default (ADR 0044); --debug keeps run-as for adb file access.
+    variant = "debug" if "--debug" in args else "fieldtest"
+    serials = [arg for arg in args if arg not in ("--force", "--debug")]
+    if (len(serials) > 1 or any(arg.startswith("-") for arg in serials)
+            or args.count("--force") > 1 or args.count("--debug") > 1):
+        sys.exit("usage: ./rp install [SERIAL] [--force] [--debug] (or set ANDROID_SERIAL)")
     if not os.path.exists(os.path.join(ROOT, "gradlew")):
         sys.exit("No Gradle project yet.")
     setup = "See docs/WATCH_SETUP.md."
@@ -1234,13 +1239,13 @@ def cmd_install(args):
         print("WARNING: --force bypasses the run check; installing can kill an active recording.", flush=True)
     else:
         check_install_run(adb)
-    print(f"Building :wear for {serial}...", flush=True)
-    r = subprocess.run(["./gradlew", ":wear:assembleDebug"], cwd=ROOT)
+    print(f"Building :wear ({variant}) for {serial}...", flush=True)
+    r = subprocess.run(["./gradlew", f":wear:assemble{variant.capitalize()}"], cwd=ROOT)
     if r.returncode != 0:
         sys.exit(r.returncode)
-    apk = os.path.join(ROOT, "wear", "build", "outputs", "apk", "debug", "wear-debug.apk")
+    apk = os.path.join(ROOT, "wear", "build", "outputs", "apk", variant, f"wear-{variant}.apk")
     if not os.path.isfile(apk):
-        sys.exit(f"Wear debug APK not found after build: {apk}")
+        sys.exit(f"Wear {variant} APK not found after build: {apk}")
     if not force:
         check_install_run(adb)  # A run may have started while Gradle was building.
     print(f"Installing {apk} on {serial}...", flush=True)

@@ -90,6 +90,14 @@ Se hai anche un telefono collegato con adb, indica l'orologio (come argomento o 
 ./rp install 192.168.1.42:41567
 ```
 
+`./rp install` installa la build **fieldtest** (ADR 0044): ottimizzata con R8 (circa 5 MB invece di
+54 MB) e non di debug, quindi più leggera e con consumi di batteria realistici. È firmata con la stessa
+chiave della build di debug: le due si sostituiscono a vicenda senza disinstallare e senza perdere dati.
+`./rp install --debug` installa la build di debug; serve solo per i test che copiano file con
+`adb ... run-as com.runpro.wear` (flussi IMU, workout di prova copiati con adb), che una build non di
+debug rifiuta. Log dei sensori e tracce di debug arrivano comunque al Mac con **Impostazioni →
+Diagnostica → Esporta log**.
+
 Prima della compilazione e di nuovo subito prima dell'installazione, `./rp install` controlla se
 `files/journals` contiene file (con `run-as`, nelle build di debug) oppure se `RecordingService` è in
 primo piano (con `dumpsys activity services`). In tal caso si ferma, mostra gli id delle corse disponibili
@@ -473,8 +481,8 @@ lo annulla: non parte una corsa nascosta.
 **Traccia di debug** è disattivata all'inizio. Se attiva salva i dati grezzi dei sensori, inclusa la
 posizione, in `files/traces`, separati dal giornale della corsa. Ogni segmento arriva al massimo a 10 MB;
 all'apertura di uno nuovo i vecchi vengono ridotti a 20 MB. Errori o poco spazio fermano solo la traccia.
-Per mandarli al telefono usa **Impostazioni → Diagnostica → Esporta log** (sotto). In alternativa, per
-copiarli sul Mac:
+Per mandarli al telefono usa **Impostazioni → Diagnostica → Esporta log** (sotto). In alternativa, con la build
+di debug (`./rp install --debug`), per copiarli sul Mac:
 
 ```sh
 adb exec-out run-as com.runpro.wear tar -c files/traces > traces.tar
@@ -588,7 +596,8 @@ All'inizio di ogni corsa il log dei sensori riceve una riga `battery setup: ...`
 modalità IMU, corsa all'aperto o al chiuso, numero di sensori associati e tipo di build (#270): serve a
 spiegare il consumo riportato dalla riga `battery ... %/h` alla fine.
 
-Per copiare i file sul Mac e controllarli (frequenza, buchi):
+Per copiare i file sul Mac e controllarli (frequenza, buchi) serve la build di debug
+(`./rp install --debug`), perché `run-as` non funziona con la build fieldtest:
 
 ```bash
 adb exec-out run-as com.runpro.wear tar -c files/imu > imu.tar && tar -xf imu.tar

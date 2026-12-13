@@ -8,6 +8,8 @@ Agents cannot run on the watch. Field tests are done by the owner; the results c
 Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OROLOGIO.md`.
 
 1. Install the build from the PR (`./rp install` with the watch on Wi-Fi ADB; see [WATCH_SETUP.md](WATCH_SETUP.md)) or from Play internal testing.
+   `./rp install` puts the optimised **fieldtest** build on the watch (ADR 0044); battery and smoothness
+   results only count on it. Use `./rp install --debug` only for the steps below that need `run-as`.
 2. Check: RunPro not in "Sleeping apps", background activity allowed, Location on. If running with
    Always On Display off, set **Settings → Display → Show last app → Within 1 hour** (or enable
    **Settings → Display → Always On Display**) so One UI Watch does not return to the watch face 20 s
@@ -103,7 +105,8 @@ watch** button, while invalid text shows line-numbered errors and disables sendi
 in **Workouts** on the watch at the next sync. From the phone's **Workouts on watch** list, tap **Delete
 from watch** and confirm it disappears from the watch library. You can also push fixture JSON files
 directly with adb (useful for testing broken JSON skipped files; the fixtures' ids are their file names,
-except `cues-cadence-intensity.json`, whose id is `ripetute-in-salita`):
+except `cues-cadence-intensity.json`, whose id is `ripetute-in-salita`; `run-as` needs the debug build,
+`./rp install --debug`):
 
 ```bash
 adb push testdata/workouts/threshold-3x2km.json /data/local/tmp/threshold-3x2km.json
@@ -134,7 +137,9 @@ the setting it started with. Streams stay on the watch in `files/imu` (phone syn
 1. Battery cost: three runs of the same length (≥ 45 min) and conditions, one per setting, all with GPS
    and the strap as usual. Write down the battery % at start and stop (the log also prints it:
    `adb logcat -s ImuCapture` shows each capture change with `battery=..%`).
-2. After each run copy the streams to the Mac and check them:
+2. After each run copy the streams to the Mac and check them (`run-as` needs the debug build: install
+   with `./rp install --debug` for these runs, and note it, since the debuggable build costs more
+   battery than the fieldtest build):
 
    ```bash
    adb exec-out run-as com.runpro.wear tar -c files/imu > imu.tar && tar -xf imu.tar
@@ -248,7 +253,8 @@ from this Mac, or both release): the Data Layer pairs them by application id and
 2. Record runs; for some, keep the phone away (or Bluetooth off) until after the stop. Open RunPro on the
    watch or bring the phone back: the runs move within a minute or two.
 3. Check on the phone: `adb -s <phone> shell run-as com.runpro.wear ls files/runs` lists one `.fit` per run.
-   On the watch: `adb -s <watch> shell run-as com.runpro.wear ls files/journals` is empty.
+   On the watch (debug build, `./rp install --debug`): `adb -s <watch> shell run-as com.runpro.wear ls
+   files/journals` is empty.
 4. `adb logcat -s PhoneSync FitReceiver` on each device shows the passes; report the counts on the field-test
    issue.
 5. Post-save contention regression (#243): after a run of at least 50 minutes, keep the phone reachable,
@@ -382,7 +388,8 @@ Report phone model/API, locale/theme, recipient, actual filenames, provider resu
    must allow both transitions; a screen-off batch older than 3 s must not trigger either transition.
    Manually pause and move: it must remain paused until Resume. A GPS/speed dropout must
    never itself cause a pause. Stop/save and confirm distance/pace units in the summary.
-4. Copy the optional raw traces and inspect/replay the JSONL. They contain location when GPS is available:
+4. Copy the optional raw traces (debug build only, `./rp install --debug`; otherwise use **Export logs**)
+   and inspect/replay the JSONL. They contain location when GPS is available:
 
    ```sh
    adb exec-out run-as com.runpro.wear tar -c files/traces > traces.tar

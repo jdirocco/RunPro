@@ -83,9 +83,17 @@ ANDROID_SERIAL=192.0.2.10:39517 ./rp install
 ```
 
 The command checks that the selected device is online and identifies as a watch, builds
-`:wear:assembleDebug`, then runs `adb -s SERIAL install -r` for
-`wear/build/outputs/apk/debug/wear-debug.apk`. It exits on a build/install failure and never installs
-on every connected device. `-r` updates the app while retaining its data.
+`:wear:assembleFieldtest`, then runs `adb -s SERIAL install -r` for
+`wear/build/outputs/apk/fieldtest/wear-fieldtest.apk`. It exits on a build/install failure and never
+installs on every connected device. `-r` updates the app while retaining its data.
+
+The fieldtest build (ADR 0044) is what runs use: shrunk with R8 (about 5 MB instead of 54 MB) and not
+debuggable, so the runtime is fully optimised and battery numbers are representative. It is signed with
+the same debug key as the debug build, so the two replace each other without uninstalling.
+`./rp install --debug` installs the debuggable build: needed only when a test copies files with
+`adb ... run-as com.runpro.wear` (IMU streams, pushed workout fixtures), which a non-debuggable app
+refuses. Logs, sensor log and debug traces reach the Mac through **Settings → Diagnostics → Export
+logs** with either build.
 
 Before building and again just before installation, it checks for files in `files/journals` using
 `run-as com.runpro.wear` (debug builds) and for a foreground `RecordingService` using `dumpsys activity
