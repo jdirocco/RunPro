@@ -219,7 +219,9 @@ class RecordingService : Service() {
         )
         engine = RecordingEngine(
             sessionFactory = { createSession() },
-            onProcessed = ::onProcessed
+            onProcessed = ::onProcessed,
+            // The ticker publishes the live values once a second (#271).
+            coalesceSamples = true
         )
         notification = RunNotification(this).also { it.createChannel() }
         foreground = ForegroundController(this, notification)

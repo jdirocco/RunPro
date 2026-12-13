@@ -66,17 +66,18 @@ class RecordingStateMachine(
                     activeSources = gate.activeSources
                 )
             }
+            val totals = metrics.totals(now)
             return RunState(
                 phase = phase,
                 run = run,
-                totals = metrics.totals(now),
+                totals = totals,
                 laps = run.laps.zip(metrics.laps(now)) { lap, totals ->
                     LapTotals(lap, totals, workout.lapStep(lap.index))
                 },
                 current = current,
                 resources = resources,
                 workoutSettings = settings,
-                workout = workout.progress(metrics.totals(now), current),
+                workout = workout.progress(totals, current),
                 activeSources = gate.activeSources,
                 alerts = alerts.alerts,
                 alertsMuted = alerts.muted,
