@@ -7,11 +7,10 @@ import com.runpro.core.model.Distance
 import com.runpro.core.model.HeartRate
 import com.runpro.core.model.Pace
 import com.runpro.core.model.Speed
+import com.runpro.core.model.io.moveAtomically
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
@@ -198,7 +197,7 @@ class FitRunSummaryCache(
             val temp = Files.createTempFile(dir, ".summaries-", ".tmp")
             try {
                 Files.writeString(temp, payload, Charsets.UTF_8)
-                moveIntoPlace(temp, target)
+                moveAtomically(temp, target)
                 syncDirectory(dir)
             } finally {
                 Files.deleteIfExists(temp)
@@ -299,19 +298,6 @@ private fun fileLastModifiedMillis(file: Path): Long? = try {
     Files.getLastModifiedTime(file).toMillis().takeIf { it > 0L }
 } catch (e: IOException) {
     null
-}
-
-private fun moveIntoPlace(temp: Path, target: Path) {
-    try {
-        Files.move(
-            temp,
-            target,
-            StandardCopyOption.ATOMIC_MOVE,
-            StandardCopyOption.REPLACE_EXISTING
-        )
-    } catch (@Suppress("SwallowedException") e: AtomicMoveNotSupportedException) {
-        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
-    }
 }
 
 private fun readJsonObject(file: Path): JsonObject? = readTextOrNull(file)?.let { raw ->

@@ -1,5 +1,6 @@
 package com.runpro.core.sync
 
+import com.runpro.core.model.io.moveAtomically
 import com.runpro.core.model.workout.StructuredWorkout
 import com.runpro.core.model.workout.WorkoutParseError
 import com.runpro.core.model.workout.WorkoutParseResult
@@ -8,10 +9,8 @@ import com.runpro.core.model.workout.WorkoutTextWriter
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.listDirectoryEntries
@@ -64,16 +63,7 @@ class WorkoutSourceLibrary(
                 channel.force(true)
             }
             beforeMove(temp)
-            try {
-                Files.move(
-                    temp,
-                    file(id),
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING
-                )
-            } catch (@Suppress("SwallowedException") e: AtomicMoveNotSupportedException) {
-                Files.move(temp, file(id), StandardCopyOption.REPLACE_EXISTING)
-            }
+            moveAtomically(temp, file(id))
         } finally {
             Files.deleteIfExists(temp)
         }

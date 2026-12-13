@@ -2,16 +2,15 @@ package com.runpro.core.fit
 
 import com.runpro.core.journal.JournalReader
 import com.runpro.core.model.RunId
+import com.runpro.core.model.io.moveAtomically
 import com.runpro.core.recording.EngineConfig
 import com.runpro.core.recording.RecordedRun
 import com.runpro.core.recording.RunState
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 
@@ -165,17 +164,7 @@ object FitExporter {
                 while (buffer.hasRemaining()) channel.write(buffer)
                 channel.force(true)
             }
-            try {
-                Files.move(
-                    temp,
-                    target,
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING
-                )
-            } catch (@Suppress("SwallowedException") e: AtomicMoveNotSupportedException) {
-                // Some file systems cannot rename atomically; the verification below reads the result.
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
-            }
+            moveAtomically(temp, target)
         } catch (e: IOException) {
             Files.deleteIfExists(temp)
             throw e
