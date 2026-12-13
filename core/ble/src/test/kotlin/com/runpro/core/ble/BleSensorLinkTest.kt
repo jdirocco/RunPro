@@ -418,8 +418,9 @@ class BleSensorLinkTest {
     }
 
     @Test
-    fun `a streaming link reads the RSSI every five seconds of its current session`() {
+    fun `a watched streaming link reads the RSSI every five seconds of its current session`() {
         val rig = Rig()
+        rig.link.rssiWatched = true
         rig.link.start(rig.listener, rig.time())
         assertTrue(rig.port.rssiReads.isEmpty(), "no RSSI read before streaming")
         rig.ready()
@@ -429,6 +430,35 @@ class BleSensorLinkTest {
         assertEquals(-67, rig.link.status.rssi)
         rig.link.rssi(rig.session - 1, -30, rig.time())
         assertEquals(-67, rig.link.status.rssi, "a closed session's RSSI is ignored")
+    }
+
+    @Test
+    fun `an unwatched streaming link reads the RSSI once a minute`() {
+        val rig = Rig()
+        rig.link.start(rig.listener, rig.time())
+        rig.ready()
+        rig.streamFor(59_000)
+        assertTrue(rig.port.rssiReads.isEmpty(), "no RSSI read in the first minute")
+        rig.streamFor(61_000)
+        assertEquals(listOf(rig.session, rig.session), rig.port.rssiReads)
+    }
+
+    @Test
+    fun `watching reads the RSSI at once and every 5 s, unwatching goes back to 60 s`() {
+        val rig = Rig()
+        rig.link.start(rig.listener, rig.time())
+        rig.ready()
+        rig.streamFor(10_000)
+        assertTrue(rig.port.rssiReads.isEmpty())
+        rig.link.rssiWatched = true
+        assertTrue(rig.link.nextDeadlineMillis()!! <= rig.now, "the read is due now")
+        rig.link.tick(rig.time())
+        assertEquals(1, rig.port.rssiReads.size)
+        rig.streamFor(10_000)
+        assertEquals(3, rig.port.rssiReads.size)
+        rig.link.rssiWatched = false
+        rig.streamFor(59_000)
+        assertEquals(3, rig.port.rssiReads.size, "back to once a minute")
     }
 
     @Test
@@ -509,6 +539,7 @@ class BleSensorLinkTest {
     @Test
     fun `a streaming link is next due for its RSSI read and the silence watchdog`() {
         val rig = Rig()
+        rig.link.rssiWatched = true
         rig.link.start(rig.listener, rig.time())
         assertNotNull(rig.link.nextDeadlineMillis(), "the connect timeout")
         rig.ready()

@@ -73,6 +73,8 @@ internal class WatchBle(
 
     @Volatile private var active = false
 
+    @Volatile private var rssiWatched = false
+
     /** The live links, on the BLE thread; for tests. The diagnostics screen gets [BleObserver.links]. */
     internal val current: List<BleSensorLink> get() = links
 
@@ -80,6 +82,19 @@ internal class WatchBle(
         handler.post {
             this.listener = listener
             this.observer = observer
+        }
+    }
+
+    /**
+     * Any thread: true while a screen shows the live links, so their RSSI is read every 5 s instead of
+     * every 60 s (#273). Connection handling does not change.
+     */
+    fun watchRssi(watched: Boolean) {
+        if (watched == rssiWatched) return
+        rssiWatched = watched
+        handler.post {
+            links.forEach { it.rssiWatched = watched }
+            schedule()
         }
     }
 
@@ -123,7 +138,10 @@ internal class WatchBle(
     private fun link(sensor: PairedSensor): BleSensorLink? {
         val events = LinkEvents()
         val port = ports(sensor, events, handler::post) ?: return null
-        return BleSensorLink(sensor, port, ::log).also { events.link = it }
+        return BleSensorLink(sensor, port, ::log).also {
+            it.rssiWatched = rssiWatched
+            events.link = it
+        }
     }
 
     private fun disconnect() {

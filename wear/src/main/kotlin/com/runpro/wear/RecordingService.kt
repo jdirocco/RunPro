@@ -464,6 +464,8 @@ class RecordingService : Service() {
         val phase = lastPhase
         val time = now()
         diagnosticsView.value = diagnostics.snapshot(time.elapsedRealtimeNanos / NANOS_PER_MILLI)
+        // The diagnostics and sensors screens collect this view; only then is a 5 s RSSI worth it (#273).
+        ble.watchRssi(diagnosticsView.subscriptionCount.value > 0)
         // R1: only a warm-up is cancelled; the engine also ignores a reset once the run records.
         if (warmUpTimeout.shouldCancel(phase, time)) {
             Log.i(TAG, "warm-up left alone for ${warmUpTimeout.limit}: cancelled")

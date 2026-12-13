@@ -495,7 +495,8 @@ La prova fisica è la sezione *Settings check (#27)* in `docs/FIELD_TESTING.md`.
 
 **Diagnostica** mostra dal vivo ogni fonte di dati: per ogni sensore associato lo stato del collegamento
 (`streaming` quando è iscritto ai dati, `backoff` mentre aspetta di riprovare), il segnale **RSSI** in dBm
-(letto ogni 5 secondi; più vicino a 0 è più forte, sotto circa −90 dBm il collegamento è debole), quante
+(letto ogni 5 secondi mentre Diagnostica o la schermata dei sensori sono aperte, altrimenti ogni minuto
+per risparmiare batteria; all'apertura si aggiorna subito; più vicino a 0 è più forte, sotto circa −90 dBm il collegamento è debole), quante
 volte è caduto e quante si è ricollegato (contano solo i collegamenti che hanno mandato almeno un dato); per ogni fonte quanto tempo fa è arrivato l'ultimo dato
 (**Silenzioso** dopo 5 secondi senza dati) e l'ultimo evento (per esempio `gps_lost`). Si apre da
 **Impostazioni**, durante la preparazione dal pulsante **Diagnostica** e durante la corsa dal pulsante
