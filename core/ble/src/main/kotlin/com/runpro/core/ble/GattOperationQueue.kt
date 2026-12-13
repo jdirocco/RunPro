@@ -39,6 +39,9 @@ internal class GattOperationQueue(private val port: GattPort) {
 
     fun timedOut(now: Long): Boolean = active?.let { now - startedAt >= it.timeoutMillis } ?: false
 
+    /** When the in-flight operation times out, or null when nothing is in flight. */
+    fun deadline(): Long? = active?.let { startedAt + it.timeoutMillis }
+
     fun complete() {
         active = null
     }

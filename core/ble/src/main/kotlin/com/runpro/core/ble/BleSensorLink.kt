@@ -77,8 +77,11 @@ data class BleLogLine(
  *   the platform still holds, and every encrypted reconnect would fail the same way (#117).
  *
  * Not thread safe: the owner calls everything on one serial dispatcher, off the recording/UI thread,
- * ticks at least every 100 ms, and passes times of one boot. [log] must be prompt and never throw.
+ * ticks at [nextDeadlineMillis] (or earlier), and passes times of one boot. [log] must be prompt and never
+ * throw.
  */
+// The link's callbacks and its tick/deadline pair belong together; the parsing lives in BleSamples.
+@Suppress("TooManyFunctions")
 class BleSensorLink(
     val sensor: PairedSensor,
     private val port: GattDevicePort,
@@ -164,6 +167,26 @@ class BleSensorLink(
             batteryRequestedAt = nowMillis
             port.readBatteryQuietly(session)
         }
+    }
+
+    /**
+     * The earliest time at which [tick] has something to do: the controller's next deadline, the bonding poll
+     * of a held discovery, and the RSSI and battery reads of a streaming link (#272). Null when only a
+     * callback can move the link on; it can lie in the past.
+     */
+    fun nextDeadlineMillis(): Long? {
+        val deadlines = mutableListOf<Long>()
+        machine.nextDeadlineMillis()?.let(deadlines::add)
+        if (held != null) deadlines += nowMillis + BOND_POLL_MILLIS
+        if (connected && machine.state == BleConnectionState.STREAMING) {
+            deadlines += rssiRequestedAt + RSSI_INTERVAL_MILLIS
+            deadlines += if (batteryRequestedSession != session) {
+                nowMillis
+            } else {
+                batteryRequestedAt + BATTERY_INTERVAL_MILLIS
+            }
+        }
+        return deadlines.minOrNull()
     }
 
     /** The platform's answer to [GattDevicePort.readRssi]; only the current connection counts. */
@@ -337,6 +360,9 @@ class BleSensorLink(
 
         /** How often a streaming link refreshes the optional Battery Level characteristic. */
         const val BATTERY_INTERVAL_MILLIS = 300_000L
+
+        /** How often a held discovery checks whether bonding finished. */
+        const val BOND_POLL_MILLIS = 100L
 
         private const val MALFORMED_LOG_LIMIT = 5
         private const val NANOS_PER_MILLI = 1_000_000L

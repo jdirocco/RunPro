@@ -69,6 +69,7 @@ internal class WatchBle(
     private var listener: SensorListener? = null
     private var observer: BleObserver = BleObserver.NONE
     private var links = emptyList<BleSensorLink>()
+    private var published: List<BleLinkStatus>? = null
 
     @Volatile private var active = false
 
@@ -114,8 +115,7 @@ internal class WatchBle(
                 val now = clock()
                 links.forEach { it.start(target, now) }
                 publish()
-                handler.removeCallbacks(ticker)
-                handler.postDelayed(ticker, TICK_MILLIS)
+                schedule()
             }
         }
     }
@@ -139,11 +139,29 @@ internal class WatchBle(
         val now = clock()
         links.forEach { it.tick(now) }
         publish()
-        handler.postDelayed(ticker, TICK_MILLIS)
+        schedule()
     }
 
+    /**
+     * The next tick at the earliest deadline of the links (#272), at least [MIN_TICK_MILLIS] and at most
+     * [MAX_TICK_MILLIS] away: a streaming link with nothing due wakes this thread once a second, not ten
+     * times. Called after every tick and every callback that can move a link on.
+     */
+    private fun schedule() {
+        handler.removeCallbacks(ticker)
+        if (links.isEmpty()) return
+        val now = clock().elapsedRealtimeNanos / NANOS_PER_MILLI
+        val next = links.mapNotNull { it.nextDeadlineMillis() }.minOrNull()
+            ?: (now + MAX_TICK_MILLIS)
+        handler.postDelayed(ticker, (next - now).coerceIn(MIN_TICK_MILLIS, MAX_TICK_MILLIS))
+    }
+
+    /** Diagnostics get the statuses only when one changed. */
     private fun publish() {
-        observer.links(links.map { it.status })
+        val statuses = links.map { it.status }
+        if (statuses == published) return
+        published = statuses
+        observer.links(statuses)
     }
 
     private fun log(line: BleLogLine) {
@@ -158,11 +176,13 @@ internal class WatchBle(
         override fun completed(requestId: Long, status: Int) {
             link.completed(requestId, status, clock())
             publish()
+            schedule()
         }
 
         override fun disconnected(sessionId: Long, status: Int) {
             link.disconnected(sessionId, status, clock())
             publish()
+            schedule()
         }
 
         override fun notified(sessionId: Long, characteristic: UUID, value: ByteArray) {
@@ -185,8 +205,10 @@ internal class WatchBle(
     companion object {
         private const val TAG = "RunProBle"
 
-        /** The controller needs a tick at least every 100 ms (ADR 0033). */
-        const val TICK_MILLIS = 100L
+        /** Bounds of the deadline-driven tick (#272, ADR 0033). */
+        const val MIN_TICK_MILLIS = 50L
+        const val MAX_TICK_MILLIS = 1_000L
+        private const val NANOS_PER_MILLI = 1_000_000L
 
         private fun androidPort(
             context: Context,

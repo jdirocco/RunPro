@@ -110,6 +110,18 @@ class WatchBleTest {
     }
 
     @Test
+    fun `a streaming link with nothing due ticks once a second, not every 100 ms`() {
+        ble.start(listener)
+        ble.follow(RunPhase.RUNNING)
+        idle()
+        idle(200)
+        assertEquals(BleConnectionState.STREAMING, ble.current.single().state)
+        val looper = shadowOf(Looper.getMainLooper())
+        val delay = looper.nextScheduledTaskTime.toMillis() - SystemClock.uptimeMillis()
+        assertTrue("next tick in $delay ms", delay >= 500)
+    }
+
+    @Test
     fun `without the Bluetooth permission or a pairing nothing connects`() {
         allowed = false
         ble.start(listener)

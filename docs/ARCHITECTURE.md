@@ -159,8 +159,8 @@ diagnostics screen and attached to field reports).
 
 `BleConnectionStateMachine` in `:core:ble` implements this policy behind `GattPort`, with a
 `GattOperationQueue` (one in flight), per-request deadlines, session/request ids that reject stale
-callbacks, and a required `BleTransition` log sink. The adapter serializes calls and ticks at least
-every 100 ms using monotonic milliseconds. Each required measurement characteristic has its own
+callbacks, and a required `BleTransition` log sink. The adapter serializes calls and ticks at the
+links' next deadline (`nextDeadlineMillis`, 50 ms to 1 s apart, #272) using monotonic milliseconds. Each required measurement characteristic has its own
 five-second watchdog; resubscription must restore real notifications within one second after its last
 CCCD write. Backoff resets only after every required stream sends data. A sensor that keeps subscribing
 without a single notification (three such sessions in a row), or times out three consecutive connects,
@@ -177,7 +177,7 @@ The sensor log is persisted and exported by the diagnostics screen (#20, below).
 ```
 SensorActivity ─► CompanionDeviceManager (or BleScan) ─► BlePreferences (PairedSensors, one per slot)
                                                                 │ read when a run prepares
-RecordingService ─► WatchBle (runpro-ble thread, 100 ms tick) ──┘
+RecordingService ─► WatchBle (runpro-ble thread, deadline tick) ─┘
                         │ one per paired sensor
                         ▼
                   BleSensorLink ─► BleConnectionStateMachine ─► AndroidGattPort ─► BluetoothGatt (TRANSPORT_LE)

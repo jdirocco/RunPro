@@ -4,7 +4,8 @@ import java.util.UUID
 
 /**
  * Deterministic per-device controller. The owner serializes calls (including callbacks) and supplies
- * monotonic milliseconds from the same boot. Call [tick] at least every 100 ms even during silence.
+ * monotonic milliseconds from the same boot. Call [tick] at [nextDeadlineMillis] (or earlier), even during
+ * silence; calling it more often changes nothing.
  * Port calls and [log] must return promptly; log must not throw or reenter this controller.
  *
  * [characteristics] are required periodic measurement notifications, not optional battery readings.
@@ -131,6 +132,21 @@ class BleConnectionStateMachine(
                 recover("no data after resubscribe")
             }
         }
+    }
+
+    /**
+     * The earliest time at which [tick] has something to do (an operation timeout, a close retry, a backoff,
+     * the silence watchdog or the resubscribe grace), or null when only a callback can move the controller
+     * on (#272). It can lie in the past: tick at once.
+     */
+    fun nextDeadlineMillis(): Long? {
+        val own = when (state) {
+            BleConnectionState.CLOSING, BleConnectionState.BACKOFF -> deadline
+            BleConnectionState.STREAMING -> lastData.values.minOrNull()?.plus(SILENCE_MILLIS)
+            BleConnectionState.RESUBSCRIBING -> deadline.takeIf { queue.isEmpty }
+            else -> null
+        }
+        return listOfNotNull(queue.deadline(), own).minOrNull()
     }
 
     private fun connect(autoConnect: Boolean) {
