@@ -207,7 +207,7 @@
     <string name="settings_run_mode_outdoor">Outdoor (GPS)</string>
     <string name="settings_run_mode_indoor">Indoor (tapis roulant)</string>
     <string name="settings_run_mode_note">La modalità vale per la prossima corsa; toccare il GPS nel riscaldamento la cambia e viene ricordata.</string>
-    <string name="settings_keep_screen_on_note">Mantiene lo schermo acceso durante la preparazione e la corsa quando Always On Display è spento (consuma più batteria).</string>
+    <string name="settings_keep_screen_on_note">Mantiene lo schermo acceso durante la preparazione e la corsa quando Always On Display è spento. Consuma molta più batteria dello schermo always-on: lascialo spento nelle corse lunghe.</string>
     <string name="settings_max_hr">FC massima: %1$s</string>
     <string name="settings_resting_hr">FC a riposo: %1$s</string>
     <string name="settings_weight">Peso: %1$s</string>
