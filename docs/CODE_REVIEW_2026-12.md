@@ -96,7 +96,9 @@ installed by `./rp install`; later a baseline profile. Needs an ADR (build chang
 ### F6. Battery: configuration costs are invisible (medium)
 
 The 43 %/h run had **keep screen on** (the screen never enters ambient: the always-on budget of ADR 0022 does
-not apply) and the **IMU accelerometer** capture at 50 Hz. Neither setting says what it costs, and the battery
+not apply) and the **IMU accelerometer** capture at 50 Hz, which is the default (`ImuMode.DEFAULT`), so every
+run pays for it unless the runner turns it off. Whether the default should become **Off** once the IMU
+reference runs of #91 are done is an owner decision. Neither setting says what it costs, and the battery
 line in the sensor log does not record them, so a bad rate cannot be attributed. Proposal: one sensor-log line
 at the start of each run with the battery-relevant setup (keep screen on, IMU mode, AOD available, run mode,
 paired sensors, build type), and a short cost note next to both settings on the watch and on the phone.
@@ -142,8 +144,7 @@ start/recovery flow just before the final field tests. Postpone until those pass
 - Deprecated GATT calls (`characteristic.value`) are needed on API 30–32 (`minSdk 30`).
 - Singletons for preferences and sync revisions are simple and tested; replacing them with DI would add a
   dependency for no runtime gain.
-- IMU capture is batched (1 s report latency) and off by default; ambient redraws are already throttled to
-  15 s (ADR 0022).
+- IMU capture is batched (1 s report latency); ambient redraws are already throttled to 15 s (ADR 0022).
 
 ## Usability during a run
 
