@@ -9,3 +9,10 @@ local.properties
 captures/
 .cxx/
 .kotlin/
+
+# Field material copied off the watch: keep it out of the repository root. A field log that matters
+# becomes a trace in testdata/traces/ (AGENTS.md).
+/field-*/
+/*.fit
+/*.txt
+/Modelfile

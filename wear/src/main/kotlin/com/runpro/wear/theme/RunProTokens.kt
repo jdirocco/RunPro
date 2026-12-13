@@ -27,9 +27,6 @@ internal object RunProSpacing {
     val md = 12.dp
     val lg = 16.dp
 
-    /** Separation between essential run controls (Lap, Pause/Resume, Stop) to prevent stray taps. */
-    val controlGap = 10.dp
-
     /** Minimum touch target height (>= 48 dp WCAG/Wear ergonomic floor) for Pause, Stop and Lap. */
     val minTouchTarget = 52.dp
 

@@ -8,7 +8,6 @@
 :core:journal      append-only journal, recovery reader
 :core:fit          FIT encoder/decoder wrapper, verification
 :core:sync         watch outbox / phone inbox for FIT files, ack protocol (transport behind SyncChannel)
-:core:dynamics     IMU running dynamics estimators
 :core:ble          BLE protocol parsers (0x180D, 0x1814, 0x1818, Stryd) and the connection state machine,
                    behind a GattPort interface (fakeable); sensor log and live source diagnostics
 :wear              Wear OS app: Compose UI, RecordingService, Health Services adapter, Android GATT adapter
@@ -19,6 +18,7 @@
 
 Rule: everything under `:core:*` and `:tools:*` is plain Kotlin/JVM and fully unit-testable.
 Android code in `:wear` and `:mobile` is a thin adapter layer.
+`:core:dynamics` (IMU running dynamics estimators, `docs/PLAN.md`) is created with its first estimator (#34).
 
 ## Domain model (`:core:model`)
 

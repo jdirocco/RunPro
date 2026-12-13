@@ -20,11 +20,6 @@ import java.io.InputStream
 internal object SharedIntentReader {
     private const val READ_BUFFER_BYTES = 8 * 1024
 
-    fun isShareOrView(intent: Intent?): Boolean = when (intent?.action) {
-        Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Intent.ACTION_VIEW -> true
-        else -> false
-    }
-
     fun read(intent: Intent?, resolver: ContentResolver): List<WorkoutImportResult> =
         when (intent?.action) {
             Intent.ACTION_SEND -> readSingleSend(intent, resolver)

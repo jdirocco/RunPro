@@ -19,8 +19,6 @@ data class ReplayResult(val delivered: Int, val dropped: Int, val cancelled: Boo
 class ReplaySensorSource internal constructor(override val id: SourceId) : SensorSource {
     private val listener = AtomicReference<SensorListener?>(null)
 
-    val isStarted: Boolean get() = listener.get() != null
-
     override fun start(listener: SensorListener) {
         check(this.listener.compareAndSet(null, listener)) { "Source $id is already started" }
     }

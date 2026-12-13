@@ -104,8 +104,6 @@ data class Trace(
         writeTo(file.outputStream(), compress = file.name.endsWith(GZIP_SUFFIX))
 
     companion object {
-        /** File suffix of a compressed trace, the form committed to `testdata/traces/`. */
-        const val FILE_SUFFIX = ".jsonl.gz"
         private const val GZIP_SUFFIX = ".gz"
 
         /** Reads a trace file, compressed or not. */

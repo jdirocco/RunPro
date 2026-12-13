@@ -243,8 +243,6 @@ class PhoneWorkoutSender(
         SendOutcome.Failed(workout, e.message ?: "Invalid workout")
     }
 
-    fun sendAll(workouts: List<StructuredWorkout>): List<SendOutcome> = workouts.map(::send)
-
     fun deleteFromWatch(id: String): DeleteOutcome = try {
         transport.delete(WorkoutSyncProtocol.pathFor(id))
         sentLibrary.delete(id)
