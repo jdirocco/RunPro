@@ -46,7 +46,7 @@ MILESTONES = {
     "M4": "M4 Export and sync",
     "M5": "M5 Running analysis",
     "M6": "M6 Release",
-    "M7": "M7 Phone app",
+    "M7": "M7 Phone companion",
 }
 COMPLEXITIES = [
     ("complexity:xs", "XS", "2ea44f"),
