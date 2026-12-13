@@ -238,7 +238,12 @@ record:  length (int32) | CRC32 (int32) | protobuf Record { one of: run_started,
   max HR, average pace, cadence, ascent and descent). Inputs carry their own monotonic timestamps; samples
   are judged by their timestamp against the run timeline, so late batched samples still count.
 - `RecordingEngine` runs it on its own thread (R6): `submit` never blocks, and the state is published as a
-  `StateFlow<RunState>` that never waits for the UI. Design and defaults: ADR 0005.
+  `StateFlow<RunState>` that never waits for the UI. Design and defaults: ADR 0005. In the watch service
+  (`coalesceSamples`, #271) a batch of samples only is published only when it changed the phase, a lap, an
+  alert, the workout step or countdown, an active source, the journal state or the mute
+  (`StatePublication`); live values follow the once-a-second tick, so the main thread and the screen no
+  longer wake for every sample. The journal is written while inputs are processed, so nothing recorded
+  changes. `Run.laps` is computed once per `Run`.
 
 ## Crash recovery (`:core:recording`)
 

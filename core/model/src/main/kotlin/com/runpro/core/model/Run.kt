@@ -43,23 +43,25 @@ data class Run(val id: RunId, val events: List<RunEvent>) {
 
     val isStopped: Boolean get() = stoppedAt != null
 
-    /** Laps in order; the last one is open while the run is not stopped. */
-    val laps: List<Lap>
-        get() {
-            val laps = mutableListOf<Lap>()
-            var start = startedAt
-            for (event in events) {
-                val trigger = when (event) {
-                    is RunEvent.LapMarked -> event.trigger
-                    is RunEvent.Stopped -> LapTrigger.STOP
-                    else -> null
-                } ?: continue
-                laps += Lap(laps.size, start, event.time, trigger)
-                start = event.time
-            }
-            if (!isStopped) laps += Lap(laps.size, start)
-            return laps
+    /**
+     * Laps in order; the last one is open while the run is not stopped. Computed once per [Run]: a run is
+     * immutable, and the engine reads its laps for every published state (#271).
+     */
+    val laps: List<Lap> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val laps = mutableListOf<Lap>()
+        var start = startedAt
+        for (event in events) {
+            val trigger = when (event) {
+                is RunEvent.LapMarked -> event.trigger
+                is RunEvent.Stopped -> LapTrigger.STOP
+                else -> null
+            } ?: continue
+            laps += Lap(laps.size, start, event.time, trigger)
+            start = event.time
         }
+        if (!isStopped) laps += Lap(laps.size, start)
+        laps.toList()
+    }
 
     operator fun plus(event: RunEvent): Run = copy(events = events + event)
 }
