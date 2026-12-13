@@ -165,6 +165,7 @@ class WatchBleTest {
                 }
             }
         )
+        ble.watchRssi(true)
         ble.follow(RunPhase.PREPARING)
         idle()
         assertTrue(lines.any { it.message.contains("-> STREAMING") })
@@ -178,6 +179,35 @@ class WatchBleTest {
         ble.follow(RunPhase.STOPPED)
         idle()
         assertEquals(BleConnectionState.IDLE, observed.single().state)
+    }
+
+    @Test
+    fun `the RSSI is read every five seconds only while a screen watches the links`() {
+        var observed = emptyList<BleLinkStatus>()
+        ble.start(
+            listener,
+            object : BleObserver {
+                override fun log(line: BleLogLine) = Unit
+
+                override fun links(statuses: List<BleLinkStatus>) {
+                    observed = statuses
+                }
+            }
+        )
+        ble.follow(RunPhase.RUNNING)
+        idle()
+        stream(seconds = 10)
+        assertEquals(BleConnectionState.STREAMING, observed.single().state)
+        assertEquals(null, observed.single().rssi)
+
+        ble.watchRssi(true)
+        idle(200)
+        assertEquals(-64, observed.single().rssi)
+    }
+
+    private fun stream(seconds: Int) = repeat(seconds) {
+        ports.single().notify(byteArrayOf(0x00, 0x8C.toByte()))
+        idle(1_000)
     }
 
     private companion object {

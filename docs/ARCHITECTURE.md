@@ -585,7 +585,7 @@ retries them. Watch-originated updates reload the editor; changing pages closes 
 
 ```
 sensor listeners ─► SensorDiagnostics (atomics) ◄─ BleObserver.links ◄─ WatchBle (BleSensorLink.status: state,
-       │                    │ snapshot every 1 s (runpro-tick)              RSSI every 5 s while streaming,
+       │                    │ snapshot every 1 s (runpro-tick)              RSSI every 5 s on screen, else 60 s,
        │                    ▼                                               drops, reconnects)
        │          LocalBinder.diagnostics ─► DiagnosticsScreen (Settings, warm-up, run)
        │                                              │ Export logs (outside a run)

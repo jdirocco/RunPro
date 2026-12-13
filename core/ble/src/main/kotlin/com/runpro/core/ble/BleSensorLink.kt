@@ -112,6 +112,16 @@ class BleSensorLink(
 
     val state: BleConnectionState get() = machine.state
 
+    /**
+     * True while a screen shows the live links (diagnostics, sensors): the RSSI is then read every
+     * [RSSI_WATCHED_INTERVAL_MILLIS] instead of every [RSSI_INTERVAL_MILLIS] (#273). Turning it on makes
+     * the next read due at once. Same thread as [tick].
+     */
+    var rssiWatched = false
+
+    private val rssiInterval: Long
+        get() = if (rssiWatched) RSSI_WATCHED_INTERVAL_MILLIS else RSSI_INTERVAL_MILLIS
+
     val status: BleLinkStatus get() =
         BleLinkStatus(sensor, state, rssi, drops, reconnects, batteryPercent)
 
@@ -153,7 +163,7 @@ class BleSensorLink(
         machine.tick(nowMillis)
         // Only while streaming: never next to a resubscription's CCCD writes.
         val streaming = connected && machine.state == BleConnectionState.STREAMING
-        if (streaming && nowMillis - rssiRequestedAt >= RSSI_INTERVAL_MILLIS) {
+        if (streaming && nowMillis - rssiRequestedAt >= rssiInterval) {
             rssiRequestedAt = nowMillis
             port.readRssiQuietly(session)
         }
@@ -179,7 +189,7 @@ class BleSensorLink(
         machine.nextDeadlineMillis()?.let(deadlines::add)
         if (held != null) deadlines += nowMillis + BOND_POLL_MILLIS
         if (connected && machine.state == BleConnectionState.STREAMING) {
-            deadlines += rssiRequestedAt + RSSI_INTERVAL_MILLIS
+            deadlines += rssiRequestedAt + rssiInterval
             deadlines += if (batteryRequestedSession != session) {
                 nowMillis
             } else {
@@ -355,8 +365,11 @@ class BleSensorLink(
          */
         val STALE_BOND_STATUSES = setOf(5, 6, 61, 137)
 
-        /** How often a streaming link reads its RSSI for the diagnostics screen. */
-        const val RSSI_INTERVAL_MILLIS = 5_000L
+        /** How often a streaming link reads its RSSI when no screen shows it (sensor log only). */
+        const val RSSI_INTERVAL_MILLIS = 60_000L
+
+        /** How often a streaming link reads its RSSI while [rssiWatched]. */
+        const val RSSI_WATCHED_INTERVAL_MILLIS = 5_000L
 
         /** How often a streaming link refreshes the optional Battery Level characteristic. */
         const val BATTERY_INTERVAL_MILLIS = 300_000L
@@ -369,7 +382,8 @@ class BleSensorLink(
     }
 }
 
-// Diagnostics only: a platform throw must never reach the link (R8). No RSSI; the next try is 5 s later.
+// Diagnostics only: a platform throw must never reach the link (R8). No RSSI; the next try is one
+// interval later.
 @Suppress("TooGenericExceptionCaught", "SwallowedException")
 private fun GattDevicePort.readRssiQuietly(sessionId: Long) {
     try {

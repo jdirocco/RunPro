@@ -25,7 +25,8 @@ need these files without a computer attached to the watch.
   on its ticker as `LocalBinder.diagnostics`, and resets it when a new run prepares.
 - **Link status (`BleSensorLink.status()`).** State, RSSI of the current connection, drops (a streaming
   link closed) and reconnects (streaming again after a drop). A stop is not a drop. RSSI is read with
-  `BluetoothGatt.readRemoteRssi` every 5 s, only while `STREAMING` (never next to a resubscription's CCCD
+  `BluetoothGatt.readRemoteRssi` every 5 s while the diagnostics or sensors screen collects the live
+  view and every 60 s otherwise (#273: the value is only shown there), only while `STREAMING` (never next to a resubscription's CCCD
   writes), through `GattDevicePort.readRssi` (default `false`, so other ports are unaffected). A
   refused or throwing read is ignored; the RSSI is cleared when the link drops or stops. `WatchBle` passes
   statuses and log lines to a `BleObserver` after each GATT callback and tick.
@@ -56,7 +57,8 @@ need these files without a computer attached to the watch.
 
 - A field report carries the sensor log and trace from the phone's downloads; the triage skill replays the
   trace with `traceReport` and commits it gzip-compressed.
-- RSSI reads add one link-layer request every 5 s per streaming sensor; R8 timing is unchanged: no GATT
+- RSSI reads add one link-layer request per streaming sensor every 5 s while a screen shows the links,
+  every 60 s otherwise (#273); R8 timing is unchanged: no GATT
   operation is queued or delayed by it, and the existing reconnect tests (`BleReconnectStateMachineTest`,
   `BleSensorLinkTest`) pass unchanged.
 - The sensor log holds device addresses and timing, the traces hold location: both stay on the watch until
