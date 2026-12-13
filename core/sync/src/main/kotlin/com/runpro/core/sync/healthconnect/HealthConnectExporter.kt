@@ -2,13 +2,12 @@ package com.runpro.core.sync.healthconnect
 
 import com.runpro.core.fit.FitDecoder
 import com.runpro.core.fit.FitFormatException
+import com.runpro.core.model.io.moveAtomically
 import com.runpro.core.sync.sha256
 import com.runpro.core.sync.syncDirectory
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.io.path.isRegularFile
@@ -264,23 +263,10 @@ private class HealthConnectExportLedger(private val stateDir: Path) {
                 "$name\t${entry.sha256}\t${entry.version}"
             }
             Files.writeString(temp, if (body.isEmpty()) "" else "$body\n", Charsets.UTF_8)
-            moveIntoPlace(temp, file)
+            moveAtomically(temp, file)
             syncDirectory(stateDir)
         } finally {
             Files.deleteIfExists(temp)
-        }
-    }
-
-    private fun moveIntoPlace(temp: Path, target: Path) {
-        try {
-            Files.move(
-                temp,
-                target,
-                StandardCopyOption.ATOMIC_MOVE,
-                StandardCopyOption.REPLACE_EXISTING
-            )
-        } catch (@Suppress("SwallowedException") e: AtomicMoveNotSupportedException) {
-            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
         }
     }
 

@@ -1,12 +1,11 @@
 package com.runpro.core.sync.strava
 
+import com.runpro.core.model.io.moveAtomically
 import com.runpro.core.sync.FitRunSummaryCache
 import com.runpro.core.sync.syncDirectory
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.isRegularFile
 import kotlinx.serialization.SerializationException
@@ -267,7 +266,7 @@ private fun writeAtomically(stateDir: Path, target: Path, content: String, owner
     try {
         if (ownerOnly) restrictOwnerOnly(temp)
         Files.writeString(temp, content, Charsets.UTF_8)
-        moveIntoPlace(temp, target)
+        moveAtomically(temp, target)
         syncDirectory(stateDir)
     } finally {
         Files.deleteIfExists(temp)
@@ -282,19 +281,6 @@ private fun restrictOwnerOnly(path: Path) {
         // Non-POSIX filesystem.
     } catch (e: IOException) {
         // Best effort when POSIX permissions are unavailable.
-    }
-}
-
-private fun moveIntoPlace(temp: Path, target: Path) {
-    try {
-        Files.move(
-            temp,
-            target,
-            StandardCopyOption.ATOMIC_MOVE,
-            StandardCopyOption.REPLACE_EXISTING
-        )
-    } catch (@Suppress("SwallowedException") e: AtomicMoveNotSupportedException) {
-        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
     }
 }
 

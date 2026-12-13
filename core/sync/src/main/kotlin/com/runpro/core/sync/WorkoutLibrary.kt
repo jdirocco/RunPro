@@ -1,14 +1,13 @@
 package com.runpro.core.sync
 
 import com.runpro.core.model.ModelJson
+import com.runpro.core.model.io.moveAtomically
 import com.runpro.core.model.workout.StructuredWorkout
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import kotlin.io.path.isRegularFile
@@ -67,7 +66,7 @@ class WorkoutLibrary(private val directory: Path, private val beforeMove: (Path)
                 channel.force(true)
             }
             beforeMove(temp)
-            moveIntoPlace(temp, directory.resolve(fileName(workout.id)))
+            moveAtomically(temp, directory.resolve(fileName(workout.id)))
         } finally {
             Files.deleteIfExists(temp)
         }
@@ -120,19 +119,6 @@ class WorkoutLibrary(private val directory: Path, private val beforeMove: (Path)
     private fun removeIncomplete() {
         directory.listDirectoryEntries("$INCOMING_PREFIX*$INCOMING_SUFFIX")
             .forEach(Files::deleteIfExists)
-    }
-
-    private fun moveIntoPlace(temp: Path, target: Path) {
-        try {
-            Files.move(
-                temp,
-                target,
-                StandardCopyOption.ATOMIC_MOVE,
-                StandardCopyOption.REPLACE_EXISTING
-            )
-        } catch (@Suppress("SwallowedException") e: AtomicMoveNotSupportedException) {
-            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
-        }
     }
 
     companion object {
