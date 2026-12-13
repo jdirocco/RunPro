@@ -5,6 +5,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Virtual monotonic time and a GATT that can drop callbacks, fail requests and revive in range. */
@@ -546,6 +547,51 @@ class BleReconnectStateMachineTest {
             rig.advance(60_000)
             assertEquals(count, rig.port.requests.size)
         }
+    }
+
+    @Test
+    fun `the next deadline is the in-flight timeout, the silence watchdog or the backoff`() {
+        val rig = Rig()
+        assertNull(rig.machine.nextDeadlineMillis(), "an idle controller waits for nothing")
+        rig.machine.start(0)
+        assertEquals(3_000, rig.machine.nextDeadlineMillis(), "connect timeout")
+        rig.ready()
+        assertEquals(rig.now + 5_000, rig.machine.nextDeadlineMillis(), "silence watchdog")
+        rig.now += 700
+        rig.machine.notification(rig.session, HR, rig.now)
+        assertEquals(rig.now + 5_000, rig.machine.nextDeadlineMillis(), "data moves the watchdog")
+        rig.machine.disconnected(rig.session, 8, rig.now)
+        assertEquals(rig.now + 1_000, rig.machine.nextDeadlineMillis(), "backoff")
+        rig.machine.stop(rig.now)
+        assertNull(rig.machine.nextDeadlineMillis())
+    }
+
+    @Test
+    fun `ticking only at the deadlines gives the same transitions as ticking every 100 ms`() {
+        // A sensor that streams once, then goes silent for good: watchdog, resubscribe timeout, close,
+        // backoff and connect timeouts, all driven by ticks alone.
+        val polled = Rig().apply { ready() }
+        val driven = Rig().apply { ready() }
+        val end = 120_000L
+        while (polled.now < end) polled.advance(100)
+        var ticks = 0
+        var next = driven.machine.nextDeadlineMillis()
+        while (next != null && next <= end) {
+            driven.now = maxOf(next, driven.now)
+            driven.machine.tick(driven.now)
+            ticks++
+            check(ticks < 1_000) { "deadline does not advance at ${driven.now}" }
+            next = driven.machine.nextDeadlineMillis()
+        }
+
+        val expected = polled.log.map { Triple(it.from, it.to, it.reason) }
+        assertEquals(expected, driven.log.map { Triple(it.from, it.to, it.reason) })
+        polled.log.zip(driven.log).forEach { (a, b) ->
+            val lag = a.atMillis - b.atMillis
+            assertTrue(lag in 0..99, "polled ${a.atMillis} vs deadline ${b.atMillis}")
+        }
+        val polledTicks = end / 100
+        assertTrue(ticks * 20 < polledTicks, "$ticks deadline ticks against $polledTicks polled")
     }
 
     private class Rig(characteristics: List<UUID> = listOf(HR)) {

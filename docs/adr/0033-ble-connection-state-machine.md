@@ -14,7 +14,8 @@ is #20. This issue implements the policy already specified in `ARCHITECTURE.md`,
 
 - One `BleConnectionStateMachine` and `GattPort` per device. The adapter serializes commands, callbacks
   and ticks on its own dispatcher, off the UI/recording thread; the controller owns no thread or clock.
-  All calls supply monotonic milliseconds from one boot. Tick at least every 100 ms during silence.
+  All calls supply monotonic milliseconds from one boot. Tick at least every 100 ms during silence (since #272: tick at `nextDeadlineMillis()`, at least
+  50 ms and at most 1 s apart; calling it more often changes nothing).
 - `GattOperationQueue` permits one asynchronous request at a time: connect, service discovery, then one
   subscription per required measurement characteristic. A subscription includes local notification
   enablement and a CCCD write; completion means that write succeeded. Missing services/descriptors,

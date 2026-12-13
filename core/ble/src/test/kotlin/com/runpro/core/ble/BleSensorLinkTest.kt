@@ -16,6 +16,7 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -503,6 +504,21 @@ class BleSensorLinkTest {
         assertEquals(BleConnectionState.STREAMING, rig.link.state)
         assertNull(rig.link.status.batteryPercent)
         assertEquals(5, rig.samples.size)
+    }
+
+    @Test
+    fun `a streaming link is next due for its RSSI read and the silence watchdog`() {
+        val rig = Rig()
+        rig.link.start(rig.listener, rig.time())
+        assertNotNull(rig.link.nextDeadlineMillis(), "the connect timeout")
+        rig.ready()
+        assertEquals(listOf(rig.session), rig.port.batteryReads, "battery is read on streaming")
+        assertEquals(rig.now + 5_000, rig.link.nextDeadlineMillis())
+        rig.now += 5_000
+        rig.notify(bytes(0x00, 0x8C))
+        rig.link.tick(rig.time())
+        assertEquals(listOf(rig.session), rig.port.rssiReads)
+        assertEquals(rig.now + 5_000, rig.link.nextDeadlineMillis())
     }
 
     private class Rig(sensor: PairedSensor = STRAP) {
