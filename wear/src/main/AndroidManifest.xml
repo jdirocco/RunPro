@@ -136,5 +136,18 @@
                     android:scheme="wear" />
             </intent-filter>
         </service>
+
+        <!-- On-demand raw IMU and runpod streams requested by the phone companion. -->
+        <service
+            android:name=".sync.RawDataProviderService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/runpro/raw-data"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

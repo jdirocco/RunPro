@@ -552,10 +552,38 @@ class BleSensorLinkTest {
         assertEquals(rig.now + 5_000, rig.link.nextDeadlineMillis())
     }
 
-    private class Rig(sensor: PairedSensor = STRAP) {
+    @Test
+    fun `raw notifications capture bytes and parse result without failing if callback throws`() {
+        val raw = mutableListOf<BleRawNotification>()
+        var shouldThrow = false
+        val rig = Rig(STRYD) {
+            if (shouldThrow) error("boom")
+            raw += it
+        }
+        rig.link.start(rig.listener, rig.time())
+        rig.ready()
+
+        val rsc = bytes(0x00, 0x00, 0x02, 0x5A)
+        rig.notify(rsc, characteristic = GattUuids.RSC_MEASUREMENT)
+        assertEquals(1, raw.size)
+        assertTrue(raw.single().rawBytes.contentEquals(rsc))
+        assertIs<ParseResult.Parsed<RscMeasurement>>(raw.single().parsed)
+
+        shouldThrow = true
+        rig.notify(
+            bytes(0x00, 0x00, 0xFA, 0x00),
+            characteristic = GattUuids.CYCLING_POWER_MEASUREMENT
+        )
+        assertTrue(rig.samples.any { it is PowerSample && it.power == Power(250) })
+    }
+
+    private class Rig(
+        sensor: PairedSensor = STRAP,
+        onRawNotification: (BleRawNotification) -> Unit = {}
+    ) {
         val port = FakeDevicePort()
         val log = mutableListOf<BleLogLine>()
-        val link = BleSensorLink(sensor, port, log::add)
+        val link = BleSensorLink(sensor, port, log::add, onRawNotification)
         val samples = mutableListOf<Sample>()
         val events = mutableListOf<SensorEvent>()
         val order = mutableListOf<String>()

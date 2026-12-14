@@ -141,6 +141,22 @@
     <string name="runs_download">Download FIT</string>
     <string name="runs_share">Share FIT</string>
     <string name="runs_downloaded">FIT saved in Download/RunPro.</string>
+    <string name="runs_download_imu">Download IMU</string>
+    <string name="runs_download_runpod">Download Runpod</string>
+    <string name="runs_downloading_imu">Downloading IMU from watch…</string>
+    <string name="runs_downloading_runpod">Downloading Runpod from watch…</string>
+    <plurals name="runs_imu_downloaded">
+        <item quantity="one">IMU saved in Download/RunPro (%1$d file).</item>
+        <item quantity="other">IMU saved in Download/RunPro (%1$d files).</item>
+    </plurals>
+    <plurals name="runs_runpod_downloaded">
+        <item quantity="one">Runpod saved in Download/RunPro (%1$d file).</item>
+        <item quantity="other">Runpod saved in Download/RunPro (%1$d files).</item>
+    </plurals>
+    <string name="runs_imu_not_found">No IMU data on the watch for this run.</string>
+    <string name="runs_runpod_not_found">No Runpod data on the watch for this run.</string>
+    <string name="runs_raw_watch_unreachable">Watch not reachable. Bring the watch nearby and try again.</string>
+    <string name="runs_raw_download_failed">Raw download failed (%1$s).</string>
     <string name="runs_no_totals">No summary totals in this FIT file.</string>
     <string name="runs_laps">Laps</string>
     <string name="runs_lap">Lap</string>

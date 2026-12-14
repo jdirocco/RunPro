@@ -153,6 +153,24 @@
     <string name="runs_download">Scarica FIT</string>
     <string name="runs_share">Condividi FIT</string>
     <string name="runs_downloaded">FIT salvato in Download/RunPro.</string>
+    <string name="runs_download_imu">Scarica IMU</string>
+    <string name="runs_download_runpod">Scarica Runpod</string>
+    <string name="runs_downloading_imu">Scaricamento IMU dall’orologio…</string>
+    <string name="runs_downloading_runpod">Scaricamento Runpod dall’orologio…</string>
+    <plurals name="runs_imu_downloaded">
+        <item quantity="one">Dati IMU salvati in Download/RunPro (%1$d file).</item>
+        <item quantity="many">Dati IMU salvati in Download/RunPro (%1$d file).</item>
+        <item quantity="other">Dati IMU salvati in Download/RunPro (%1$d file).</item>
+    </plurals>
+    <plurals name="runs_runpod_downloaded">
+        <item quantity="one">Dati Runpod salvati in Download/RunPro (%1$d file).</item>
+        <item quantity="many">Dati Runpod salvati in Download/RunPro (%1$d file).</item>
+        <item quantity="other">Dati Runpod salvati in Download/RunPro (%1$d file).</item>
+    </plurals>
+    <string name="runs_imu_not_found">Nessun dato IMU sull’orologio per questa corsa.</string>
+    <string name="runs_runpod_not_found">Nessun dato Runpod sull’orologio per questa corsa.</string>
+    <string name="runs_raw_watch_unreachable">Orologio non raggiungibile. Avvicina l’orologio e riprova.</string>
+    <string name="runs_raw_download_failed">Download dati grezzi non riuscito (%1$s).</string>
     <string name="runs_no_totals">Nessun totale in questo file FIT.</string>
     <string name="runs_laps">Giri</string>
     <string name="runs_lap">Giro</string>

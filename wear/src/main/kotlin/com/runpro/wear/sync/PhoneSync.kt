@@ -25,6 +25,9 @@ object WatchStorage {
     /** IMU streams (ADR 0012): kept on the watch, never sent or deleted by phone sync. */
     fun imu(context: Context): File = File(context.filesDir, "imu")
 
+    /** Raw footpod/Stryd streams: kept on the watch and pulled on demand from the phone. */
+    fun runpod(context: Context): File = File(context.filesDir, "runpod")
+
     /** Optional raw replay traces ("Record debug trace", ADR 0017); exported from diagnostics (#20). */
     fun traces(context: Context): File = File(context.filesDir, "traces")
 

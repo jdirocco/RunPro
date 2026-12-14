@@ -18,6 +18,16 @@ import com.garmin.fit.LapMesg
 import com.garmin.fit.SessionMesg
 import com.garmin.fit.Sport
 import com.garmin.fit.WorkoutMesg
+import com.runpro.core.journal.ImuStream
+import com.runpro.core.model.ImuBatch
+import com.runpro.core.model.ImuReading
+import com.runpro.core.model.ImuSensor
+import com.runpro.core.model.RunId
+import com.runpro.core.model.SourceId
+import com.runpro.core.model.Timestamp
+import com.runpro.core.sync.PhoneLink
+import com.runpro.core.sync.RawDataServer
+import com.runpro.core.sync.SyncChannel
 import com.runpro.core.sync.healthconnect.HealthConnectPort
 import com.runpro.core.sync.healthconnect.HealthConnectRun
 import com.runpro.core.sync.strava.StravaApiClient
@@ -30,7 +40,12 @@ import com.runpro.mobile.R
 import com.runpro.mobile.healthconnect.HealthConnectExportRunner
 import com.runpro.mobile.healthconnect.HealthConnectPermissions
 import com.runpro.mobile.strava.StravaUploadRunner
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.nio.file.Files
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -57,6 +72,8 @@ class RunsScreenTest {
     private val originalStrava = StravaUploadRunner.dispatcher
     private val originalFactory = StravaUploadRunner.uploaderFactory
     private val originalHealth = HealthConnectExportRunner.dispatcher
+    private val originalRawDispatcher = PhoneRawDataDownloader.dispatcher
+    private val originalRawLinkFactory = PhoneRawDataDownloader.linkFactory
     private val originalPort = HealthConnectScreen.createPort
     private val originalPermissions = HealthConnectScreen.readPermissions
     private val port = FakePort()
@@ -70,6 +87,7 @@ class RunsScreenTest {
         )
         StravaUploadRunner.dispatcher = Dispatchers.Unconfined
         HealthConnectExportRunner.dispatcher = Dispatchers.Unconfined
+        PhoneRawDataDownloader.dispatcher = Dispatchers.Unconfined
         StravaUploadRunner.stateDir(context).deleteRecursively()
         HealthConnectExportRunner.stateDir(context).deleteRecursively()
         FitReceiverService.runs(context).deleteRecursively()
@@ -94,6 +112,8 @@ class RunsScreenTest {
         StravaUploadRunner.dispatcher = originalStrava
         StravaUploadRunner.uploaderFactory = originalFactory
         HealthConnectExportRunner.dispatcher = originalHealth
+        PhoneRawDataDownloader.dispatcher = originalRawDispatcher
+        PhoneRawDataDownloader.linkFactory = originalRawLinkFactory
         HealthConnectScreen.createPort = originalPort
         HealthConnectScreen.readPermissions = originalPermissions
     }
@@ -247,6 +267,129 @@ class RunsScreenTest {
             controller.get().findViewById<Button>(R.id.health_connect_export_button).isEnabled
         )
         controller.destroy()
+    }
+
+    @Test
+    fun `raw download buttons handle success, missing data, and unreachable watch`() {
+        val watchDir = Files.createTempDirectory("watch-raw-test")
+        try {
+            val (server, imuBytes, runpodBytes) = prepareRawServer(watchDir)
+            val provider = PhoneRunFilesTest.DownloadsProvider(File(context.cacheDir, "raw-ui.bin"))
+            provider.attachInfo(
+                context,
+                android.content.pm.ProviderInfo().apply {
+                    authority = "media"
+                    exported = true
+                }
+            )
+            org.robolectric.shadows.ShadowContentResolver.registerProviderInternal(
+                "media",
+                provider
+            )
+            PhoneRawDataDownloader.linkFactory = { rawServerLink(server) }
+
+            val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+            compose.waitForIdle()
+            val activity = controller.get()
+            val rows = activity.findViewById<LinearLayout>(R.id.strava_runs)
+
+            rows.getChildAt(0).findViewById<Button>(R.id.run_detail).performClick()
+            val newDialog = ShadowAlertDialog.getLatestAlertDialog()
+            newDialog.findViewById<Button>(R.id.run_download_imu).performClick()
+            compose.waitForIdle()
+            assertArrayEquals(imuBytes, provider.target.readBytes())
+            assertEquals(
+                activity.resources.getQuantityString(R.plurals.runs_imu_downloaded, 1, 1),
+                newDialog.findViewById<TextView>(R.id.run_action_status).text
+            )
+
+            newDialog.findViewById<Button>(R.id.run_download_runpod).performClick()
+            compose.waitForIdle()
+            assertArrayEquals(runpodBytes, provider.target.readBytes())
+            assertEquals(
+                activity.resources.getQuantityString(R.plurals.runs_runpod_downloaded, 1, 1),
+                newDialog.findViewById<TextView>(R.id.run_action_status).text
+            )
+
+            PhoneRawDataDownloader.linkFactory = { PhoneLink { null } }
+            newDialog.findViewById<Button>(R.id.run_download_imu).performClick()
+            compose.waitForIdle()
+            assertEquals(
+                activity.getString(R.string.runs_raw_watch_unreachable),
+                newDialog.findViewById<TextView>(R.id.run_action_status).text
+            )
+            newDialog.dismiss()
+
+            PhoneRawDataDownloader.linkFactory = { rawServerLink(server) }
+            rows.getChildAt(1).findViewById<Button>(R.id.run_detail).performClick()
+            val oldDialog = ShadowAlertDialog.getLatestAlertDialog()
+            oldDialog.findViewById<Button>(R.id.run_download_runpod).performClick()
+            compose.waitForIdle()
+            assertEquals(
+                activity.getString(R.string.runs_runpod_not_found),
+                oldDialog.findViewById<TextView>(R.id.run_action_status).text
+            )
+            oldDialog.dismiss()
+            controller.destroy()
+        } finally {
+            watchDir.toFile().deleteRecursively()
+        }
+    }
+
+    private fun prepareRawServer(
+        watchDir: java.nio.file.Path
+    ): Triple<RawDataServer, ByteArray, ByteArray> {
+        val imuDir = watchDir.resolve("imu")
+        val runpodDir = watchDir.resolve("runpod").also { Files.createDirectories(it) }
+        val start = Timestamp(1_000L, 1_800_100_000_000L)
+        ImuStream.create(imuDir, RunId("new"), start).use {
+            it.append(
+                ImuBatch(
+                    start,
+                    SourceId.WATCH_IMU,
+                    ImuSensor.ACCELEROMETER,
+                    listOf(ImuReading(0L, 0.1f, -9.8f, 0.2f))
+                )
+            )
+        }
+        val imuBytes = Files.readAllBytes(ImuStream.segments(imuDir, RunId("new")).single())
+        val runpodBytes = byteArrayOf(0x1f, 0x8b.toByte(), 10, 20, 30)
+        Files.write(runpodDir.resolve("new.runpod.jsonl.gz"), runpodBytes)
+        return Triple(RawDataServer(imuDir, runpodDir), imuBytes, runpodBytes)
+    }
+
+    private fun rawServerLink(server: RawDataServer): PhoneLink = PhoneLink {
+        val requestBytes = ByteArrayOutputStream()
+        val responseBytes = ByteArrayOutputStream()
+        var served = false
+        object : SyncChannel {
+            private lateinit var responseIn: InputStream
+
+            override val output: OutputStream = object : OutputStream() {
+                override fun write(b: Int) = requestBytes.write(b)
+                override fun write(b: ByteArray, off: Int, len: Int) =
+                    requestBytes.write(b, off, len)
+            }
+
+            override val input: InputStream
+                get() {
+                    if (!served) {
+                        served = true
+                        server.serve(
+                            object : SyncChannel {
+                                override val input =
+                                    ByteArrayInputStream(requestBytes.toByteArray())
+                                override val output = responseBytes
+                                override fun close() = Unit
+                            }
+                        )
+                        responseIn = ByteArrayInputStream(responseBytes.toByteArray())
+                    }
+                    return responseIn
+                }
+
+            override fun close() = Unit
+        }
     }
 
     private fun writeFit(name: String, start: Long) {
