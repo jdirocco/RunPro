@@ -500,7 +500,9 @@ and monotonic `cooldownSeconds`). `PaceZones` derives five zones from threshold 
 on `RunState.alerts` while `RUNNING` for fresh live HR/pace excursions, per-device BLE dropouts and
 recoveries (disconnect, stall or 0 bpm), and GPS loss/recovery (respecting fused-location backup).
 Alerts are rate-limited on monotonic time, never pause/stop recording (R4), and are not replayed
-from journals on crash recovery. `WorkoutFeedback` vibrates eight distinct waveforms on the main
+from journals on crash recovery. While an HR or pace reading stays continuously out of range within
+one step, repeats back off at 1×, 2×, 4× `cooldownSeconds` and then fall silent until the value
+returns in range or the workout step changes (#288). `WorkoutFeedback` vibrates eight distinct waveforms on the main
 thread (R6); `AlertPopup` shows the latest alert for 4 s (tap to dismiss). Pre-run configuration
 lives under **Settings → Zones and alerts**. Decisions: ADR 0020.
 

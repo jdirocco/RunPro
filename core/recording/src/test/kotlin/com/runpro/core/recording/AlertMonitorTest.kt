@@ -17,6 +17,11 @@ import com.runpro.core.model.SpeedSample
 import com.runpro.core.model.Timestamp
 import com.runpro.core.model.UserProfile
 import com.runpro.core.model.WorkoutSettings
+import com.runpro.core.model.workout.StepEnd
+import com.runpro.core.model.workout.StepIntensity
+import com.runpro.core.model.workout.StepTarget
+import com.runpro.core.model.workout.StructuredWorkout
+import com.runpro.core.model.workout.WorkoutStep
 import java.nio.file.Path
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -309,6 +314,173 @@ class AlertMonitorTest {
         }
     }
 
+    @Test
+    fun `constantly out-of-target heart rate backs off over a ten-minute step then stays silent`() {
+        val cooldownStep = WorkoutStep(
+            name = "Cooldown",
+            intensity = StepIntensity.COOLDOWN,
+            end = StepEnd.Time(600),
+            target = StepTarget.HeartRateBpm(max = 140)
+        )
+        val machine = startedWorkout(
+            StructuredWorkout("cooldown-test", "Cooldown", listOf(cooldownStep)),
+            AlertSettings(cooldownSeconds = 30)
+        )
+
+        // HR stays around 152 bpm for the full 10-minute step (0..599 s).
+        for (second in 0 until 600) {
+            machine.handle(hr(second, 152))
+        }
+
+        val hrHighTimes = machine.state.alerts
+            .filter { it.kind == AlertKind.HR_HIGH }
+            .map { it.time }
+        // Initial alert at 0 s, then +30 s (30 s), +60 s (90 s), +120 s (210 s), then silence.
+        assertEquals(listOf(at(0), at(30), at(90), at(210)), hrHighTimes)
+    }
+
+    @Test
+    fun `pace backoff scales with cooldown and resets after returning in range`() {
+        val alerts = AlertSettings(paceSlow = Pace(330.0), cooldownSeconds = 15)
+        val machine = started(alerts)
+
+        // Constantly slow (6:00/km = 360 s/km > 5:30/km) for 5 minutes: 0, 15, 45, 105 s then quiet.
+        for (second in 0 until 300) {
+            machine.handle(speed(second, 1000.0 / 360.0))
+        }
+        assertEquals(
+            listOf(at(0), at(15), at(45), at(105)),
+            machine.state.alerts.map { it.time }
+        )
+
+        // Standing still (0 m/s) is ignored and must not reset the silenced streak.
+        machine.handle(speed(300, 0.0))
+        machine.handle(speed(301, 1000.0 / 360.0))
+        assertEquals(4, machine.state.alerts.size)
+
+        // Returning in range (5:00/km) resets backoff; exiting again alerts immediately.
+        machine.handle(speed(305, 1000.0 / 300.0))
+        machine.handle(speed(306, 1000.0 / 360.0))
+        // Staying out of range after that backs off again: +15 s (321), +30 s (351), +60 s (411).
+        for (second in 307 until 500) {
+            machine.handle(speed(second, 1000.0 / 360.0))
+        }
+        assertEquals(
+            listOf(at(0), at(15), at(45), at(105), at(306), at(321), at(351), at(411)),
+            machine.state.alerts.map { it.time }
+        )
+    }
+
+    @Test
+    fun `in and out flapping still alerts on each new exit after the cooldown`() {
+        val alerts = AlertSettings(hrHighBpm = 140, cooldownSeconds = 30)
+
+        // Exits spaced beyond cooldown (every 35 s with in-range samples in between) all alert at once.
+        val spaced = started(alerts)
+        val exitTimes = listOf(0, 35, 70, 105, 140, 175)
+        for (exit in exitTimes) {
+            spaced.handle(hr(exit, 148))
+            spaced.handle(hr(exit + 10, 135))
+        }
+        assertEquals(exitTimes.map(::at), spaced.state.alerts.map { it.time })
+
+        // Rapid flapping across the bound every 5 s still respects cooldown and never backs off/silences.
+        val rapid = started(alerts)
+        for (second in 0..180 step 5) {
+            val bpm = if ((second / 5) % 2 == 0) 145 else 135
+            rapid.handle(hr(second, bpm))
+        }
+        assertEquals(
+            listOf(at(0), at(30), at(60), at(90), at(120), at(150), at(180)),
+            rapid.state.alerts.map { it.time }
+        )
+    }
+
+    @Test
+    fun `new workout step alerts immediately even with identical target bounds`() {
+        val target = StepTarget.HeartRateBpm(max = 140)
+        val steps = listOf(
+            WorkoutStep("Recovery", StepIntensity.RECOVERY, StepEnd.Time(40), target),
+            WorkoutStep("Cooldown", StepIntensity.COOLDOWN, StepEnd.Time(600), target),
+            WorkoutStep("Extra", StepIntensity.COOLDOWN, StepEnd.Time(600), target)
+        )
+        val machine = startedWorkout(
+            StructuredWorkout("fartlek-tail", "Fartlek tail", steps),
+            AlertSettings(sensorAlerts = true, cooldownSeconds = 30)
+        )
+
+        // Step 0 (0..40 s): alerts at 0 s and 30 s; strap flaps at 35..38 s.
+        for (second in 0 until 40) {
+            when (second) {
+                35 -> machine.handle(
+                    EngineInput.SensorReceived(SensorEvent.Disconnected(at(35), STRAP, 133))
+                )
+
+                38 -> machine.handle(
+                    EngineInput.SensorReceived(SensorEvent.Connected(at(38), STRAP))
+                )
+            }
+            if (second !in 35..37) machine.handle(hr(second, 152, STRAP))
+        }
+        assertEquals(
+            listOf(at(0), at(30)),
+            machine.state.alerts.filter { it.kind == AlertKind.HR_HIGH }.map { it.time }
+        )
+
+        // Step 1 starts at 40 s (10 s after last alert, same <140 bpm target): alerts at once.
+        machine.handle(EngineInput.Tick(at(40)))
+        // Sensor flap at 45 s stays within the 30 s sensor cooldown from 35 s -> suppressed.
+        for (second in 40 until 640) {
+            when (second) {
+                45 -> machine.handle(
+                    EngineInput.SensorReceived(SensorEvent.Disconnected(at(45), STRAP, 133))
+                )
+
+                47 -> machine.handle(
+                    EngineInput.SensorReceived(SensorEvent.Connected(at(47), STRAP))
+                )
+            }
+            if (second !in 45..46) machine.handle(hr(second, 152, STRAP))
+        }
+        assertEquals(1, machine.state.alerts.count { it.kind == AlertKind.SENSOR_LOST })
+        assertEquals(
+            listOf(at(0), at(30), at(40), at(70), at(130), at(250)),
+            machine.state.alerts.filter { it.kind == AlertKind.HR_HIGH }.map { it.time }
+        )
+
+        // Step 2 starts after step 1 was silenced: alerts immediately again.
+        machine.handle(EngineInput.Tick(at(640)))
+        machine.handle(hr(640, 152, STRAP))
+        assertEquals(
+            listOf(at(0), at(30), at(40), at(70), at(130), at(250), at(640)),
+            machine.state.alerts.filter { it.kind == AlertKind.HR_HIGH }.map { it.time }
+        )
+    }
+
+    @Test
+    fun `zero bpm keeps hr backoff while opposite bound resets previous streak`() {
+        val alerts = AlertSettings(hrLowBpm = 120, hrHighBpm = 140, cooldownSeconds = 30)
+        val machine = started(alerts)
+
+        // Reach silence on HR_HIGH: 0, 30, 90, 210 s.
+        for (second in 0..250) {
+            machine.handle(hr(second, 155))
+        }
+        assertEquals(4, machine.state.alerts.size)
+
+        // 0 bpm contact loss must not reset the silenced HR_HIGH streak.
+        machine.handle(hr(260, 0))
+        machine.handle(hr(261, 155))
+        assertEquals(4, machine.state.alerts.size)
+
+        // Dropping directly to HR_LOW fires HR_LOW immediately and resets HR_HIGH's streak.
+        machine.handle(hr(265, 110))
+        assertEquals(AlertKind.HR_LOW, machine.state.alerts.last().kind)
+        machine.handle(hr(270, 155))
+        assertEquals(AlertKind.HR_HIGH, machine.state.alerts.last().kind)
+        assertEquals(at(270), machine.state.alerts.last().time)
+    }
+
     private fun started(alerts: AlertSettings) = RecordingStateMachine().also {
         it.handle(
             EngineInput.ConfigureWorkout(
@@ -318,6 +490,20 @@ class AlertMonitorTest {
         it.handle(EngineInput.Prepare(at(0)))
         it.handle(EngineInput.Start(at(0)))
     }
+
+    private fun startedWorkout(workout: StructuredWorkout, alerts: AlertSettings) =
+        RecordingStateMachine().also {
+            it.handle(
+                EngineInput.ConfigureWorkout(
+                    WorkoutSettings(
+                        structuredWorkout = workout,
+                        runSettings = RunSettings(alerts = alerts)
+                    )
+                )
+            )
+            it.handle(EngineInput.Prepare(at(0)))
+            it.handle(EngineInput.Start(at(0)))
+        }
 
     private fun at(seconds: Int) = Timestamp(seconds.seconds.inWholeNanoseconds, seconds * 1000L)
 

@@ -45,7 +45,9 @@ Defaticamento
 - **Durante la corsa**: il tasto giro (sull'orologio si chiama **Avanti**) chiude il passo e passa al successivo (premuto entro 2 s da un
   cambio passo automatico chiude solo quel passo). Mentre un passo ha un obiettivo di FC o di passo,
   gli avvisi FC/passo usano i limiti del passo al posto di quelli generali (l'altra metrica non avvisa);
-  senza obiettivo, o a fine allenamento, tornano i limiti generali. Vibrazione 3-2-1 negli ultimi tre
+  senza obiettivo, o a fine allenamento, tornano i limiti generali. Se il valore resta fuori obiettivo
+  nello stesso passo, le ripetizioni si diradano (1×, 2×, 4× l'intervallo avvisi) e poi tacciono finché
+  rientri nell'intervallo o inizia un nuovo passo, dove il primo avviso scatta subito. Vibrazione 3-2-1 negli ultimi tre
   secondi dei passi a tempo e a 45, 30 e 15 m dalla fine dei passi a distanza. Finiti i passi la corsa
   continua a registrare finché premi **Stop**. I giri del file FIT hanno l'intensità del passo e il
   file contiene anche l'allenamento (passi, ripetute e obiettivi calcolati all'avvio).

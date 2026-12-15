@@ -188,6 +188,7 @@ class RecordingStateMachine(
             workout = WorkoutController(settings)
             autoPause.reset()
             alerts.reset(settings.runSettings.alerts)
+            alerts.step = AlertStep(workout.stepIndex, workout.alertBounds())
             now = time
         }
         return started
@@ -286,6 +287,7 @@ class RecordingStateMachine(
 
             is RunEvent.LapMarked -> {
                 workout.marked(event, metrics.totals(event.time))
+                alerts.step = AlertStep(workout.stepIndex, workout.alertBounds())
                 metrics.markLap(event.time)
             }
 
@@ -341,7 +343,6 @@ class RecordingStateMachine(
             val counted = calibrated(sample)
             applySample(counted, display = live)
             if (run != null) {
-                alerts.stepBounds = workout.alertBounds()
                 alerts.onAdmittedSample(counted, time, live, emit = phase == RunPhase.RUNNING)
             }
             if (settings.runSettings.autoPause && counted is SpeedSample) {

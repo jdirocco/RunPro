@@ -457,7 +457,11 @@ imposti gli avvisi con vibrazioni distinte: **FC alta/bassa**, **Passo veloce/le
 (fascia/footpod perso e riconnesso; un sensore conta come collegato solo quando manda il primo dato, quindi
 un footpod che si collega ma resta muto non fa avvisi e viene ricercato sempre più di rado, fino a una volta
 al minuto), **Avvisi GPS** (segnale perso e ritrovato) e l'**Intervallo avvisi**
-(rate limit in secondi). Gli avvisi vibrano solo mentre la corsa è attiva (mai in pausa) e non fermano
+(rate limit in secondi). Se FC o passo restano fuori obiettivo senza rientrare nello stesso passo, le
+ripetizioni si diradano (1×, 2×, 4× l'intervallo, quindi con il valore predefinito di 30 s dopo 30 s,
+60 s e 120 s) e poi tacciono finché il valore torna nell'intervallo o cambia il passo; al nuovo passo
+o dopo un rientro nell'intervallo l'avviso riparte subito (rispettando l'intervallo base sui rientri
+ravvicinati). Gli avvisi vibrano solo mentre la corsa è attiva (mai in pausa) e non fermano
 mai la registrazione. La prova fisica è *Zones and alerts check (#25)* in `docs/FIELD_TESTING.md`.
 
 Durante la corsa lo spicchio **Disattiva avvisi** silenzia tutti gli avvisi FC, passo, sensori e GPS

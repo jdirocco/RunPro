@@ -100,6 +100,9 @@ internal class WorkoutController(settings: WorkoutSettings) {
     /** The step of every lap so far, the open one last (null after completion and without steps). */
     private val lapSteps = mutableListOf(stepOf(0))
 
+    /** Current 0-based expanded step index (equals step count once completed; 0 in free runs). */
+    val stepIndex: Int get() = index
+
     fun lapStep(lap: Int): LapStep? = lapSteps.getOrNull(lap)
 
     fun progress(totals: Totals, current: CurrentValues): WorkoutProgress? {
