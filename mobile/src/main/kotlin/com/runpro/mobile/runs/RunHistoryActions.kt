@@ -3,6 +3,7 @@ package com.runpro.mobile.runs
 import android.app.AlertDialog
 import android.content.Intent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.HorizontalScrollView
@@ -275,10 +276,11 @@ private fun rawDownloadRow(
     }
     imuButton.setOnClickListener { startDownload(RawDataKind.IMU) }
     runpodButton.setOnClickListener { startDownload(RawDataKind.RUNPOD) }
+    val buttonParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
     return LinearLayout(host).apply {
         orientation = LinearLayout.HORIZONTAL
-        addView(imuButton)
-        addView(runpodButton)
+        addView(imuButton, buttonParams)
+        addView(runpodButton, LinearLayout.LayoutParams(buttonParams))
     }
 }
 
@@ -304,6 +306,9 @@ private fun formatRawOutcome(
 
     RawDataClient.Outcome.WatchUnreachable ->
         host.getString(R.string.runs_raw_watch_unreachable)
+
+    RawDataClient.Outcome.WatchUpdateRequired ->
+        host.getString(R.string.runs_raw_watch_update_required)
 
     is RawDataClient.Outcome.Failed ->
         host.getString(R.string.runs_raw_download_failed, outcome.reason)

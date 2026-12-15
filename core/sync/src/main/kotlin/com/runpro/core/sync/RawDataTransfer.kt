@@ -65,6 +65,7 @@ class RawDataServer(
                     channel.output,
                     RawDataResponseHeader(RawDataProtocol.STATUS_NOT_FOUND, "no raw files", 0)
                 )
+                readAckQuietly(channel.input)
                 Result.NotFound(request.runId, request.kinds)
             }
 
@@ -74,6 +75,7 @@ class RawDataServer(
                     channel.output,
                     RawDataResponseHeader(RawDataProtocol.STATUS_ERROR, message, 0)
                 )
+                readAckQuietly(channel.input)
                 Result.Rejected(message)
             }
 
@@ -95,6 +97,7 @@ class RawDataServer(
                 channel.output,
                 RawDataResponseHeader(RawDataProtocol.STATUS_ERROR, message, 0)
             )
+            readAckQuietly(channel.input)
             return Result.Rejected(message)
         }
         val headers = entries.map { entry ->
@@ -151,6 +154,10 @@ class RawDataServer(
         }
     }
 
+    private fun readAckQuietly(input: InputStream) {
+        runCatching { RawDataProtocol.readAck(input) }
+    }
+
     private data class SegmentEntry(val kind: RawDataKind, val file: Path)
 
     companion object {
@@ -179,6 +186,12 @@ class RawDataServer(
 }
 
 /**
+ * Thrown by a watch link when a paired watch is connected but lacks
+ * [RawDataProtocol.WATCH_RAW_DATA_CAPABILITY].
+ */
+class WatchUpdateRequiredException : IOException("Watch app update required")
+
+/**
  * Phone side of on-demand raw IMU / runpod download. Opens [RawDataProtocol.CHANNEL_PATH] via [link],
  * verifies every segment's byte count and SHA-256 before committing it to [sink], and aborts any
  * partial or corrupted file on failure.
@@ -190,6 +203,8 @@ object RawDataClient {
         data class NotFound(val kinds: Set<RawDataKind>) : Outcome
 
         data object WatchUnreachable : Outcome
+
+        data object WatchUpdateRequired : Outcome
 
         data class Failed(val reason: String) : Outcome
     }
@@ -204,6 +219,8 @@ object RawDataClient {
             } else {
                 channel.use { receive(it, runId, kinds, sink) }
             }
+        } catch (_: WatchUpdateRequiredException) {
+            Outcome.WatchUpdateRequired
         } catch (error: IOException) {
             Outcome.Failed(error.message ?: error.javaClass.simpleName)
         }
@@ -217,9 +234,18 @@ object RawDataClient {
         RawDataProtocol.writeRequest(channel.output, RawDataRequest(runId, kinds))
         val header = RawDataProtocol.readResponseHeader(channel.input)
         return when (header.status) {
-            RawDataProtocol.STATUS_NOT_FOUND -> Outcome.NotFound(kinds)
-            RawDataProtocol.STATUS_ERROR -> Outcome.Failed(header.message.ifBlank { "watch error" })
+            RawDataProtocol.STATUS_NOT_FOUND -> {
+                runCatching { RawDataProtocol.writeAck(channel.output, 0) }
+                Outcome.NotFound(kinds)
+            }
+
+            RawDataProtocol.STATUS_ERROR -> {
+                runCatching { RawDataProtocol.writeAck(channel.output, 0) }
+                Outcome.Failed(header.message.ifBlank { "watch error" })
+            }
+
             RawDataProtocol.STATUS_OK -> receiveFiles(channel, header.fileCount, sink)
+
             else -> Outcome.Failed("unknown response status ${header.status}")
         }
     }

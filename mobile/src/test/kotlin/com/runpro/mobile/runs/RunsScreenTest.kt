@@ -28,6 +28,7 @@ import com.runpro.core.model.Timestamp
 import com.runpro.core.sync.PhoneLink
 import com.runpro.core.sync.RawDataServer
 import com.runpro.core.sync.SyncChannel
+import com.runpro.core.sync.WatchUpdateRequiredException
 import com.runpro.core.sync.healthconnect.HealthConnectPort
 import com.runpro.core.sync.healthconnect.HealthConnectRun
 import com.runpro.core.sync.strava.StravaApiClient
@@ -310,14 +311,6 @@ class RunsScreenTest {
                 activity.resources.getQuantityString(R.plurals.runs_runpod_downloaded, 1, 1),
                 newDialog.findViewById<TextView>(R.id.run_action_status).text
             )
-
-            PhoneRawDataDownloader.linkFactory = { PhoneLink { null } }
-            newDialog.findViewById<Button>(R.id.run_download_imu).performClick()
-            compose.waitForIdle()
-            assertEquals(
-                activity.getString(R.string.runs_raw_watch_unreachable),
-                newDialog.findViewById<TextView>(R.id.run_action_status).text
-            )
             newDialog.dismiss()
 
             PhoneRawDataDownloader.linkFactory = { rawServerLink(server) }
@@ -334,6 +327,34 @@ class RunsScreenTest {
         } finally {
             watchDir.toFile().deleteRecursively()
         }
+    }
+
+    @Test
+    fun `raw download reports unreachable watch and outdated watch app`() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.waitForIdle()
+        val activity = controller.get()
+        val rows = activity.findViewById<LinearLayout>(R.id.strava_runs)
+        rows.getChildAt(0).findViewById<Button>(R.id.run_detail).performClick()
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+
+        PhoneRawDataDownloader.linkFactory = { PhoneLink { null } }
+        dialog.findViewById<Button>(R.id.run_download_imu).performClick()
+        compose.waitForIdle()
+        assertEquals(
+            activity.getString(R.string.runs_raw_watch_unreachable),
+            dialog.findViewById<TextView>(R.id.run_action_status).text
+        )
+
+        PhoneRawDataDownloader.linkFactory = { PhoneLink { throw WatchUpdateRequiredException() } }
+        dialog.findViewById<Button>(R.id.run_download_imu).performClick()
+        compose.waitForIdle()
+        assertEquals(
+            activity.getString(R.string.runs_raw_watch_update_required),
+            dialog.findViewById<TextView>(R.id.run_action_status).text
+        )
+        dialog.dismiss()
+        controller.destroy()
     }
 
     private fun prepareRawServer(

@@ -3,6 +3,7 @@ package com.runpro.mobile.runs
 import android.content.Context
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
+import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.Wearable
 import com.runpro.core.sync.FitRunSummary
@@ -12,6 +13,7 @@ import com.runpro.core.sync.RawDataKind
 import com.runpro.core.sync.RawDataProtocol
 import com.runpro.core.sync.RawDataSink
 import com.runpro.core.sync.SyncChannel
+import com.runpro.core.sync.WatchUpdateRequiredException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -65,14 +67,23 @@ internal object PhoneRawDataDownloader {
     }
 
     private class DataLayerWatchLink(context: Context) : PhoneLink {
+        private val capabilities = Wearable.getCapabilityClient(context)
         private val nodes = Wearable.getNodeClient(context)
         private val channels = Wearable.getChannelClient(context)
 
         override fun open(): SyncChannel? {
-            val connected = await(nodes.connectedNodes)
-            val node = connected.firstOrNull { it.isNearby }
-                ?: connected.firstOrNull()
-                ?: return null
+            val capable = await(
+                capabilities.getCapability(
+                    RawDataProtocol.WATCH_RAW_DATA_CAPABILITY,
+                    CapabilityClient.FILTER_REACHABLE
+                )
+            ).nodes
+            val node = capable.firstOrNull { it.isNearby } ?: capable.firstOrNull()
+            if (node == null) {
+                val connected = await(nodes.connectedNodes)
+                if (connected.isNotEmpty()) throw WatchUpdateRequiredException()
+                return null
+            }
             val channel = await(channels.openChannel(node.id, RawDataProtocol.CHANNEL_PATH))
             return try {
                 DataLayerChannel(
