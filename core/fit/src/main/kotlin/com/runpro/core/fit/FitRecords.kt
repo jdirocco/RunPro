@@ -21,7 +21,7 @@ internal fun wholeSecond(millis: Long): Long =
 /**
  * The content of one FIT `record`: the latest value of each metric among the samples of one wall clock
  * second. FIT records have a resolution of one second, so several samples of one metric within a second
- * keep only the last one.
+ * keep only the last one. Missing HR/cadence may carry a recent sample (see [carryRecordMetrics]).
  *
  * @property sortMillis the exact wall time of the last sample, used to order the file.
  */
@@ -45,6 +45,8 @@ internal data class RecordContent(
  * Distance is the run distance counted by the engine (distance during a pause is dropped), not the raw
  * cumulative distance of the source. Altitude comes from elevation samples and, when a second has none,
  * from the location fix. Acceleration has no FIT record field and is not exported.
+ * Missing heart rate and cadence hold for at most two seconds, without crossing pauses, source switches
+ * or loss of their sensor. No extra records are created for seconds without exportable samples.
  */
 internal fun recordContents(run: RecordedRun): List<RecordContent> {
     val records = linkedMapOf<Long, RecordBuilder>()
@@ -53,7 +55,8 @@ internal fun recordContents(run: RecordedRun): List<RecordContent> {
         val second = wholeSecond(millis)
         records.getOrPut(second) { RecordBuilder(second) }.add(recorded, millis)
     }
-    return records.values.mapNotNull(RecordBuilder::build).sortedBy { it.second }
+    val contents = records.values.mapNotNull(RecordBuilder::build).sortedBy { it.second }
+    return carryRecordMetrics(run, contents)
 }
 
 private class RecordBuilder(val second: Long) {

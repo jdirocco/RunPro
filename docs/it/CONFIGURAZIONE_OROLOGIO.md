@@ -438,6 +438,11 @@ abbinato per controllarlo, rinominarlo o dimenticarlo; altre pagine mostrano bat
 In **Cronologia** ogni corsa mostra stato, data e riepilogo; aprila per dettagli, giri e azioni. Se una corsa salvata sta ancora generando il file FIT, la Cronologia si apre subito mostrando **Salvataggio corsa in corso…** con l'indicatore di avanzamento finché l'export non termina. Prima di eliminare una
 corsa leggi l’avviso sulla sincronizzazione, poi passa alla pagina di conferma; **Annulla** conserva i file.
 
+Nel FIT, se un secondo contiene altri dati ma manca FC o cadenza, RunPro mantiene l’ultima lettura
+per un massimo di 2 secondi. Una pausa, un cambio della fonte di quella metrica o la perdita del
+sensore interrompe il mantenimento; i buchi più lunghi restano vuoti. Il giornale e i totali della
+corsa conservano i dati registrati.
+
 Nell’editor **Schermate dati**, dopo il campo scegli **Ambito**, metrica e statistica. I campi della corsa
 mantengono lo sfondo del tema; quelli del **Giro** hanno sfondo blu, del **Giro prec.** viola e dell’**Intermedio**
 ambra, anche quando il valore è sconosciuto. Le etichette riportano comunque l’ambito.

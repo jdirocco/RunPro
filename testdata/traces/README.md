@@ -29,6 +29,14 @@ speed and cadence from `watch:health-services`, and chest strap heart rate from
 
 ## Field-report reconstructions
 
+`2026-12-15-fit-heart-rate-jitter.jsonl.gz` is a synthetic reconstruction of #287, **not a watch
+recording**. The report found 196 missing HR fields among 3,233 FIT records despite an uninterrupted
+strap connection. This ten-second fixture models approximately 1 Hz strap HR and footpod cadence
+crossing wall-second boundaries, with watch speed creating one record per second. All sample values
+and times are invented; the original journal/trace was not attached to the issue. `RecordCarryTest`
+replays it through a real journal and verified FIT export, checking every HR/cadence value and unchanged
+journal bytes. Separate synthetic journal cases cover expiry, pauses, loss, source switches and batching.
+
 `2026-12-02-rsc-cadence-halved.jsonl.gz` is a synthetic reconstruction of #174, **not a watch
 recording**. It uses the reported Zwift RunPod source, 85–91 strides/min stored as steps/min by the
 old adapter, watch cadence of 185 steps/min, and the 98 s disconnect from 06:09:01 to 06:10:39 UTC.
