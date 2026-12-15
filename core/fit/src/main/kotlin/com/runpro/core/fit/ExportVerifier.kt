@@ -16,7 +16,8 @@ data class ExportVerification(val problems: List<String>) {
 /**
  * Compares a decoded FIT file with the run rebuilt from its journal (R3). It checks everything the file
  * claims about the run: the run id, every run and sensor event (exactly, through the RunPro developer
- * fields), every record at FIT resolution, every lap and the session totals, the `workout` and
+ * fields), every record at FIT resolution (including the bounded HR/cadence hold in [recordContents]),
+ * every lap and the session totals, the `workout` and
  * `workout_step` messages of a structured run, that a calibrated run (#219) has the distance the runner entered,
  * and that every source has a device entry. Tolerances are
  * the FIT resolution of each field plus the 32-bit float the SDK uses.
