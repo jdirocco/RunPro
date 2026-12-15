@@ -7,6 +7,7 @@ import android.os.Looper
 import android.util.Log
 import com.runpro.core.ble.BleLinkStatus
 import com.runpro.core.ble.BleLogLine
+import com.runpro.core.ble.BleRawNotification
 import com.runpro.core.ble.BleSensorLink
 import com.runpro.core.ble.GattDevicePort
 import com.runpro.core.ble.GattUuids
@@ -68,6 +69,7 @@ internal class WatchBle(
     private val ticker = Runnable(::tick)
     private var listener: SensorListener? = null
     private var observer: BleObserver = BleObserver.NONE
+    private var onRawNotification: (BleRawNotification) -> Unit = {}
     private var links = emptyList<BleSensorLink>()
     private var published: List<BleLinkStatus>? = null
 
@@ -78,10 +80,15 @@ internal class WatchBle(
     /** The live links, on the BLE thread; for tests. The diagnostics screen gets [BleObserver.links]. */
     internal val current: List<BleSensorLink> get() = links
 
-    fun start(listener: SensorListener, observer: BleObserver = BleObserver.NONE) {
+    fun start(
+        listener: SensorListener,
+        observer: BleObserver = BleObserver.NONE,
+        onRawNotification: (BleRawNotification) -> Unit = {}
+    ) {
         handler.post {
             this.listener = listener
             this.observer = observer
+            this.onRawNotification = onRawNotification
         }
     }
 
@@ -138,7 +145,7 @@ internal class WatchBle(
     private fun link(sensor: PairedSensor): BleSensorLink? {
         val events = LinkEvents()
         val port = ports(sensor, events, handler::post) ?: return null
-        return BleSensorLink(sensor, port, ::log).also {
+        return BleSensorLink(sensor, port, ::log, onRawNotification).also {
             it.rssiWatched = rssiWatched
             events.link = it
         }

@@ -12,6 +12,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import com.runpro.core.sync.FitRunSummary
+import com.runpro.core.sync.RawDataKind
 import com.runpro.mobile.FitReceiverService
 import java.io.File
 import java.io.IOException
@@ -137,6 +138,50 @@ class PhoneRunFilesTest {
         assertThrows(IllegalArgumentException::class.java) {
             files.share("/private.fit", FitRunSummary())
         }
+    }
+
+    @Test
+    fun `rawExportName preserves segment index and openRawDownload publishes or aborts cleanly`() {
+        val summary = FitRunSummary(
+            startedAtEpochMillis = 1_800_000_000_000,
+            workoutName = "Easy Run"
+        )
+        assertTrue(
+            PhoneRunFiles.rawExportName("abc-123.fit", summary, "abc-123.imu")
+                .endsWith("_Easy_Run_abc-123.imu")
+        )
+        assertTrue(
+            PhoneRunFiles.rawExportName("abc-123.fit", summary, "abc-123.2.imu")
+                .endsWith("_Easy_Run_abc-123.2.imu")
+        )
+        assertTrue(
+            PhoneRunFiles.rawExportName("abc-123.fit", summary, "abc-123.runpod.jsonl.gz")
+                .endsWith("_Easy_Run_abc-123.runpod.jsonl.gz")
+        )
+        assertTrue(
+            PhoneRunFiles.rawExportName("abc-123.fit", summary, "abc-123.2.runpod.jsonl.gz")
+                .endsWith("_Easy_Run_abc-123.2.runpod.jsonl.gz")
+        )
+
+        val provider = DownloadsProvider(File(context.cacheDir, "raw-download.bin"))
+        provider.attachInfo(
+            context,
+            ProviderInfo().apply {
+                authority = "media"
+                exported = true
+            }
+        )
+        ShadowContentResolver.registerProviderInternal("media", provider)
+        val target = files.openRawDownload("run.imu", RawDataKind.IMU)
+        val payload = byteArrayOf(9, 8, 7, 6)
+        target.output.use { it.write(payload) }
+        assertEquals("Download/RunPro/run.imu", target.commit())
+        assertArrayEquals(payload, provider.target.readBytes())
+        assertEquals(0, provider.updated.getAsInteger(MediaStore.MediaColumns.IS_PENDING))
+
+        val aborted = files.openRawDownload("aborted.runpod.jsonl.gz", RawDataKind.RUNPOD)
+        aborted.abort()
+        assertTrue(provider.deleted)
     }
 
     class DownloadsProvider(val target: File) : ContentProvider() {

@@ -17,6 +17,8 @@ import com.runpro.core.fit.FitTotals
 import com.runpro.core.model.Distance
 import com.runpro.core.model.HeartRate
 import com.runpro.core.model.Pace
+import com.runpro.core.sync.RawDataClient
+import com.runpro.core.sync.RawDataKind
 import com.runpro.core.sync.strava.StravaRunStatus
 import com.runpro.mobile.R
 import com.runpro.mobile.strava.StravaUploadRunner
@@ -129,6 +131,7 @@ internal class RunHistoryActions(
                     text(formatRunMetrics(run.summary) ?: host.getString(R.string.runs_no_totals))
                 )
                 addView(text("").apply { id = R.id.run_action_status })
+                addView(rawDownloadRow(host, scope, run, ::report))
                 addView(text(host.getString(R.string.runs_laps)))
                 addView(HorizontalScrollView(host).apply { addView(lapTable(laps)) })
             }
@@ -228,4 +231,80 @@ internal class RunHistoryActions(
         const val CELL_PADDING = 8
         const val CELL_GAP = 16
     }
+}
+
+private fun rawDownloadRow(
+    host: ComponentActivity,
+    scope: CoroutineScope,
+    run: StravaRunStatus,
+    report: (String) -> Unit
+): LinearLayout {
+    val imuButton = Button(host).apply {
+        id = R.id.run_download_imu
+        setText(R.string.runs_download_imu)
+    }
+    val runpodButton = Button(host).apply {
+        id = R.id.run_download_runpod
+        setText(R.string.runs_download_runpod)
+    }
+    fun startDownload(kind: RawDataKind) {
+        imuButton.isEnabled = false
+        runpodButton.isEnabled = false
+        val progressRes = when (kind) {
+            RawDataKind.IMU -> R.string.runs_downloading_imu
+            RawDataKind.RUNPOD -> R.string.runs_downloading_runpod
+        }
+        report(host.getString(progressRes))
+        scope.launch {
+            try {
+                val outcome = withContext(PhoneRawDataDownloader.dispatcher) {
+                    PhoneRawDataDownloader.download(host, run.fileName, run.summary, kind)
+                }
+                report(formatRawOutcome(host, kind, outcome))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                report(
+                    host.getString(R.string.runs_raw_download_failed, error.javaClass.simpleName)
+                )
+            } finally {
+                imuButton.isEnabled = true
+                runpodButton.isEnabled = true
+            }
+        }
+    }
+    imuButton.setOnClickListener { startDownload(RawDataKind.IMU) }
+    runpodButton.setOnClickListener { startDownload(RawDataKind.RUNPOD) }
+    return LinearLayout(host).apply {
+        orientation = LinearLayout.HORIZONTAL
+        addView(imuButton)
+        addView(runpodButton)
+    }
+}
+
+private fun formatRawOutcome(
+    host: ComponentActivity,
+    kind: RawDataKind,
+    outcome: RawDataClient.Outcome
+): String = when (outcome) {
+    is RawDataClient.Outcome.Downloaded -> {
+        val plural = when (kind) {
+            RawDataKind.IMU -> R.plurals.runs_imu_downloaded
+            RawDataKind.RUNPOD -> R.plurals.runs_runpod_downloaded
+        }
+        host.resources.getQuantityString(plural, outcome.locations.size, outcome.locations.size)
+    }
+
+    is RawDataClient.Outcome.NotFound -> host.getString(
+        when (kind) {
+            RawDataKind.IMU -> R.string.runs_imu_not_found
+            RawDataKind.RUNPOD -> R.string.runs_runpod_not_found
+        }
+    )
+
+    RawDataClient.Outcome.WatchUnreachable ->
+        host.getString(R.string.runs_raw_watch_unreachable)
+
+    is RawDataClient.Outcome.Failed ->
+        host.getString(R.string.runs_raw_download_failed, outcome.reason)
 }

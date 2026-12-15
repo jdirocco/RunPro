@@ -116,6 +116,20 @@ Old streams are pruned to 300 MB. The runner picks accelerometer, accelerometer 
 setup screen. `./gradlew :tools:replay:imuReport` summarises and exports streams copied from the watch.
 Decisions: ADR 0012.
 
+## Raw runpod capture and on-demand raw transfer (`:core:ble` / `:core:sync` / `:wear` / `:mobile`)
+
+- `BleSensorLink` forwards every streaming notification as `BleRawNotification` (`onRawNotification`,
+  R4/R8-isolated). `RunpodCapture` (`:core:ble`, `runpro-runpod` thread in `RecordingService`) filters
+  `SensorSlot.FOOT` notifications (`FOOTPOD`, `STRYD`) and lazily writes gzipped JSONL segments
+  (`files/runpod/<runId>[.<n>].runpod.jsonl.gz`) containing full decoded `RawRsc`/`RawPower` fields,
+  lowercase `rawHex`, and any parse error. Flushes every 1 s and on pause, closes at stop, disables
+  for the run on low battery / < 100 MB free, and LRU-prunes to 50 MB.
+- `RawDataProtocol` (`/runpro/raw-data`), `RawDataServer` (watch `RawDataProviderService`) and
+  `RawDataClient` (`:mobile` `PhoneRawDataDownloader` on `runpro-raw-download`) let the phone pull a
+  run's native `.imu` or `.runpod.jsonl.gz` segments on demand with SHA-256 verification and publish
+  them via `MediaStore.Downloads` into `Download/RunPro/` from the run detail dialog (`RunHistoryActions`).
+  Watch files, journals, and FIT sync are never modified. Decisions: ADR 0045.
+
 ## Replay traces (`:tools:replay`)
 
 A trace is gzip-compressed JSON Lines: a `trace_header` line, then one `Sample`, `SensorEvent` or

@@ -60,6 +60,40 @@ data class BleLogLine(
 }
 
 /**
+ * One raw BLE notification received while a [BleSensorLink] is streaming, together with its parsed
+ * measurement or parse error when RunPro knows the characteristic.
+ */
+data class BleRawNotification(
+    val time: Timestamp,
+    val sensor: PairedSensor,
+    val sessionId: Long,
+    val characteristic: UUID,
+    val rawBytes: ByteArray,
+    val parsed: ParseResult<BleMeasurement>?
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is BleRawNotification) return false
+        return time == other.time &&
+            sensor == other.sensor &&
+            sessionId == other.sessionId &&
+            characteristic == other.characteristic &&
+            rawBytes.contentEquals(other.rawBytes) &&
+            parsed == other.parsed
+    }
+
+    override fun hashCode(): Int {
+        var result = time.hashCode()
+        result = 31 * result + sensor.hashCode()
+        result = 31 * result + sessionId.hashCode()
+        result = 31 * result + characteristic.hashCode()
+        result = 31 * result + rawBytes.contentHashCode()
+        result = 31 * result + (parsed?.hashCode() ?: 0)
+        return result
+    }
+}
+
+/**
  * The link to one paired sensor: the [BleConnectionStateMachine] over the platform [GattDevicePort],
  * plus what the adapter adds around it (ADR 0018):
  *
@@ -87,6 +121,16 @@ class BleSensorLink(
     private val port: GattDevicePort,
     private val log: (BleLogLine) -> Unit
 ) {
+    private var onRawNotification: (BleRawNotification) -> Unit = {}
+
+    constructor(
+        sensor: PairedSensor,
+        port: GattDevicePort,
+        log: (BleLogLine) -> Unit,
+        onRawNotification: (BleRawNotification) -> Unit
+    ) : this(sensor, port, log) {
+        this.onRawNotification = onRawNotification
+    }
     private val gate = Gate()
     private val machine = BleConnectionStateMachine(gate, sensor.kind.measurements, ::transition)
     private var listener: SensorListener? = null
@@ -233,7 +277,9 @@ class BleSensorLink(
         }
         // The controller may just have closed a link whose resubscription expired.
         val target = listener?.takeIf { sessionId == session && connected } ?: return
-        when (val result = GattParsers.parse(characteristic, value)) {
+        val result = GattParsers.parse(characteristic, value)
+        notifyRaw(sessionId, characteristic, value, result)
+        when (result) {
             is ParseResult.Parsed -> {
                 val measurement = result.value
                 if (measurement is BatteryLevel) batteryPercent = measurement.percent
@@ -254,6 +300,22 @@ class BleSensorLink(
             }
 
             null -> Unit
+        }
+    }
+
+    // Raw capture must never disrupt BLE streaming (R4, R8).
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun notifyRaw(
+        sessionId: Long,
+        characteristic: UUID,
+        value: ByteArray,
+        result: ParseResult<BleMeasurement>?
+    ) {
+        try {
+            onRawNotification(
+                BleRawNotification(now, sensor, sessionId, characteristic, value.copyOf(), result)
+            )
+        } catch (_: Exception) {
         }
     }
 

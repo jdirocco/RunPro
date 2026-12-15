@@ -4,6 +4,7 @@ import com.runpro.core.ble.BondState
 import com.runpro.core.ble.GattDevicePort
 import com.runpro.core.ble.GattRequest
 import com.runpro.core.ble.GattUuids
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** A GATT that completes every request on the BLE thread, as a working strap does. Thread safe. */
@@ -39,9 +40,9 @@ internal class FakeGattPort(private val events: GattEvents, private val post: (R
         return true
     }
 
-    fun notify(value: ByteArray) {
+    fun notify(value: ByteArray, characteristic: UUID = GattUuids.HEART_RATE_MEASUREMENT) {
         val session = requests.last().sessionId
-        post { events.notified(session, GattUuids.HEART_RATE_MEASUREMENT, value) }
+        post { events.notified(session, characteristic, value) }
     }
 
     fun drop(status: Int) {

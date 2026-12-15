@@ -14,6 +14,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.runpro.core.ble.BleLinkStatus
 import com.runpro.core.ble.BleLogLine
+import com.runpro.core.ble.RunpodCapture
 import com.runpro.core.ble.SensorDiagnostics
 import com.runpro.core.ble.SourceDiagnostic
 import com.runpro.core.journal.JournalReadCancelledException
@@ -59,6 +60,7 @@ import com.runpro.wear.sync.PhoneSync
 import com.runpro.wear.sync.WatchStorage
 import com.runpro.wear.tile.RunTileService
 import com.runpro.wear.tile.RunTileState
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -118,6 +120,8 @@ class RecordingService : Service() {
     private lateinit var battery: WatchBattery
     private val bleThread = HandlerThread("runpro-ble").apply { start() }
     private lateinit var ble: WatchBle
+    private val runpodThread = HandlerThread("runpro-runpod").apply { start() }
+    private lateinit var runpod: RunpodCapture
     private val locationThread = HandlerThread("runpro-location").apply { start() }
     private lateinit var location: FusedLocationController
     private lateinit var debugTrace: DebugTrace
@@ -229,7 +233,14 @@ class RecordingService : Service() {
         notification = RunNotification(this).also { it.createChannel() }
         foreground = ForegroundController(this, notification)
         exercise = createExercise().also { it.start(EngineFeed()) }
-        ble = createBle(bleThread.looper).also { it.start(EngineFeed(), BleDiagnostics()) }
+        runpod = RunpodCapture(
+            WatchStorage.runpod(this).toPath(),
+            Executor(Handler(runpodThread.looper)::post),
+            onNote = sensorLog::note
+        )
+        ble = createBle(bleThread.looper).also {
+            it.start(EngineFeed(), BleDiagnostics(), runpod::record)
+        }
         location = createLocation(locationThread.looper).also { it.start(EngineFeed()) }
         battery = WatchBattery(this) { percent ->
             engine.submit(EngineInput.Resources(now(), batteryPercent = percent))
@@ -278,6 +289,8 @@ class RecordingService : Service() {
         exercise.stop()
         ble.close()
         bleThread.quitSafely()
+        runpod.close()
+        runpodThread.quitSafely()
         // Unlike the exercise, location updates are not adopted after a restart: always remove them.
         location.follow(RunPhase.IDLE)
         location.stop()
@@ -514,8 +527,14 @@ class RecordingService : Service() {
             recovery.restored(state.journalSaved)
         }
         followRun(state, changed)
-        // Only queues to the IMU thread, and only when something changed.
+        // Only queues to the IMU and runpod threads, and only when something changed.
         imu.follow(state, imuMode)
+        runpod.follow(
+            runId = state.run?.id,
+            running = state.phase == RunPhase.RUNNING,
+            active = state.phase == RunPhase.RUNNING || state.phase == RunPhase.PAUSED,
+            lowBattery = state.resources.lowBattery
+        )
         main.post {
             feedback.update(state)
             if (newlyFailed && state.phase != RunPhase.STOPPED) {
