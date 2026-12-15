@@ -11,8 +11,12 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import kotlin.io.path.readBytes
 import kotlin.io.path.writeBytes
 import kotlin.test.Test
@@ -165,6 +169,63 @@ class RawDataTransferTest {
             ByteArrayInputStream(toClient.toByteArray())
         )
         assertEquals(RawDataProtocol.STATUS_ERROR, response.status)
+    }
+
+    @Test
+    fun `bidirectional piped streams exchange acks on NotFound and Served without closing early`() {
+        val imuDir = dir.resolve("imu")
+        val runpodDir = dir.resolve("runpod").also { Files.createDirectories(it) }
+        writeSampleImuSegments(imuDir, RunId("run-pipe"))
+        val server = RawDataServer(imuDir, runpodDir)
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val (notFoundOutcome, notFoundResult) = runPipedRawTransfer(server, executor, "missing")
+            assertEquals(RawDataClient.Outcome.NotFound(setOf(RawDataKind.IMU)), notFoundOutcome)
+            assertIs<RawDataServer.Result.NotFound>(notFoundResult)
+
+            val (okOutcome, okResult) = runPipedRawTransfer(server, executor, "run-pipe")
+            assertIs<RawDataClient.Outcome.Downloaded>(okOutcome)
+            val served = assertIs<RawDataServer.Result.Served>(okResult)
+            assertEquals(2, served.filesSent)
+            assertEquals(2, served.ackedCount)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    private fun runPipedRawTransfer(
+        server: RawDataServer,
+        executor: java.util.concurrent.ExecutorService,
+        runId: String
+    ): Pair<RawDataClient.Outcome, RawDataServer.Result> {
+        val c2sOut = PipedOutputStream()
+        val c2sIn = PipedInputStream(c2sOut, 64 * 1024)
+        val s2cOut = PipedOutputStream()
+        val s2cIn = PipedInputStream(s2cOut, 64 * 1024)
+        val serverFuture: Future<RawDataServer.Result> = executor.submit<RawDataServer.Result> {
+            server.serve(
+                object : SyncChannel {
+                    override val input = c2sIn
+                    override val output = s2cOut
+                    override fun close() = Unit
+                }
+            ).also {
+                s2cOut.close()
+                c2sIn.close()
+            }
+        }
+        val link = PhoneLink {
+            object : SyncChannel {
+                override val input = s2cIn
+                override val output = c2sOut
+                override fun close() {
+                    c2sOut.close()
+                    s2cIn.close()
+                }
+            }
+        }
+        val outcome = RawDataClient.fetch(link, runId, setOf(RawDataKind.IMU), MemorySink())
+        return outcome to serverFuture.get()
     }
 
     private fun serverLink(server: RawDataServer, corruptLastByte: Boolean = false): PhoneLink =

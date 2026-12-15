@@ -156,6 +156,7 @@
     <string name="runs_imu_not_found">No IMU data on the watch for this run.</string>
     <string name="runs_runpod_not_found">No Runpod data on the watch for this run.</string>
     <string name="runs_raw_watch_unreachable">Watch not reachable. Bring the watch nearby and try again.</string>
+    <string name="runs_raw_watch_update_required">Update the watch app to download raw IMU/Runpod data.</string>
     <string name="runs_raw_download_failed">Raw download failed (%1$s).</string>
     <string name="runs_no_totals">No summary totals in this FIT file.</string>
     <string name="runs_laps">Laps</string>

@@ -47,6 +47,7 @@ data class RawDataFileHeader(
 object RawDataProtocol {
     const val VERSION: Int = 1
     const val CHANNEL_PATH: String = "/runpro/raw-data"
+    const val WATCH_RAW_DATA_CAPABILITY: String = "runpro_raw_data_provider"
     const val MAX_FILE_BYTES: Long = 128L * 1024 * 1024
     const val MAX_FILES: Int = 64
 

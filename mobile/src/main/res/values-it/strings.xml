@@ -170,6 +170,7 @@
     <string name="runs_imu_not_found">Nessun dato IMU sull’orologio per questa corsa.</string>
     <string name="runs_runpod_not_found">Nessun dato Runpod sull’orologio per questa corsa.</string>
     <string name="runs_raw_watch_unreachable">Orologio non raggiungibile. Avvicina l’orologio e riprova.</string>
+    <string name="runs_raw_watch_update_required">Aggiorna l’app sull’orologio per scaricare i dati grezzi IMU/Runpod.</string>
     <string name="runs_raw_download_failed">Download dati grezzi non riuscito (%1$s).</string>
     <string name="runs_no_totals">Nessun totale in questo file FIT.</string>
     <string name="runs_laps">Giri</string>
