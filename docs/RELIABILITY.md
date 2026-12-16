@@ -104,6 +104,10 @@ delivery, warning readability and platform shutdown are the owner scenario F11; 
 
 ## Export verification evidence
 
+- `HeartRateSummaryTest` (#289, synthetic edge case) rebuilds real journals with 254, 255 and 300 bpm
+  and verifies encoded/decoded lap and session averages/maxima at FIT uint8 resolution: values above
+  254 are absent, with representable statistics preserved independently. Missing valid summaries or
+  clamped/wrapped substitutes fail disk export, remove the FIT file and retain journal bytes (R3).
 - `RecordCarryTest` (#287) replays the committed synthetic jitter reconstruction through a real journal
   and verified FIT export. Existing records carry missing HR/cadence for at most two seconds from the
   original measurement to the record's last sample, using monotonic projected time. Pauses/resumes,

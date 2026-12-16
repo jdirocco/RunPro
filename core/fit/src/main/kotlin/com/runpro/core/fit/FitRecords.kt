@@ -69,7 +69,7 @@ private class RecordBuilder(val second: Long) {
         content = when (sample) {
             // FIT heart rate is a uint8 with 255 as "invalid": higher readings are not exported.
             is HeartRateSample -> content.copy(
-                heartRateBpm = sample.heartRate.bpm.takeIf { it <= RunProFit.MAX_UINT8 }
+                heartRateBpm = RunProFit.heartRateBpm(sample.heartRate)
             )
 
             is LocationSample -> content.copy(

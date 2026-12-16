@@ -4,6 +4,7 @@ import com.garmin.fit.Event
 import com.garmin.fit.EventType
 import com.garmin.fit.Intensity
 import com.garmin.fit.SubSport
+import com.runpro.core.model.HeartRate
 import com.runpro.core.model.LapTrigger
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunMode
@@ -38,6 +39,9 @@ internal object RunProFit {
     const val MAX_UINT8 = 254
     const val STEPS_PER_STRIDE = 2.0
     private const val HEX = 16
+
+    /** FIT HR is uint8: 255 means invalid. Omit unrepresentable records and summaries, never clamp or wrap. */
+    fun heartRateBpm(value: HeartRate?): Int? = value?.bpm?.takeIf { it <= MAX_UINT8 }
 
     /** The FIT sub sport name of an indoor run (ADR 0037). */
     val TREADMILL: String = SubSport.TREADMILL.name
