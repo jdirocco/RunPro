@@ -140,8 +140,10 @@ object FitEncoder {
                 setTotalMovingTime(seconds(totals.moving))
                 setTotalDistance(totals.distance.meters.toFloat())
                 totals.averageSpeed?.let { setEnhancedAvgSpeed(it.metersPerSecond.toFloat()) }
-                totals.averageHeartRate?.let { setAvgHeartRate(it.bpm.toShort()) }
-                totals.maxHeartRate?.let { setMaxHeartRate(it.bpm.toShort()) }
+                RunProFit.heartRateBpm(totals.averageHeartRate)?.let {
+                    setAvgHeartRate(it.toShort())
+                }
+                RunProFit.heartRateBpm(totals.maxHeartRate)?.let { setMaxHeartRate(it.toShort()) }
                 totals.averageCadence?.let {
                     cadence(it.stridesPerMinute, ::setAvgCadence, ::setAvgFractionalCadence)
                 }
@@ -274,8 +276,8 @@ object FitEncoder {
             setTotalMovingTime(seconds(totals.moving))
             setTotalDistance(totals.distance.meters.toFloat())
             totals.averageSpeed?.let { setEnhancedAvgSpeed(it.metersPerSecond.toFloat()) }
-            totals.averageHeartRate?.let { setAvgHeartRate(it.bpm.toShort()) }
-            totals.maxHeartRate?.let { setMaxHeartRate(it.bpm.toShort()) }
+            RunProFit.heartRateBpm(totals.averageHeartRate)?.let { setAvgHeartRate(it.toShort()) }
+            RunProFit.heartRateBpm(totals.maxHeartRate)?.let { setMaxHeartRate(it.toShort()) }
             totals.averageCadence?.let {
                 cadence(it.stridesPerMinute, ::setAvgCadence, ::setAvgFractionalCadence)
             }

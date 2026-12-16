@@ -206,8 +206,16 @@ object ExportVerifier {
                 got.averageSpeedMetersPerSecond,
                 SPEED_TOLERANCE
             )
-            equal("$name average heart rate", totals.averageHeartRate?.bpm, got.averageHeartRateBpm)
-            equal("$name max heart rate", totals.maxHeartRate?.bpm, got.maxHeartRateBpm)
+            equal(
+                "$name average heart rate",
+                RunProFit.heartRateBpm(totals.averageHeartRate),
+                got.averageHeartRateBpm
+            )
+            equal(
+                "$name max heart rate",
+                RunProFit.heartRateBpm(totals.maxHeartRate),
+                got.maxHeartRateBpm
+            )
             near(
                 "$name average cadence",
                 totals.averageCadence?.stepsPerMinute,

@@ -41,6 +41,12 @@ a proof that cannot be forged by mistake.
   the engine's run distance (pauses excluded), altitude the barometric elevation when the second has one,
   else the location altitude. Acceleration has no record field and is not exported. Heart rate above
   254 bpm (FIT `invalid`) is left out.
+- **Heart-rate summaries (#289)**: apply the same uint8 range rule independently to each lap/session
+  average and maximum. Values through 254 bpm are exact; values above 254 are absent, never clamped,
+  wrapped or replaced by statistics recomputed from filtered records. A representable average remains
+  even when the maximum is absent. The verifier requires these exact values or absences at FIT
+  resolution and rejects a missing representable value or any numeric substitute for an unrepresentable
+  one. Journal samples and rebuilt totals retain their original values (the model allows up to 300 bpm).
 - **Time**: FIT times are the wall clock derived from the start and the monotonic clock
   (`Timestamp.wallClockFrom`), so a wall clock jump during the run does not move the file.
   Durations (`total_*_time`) come from the monotonic clock.
@@ -64,6 +70,10 @@ a proof that cannot be forged by mistake.
 
 ## Evidence
 
+- `HeartRateSummaryTest` (#289, synthetic): real journals with 254, 255 and 300 bpm round-trip through
+  the SDK and verify; mixed 140/255 and 140/300 bpm retain their representable averages. Missing valid,
+  clamped and wrapped lap/session summaries fail disk export, remove the FIT file and retain exact
+  journal bytes (R3).
 - `ExportVerificationTest` (`:core:fit`): the three committed scenarios recorded through real
   `RecordingSession`s and journals export verified with the golden totals; a journal with every record
   kind keeps every event (three source switches, GATT 133, auto pause, every lap trigger); FIT times
