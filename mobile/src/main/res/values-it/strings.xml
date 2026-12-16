@@ -135,6 +135,9 @@
     <string name="phone_workouts">Allenamenti</string>
     <string name="phone_watch">Orologio</string>
     <string name="phone_toggle_theme">Cambia tema scuro / chiaro</string>
+    <string name="phone_switch_to_light">Passa al tema chiaro</string>
+    <string name="phone_switch_to_dark">Passa al tema scuro</string>
+    <string name="phone_open_guide">Apri guida</string>
     <string name="phone_watch_title">Impostazioni orologio</string>
     <string name="runs_refresh">Aggiorna corse</string>
     <string name="runs_select">Seleziona corse</string>

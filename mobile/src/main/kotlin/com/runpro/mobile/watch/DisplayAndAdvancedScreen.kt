@@ -55,7 +55,7 @@ private fun WatchDisplayCard(
         Text(
             text = stringResource(R.string.watch_theme_note),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         SettingSwitchRow(
             title = stringResource(R.string.watch_keep_screen_on),
@@ -96,7 +96,7 @@ private fun WatchAdvancedCard(
         Text(
             text = stringResource(R.string.watch_imu_note),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         SettingSwitchRow(
             title = stringResource(R.string.watch_debug_trace),
