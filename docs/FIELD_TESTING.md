@@ -459,7 +459,8 @@ report. JVM/Robolectric coverage does not claim physical acceptance or bezel tim
 3. Configure tight **HR high/low** and **Pace fast/slow** alert limits with a short **Alert cooldown**
    (e.g., 15 s) and keep **Sensor alerts** and **GPS alerts** on. Start a run:
    - Cross the HR high and low limits and verify distinct vibration patterns and the 4 s on-screen
-     alert popup (tap dismisses); stay out of range and confirm repeats wait for the cooldown.
+     alert popup (tap dismisses); stay out of range and confirm repeats back off (1×, 2×, 4× the
+     cooldown, then silence until returning in range or changing step).
    - Cross the fast and slow pace limits and verify distinct vibrations and popups.
    - Take the paired HR strap off (or walk out of range) and put it back on: confirm one **Sensor
      lost** vibration/popup and one **Sensor back** vibration/popup without pausing the run.
