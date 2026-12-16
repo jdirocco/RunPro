@@ -78,6 +78,9 @@ apre l'editor vuoto; **Da un modello** parte da una seduta pronta (Soglia 3×2km
 - i pulsanti **+ Riscaldamento**, **+ Ripetute**, **+ Defaticamento** inseriscono un blocco dopo la riga
   del cursore;
 - sotto il testo controlla l'allenamento mentre scrivi: tocca un errore per selezionare la sua riga;
+- validazione e anteprima si aggiornano dopo una breve pausa nella digitazione; durante il controllo
+  l'invio resta disabilitato. Con la tastiera aperta la riga del cursore scorre nell'area visibile e
+  i pulsanti di inserimento e i completamenti restano sopra il testo;
 - l'**Anteprima** mostra tempo e distanza (≈ quando stimati dal centro degli obiettivi di passo) e tutti i
   passi espansi con l'obiettivo calcolato dal profilo sincronizzato dall'orologio (scheda **Orologio**);
   senza profilo sincronizzato zone e percentuali restano non risolte e l'app lo segnala.

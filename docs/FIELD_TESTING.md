@@ -638,6 +638,21 @@ JVM/Robolectric tests do not claim any battery or display result.
 
 
 
+## Phone workout editor check (#293)
+
+1. On the phone, open **Workouts → New workout**, insert several repeat blocks, and type rapidly
+   at the end of the document. Check that typing and cursor moves stay responsive; validation and the
+   expanded preview update after a short pause. While checking, **Send to watch** stays disabled.
+2. With the soft keyboard open, add lines at the bottom, move the cursor to earlier lines and back,
+   and rotate the phone. The active line must remain above the keyboard. Completion chips and the
+   **+ Warm-up / + Repeat / + Cool-down** buttons must remain reachable without covering that line.
+3. Apply a completion and insert a snippet at the current cursor. Add an invalid target (`250W`), wait
+   for validation, and tap the error to select its line. Correct it and check the preview and Send state.
+   Repeat in both phone themes. Record phone model, Android version, keyboard and any visible stutter.
+
+These are physical phone checks; the automated tests simulate a shrinking viewport with real text
+layout on API 30/34, but do not measure typing latency on a device.
+
 ## Phone data screens editor check (#225)
 
 Use matching phone/watch builds and finish any run before installing.

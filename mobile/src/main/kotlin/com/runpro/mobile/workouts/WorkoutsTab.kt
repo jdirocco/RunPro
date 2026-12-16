@@ -101,7 +101,8 @@ private fun EstimateLine(label: Int, value: String, unknown: Int, unknownLabel: 
 /** Every expanded step, with its target resolved against [settings] or the reason it cannot be. */
 @Composable
 private fun PreviewSteps(workout: StructuredWorkout, settings: RunSettings) {
-    workout.expand().forEach { expanded ->
+    val steps = remember(workout) { workout.expand() }
+    steps.forEach { expanded ->
         Text(WorkoutSummaryFormatter.formatStep(expanded), Modifier.padding(top = 6.dp))
         expanded.step.target?.resolve(settings)?.let { resolved ->
             Text(

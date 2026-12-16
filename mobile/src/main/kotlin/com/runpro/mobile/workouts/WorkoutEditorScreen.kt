@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -24,6 +27,8 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,14 +38,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -59,9 +68,30 @@ import com.runpro.core.model.workout.WorkoutSnippet
 import com.runpro.core.model.workout.WorkoutSyntax
 import com.runpro.core.model.workout.WorkoutTextParser
 import com.runpro.mobile.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private val EditorShape = RoundedCornerShape(8.dp)
 private const val DARK_LUMINANCE = 0.5f
+private const val VALIDATION_DELAY_MS = 250L
+
+/** Text edits are immediate; cancelled analyses can never publish a result for an older draft/session. */
+@Composable
+internal fun rememberWorkoutParse(
+    text: String,
+    session: WorkoutsController.Session,
+    parse: (String, String?) -> WorkoutParseResult = { source, id ->
+        WorkoutTextParser.parse(source, id = id)
+    }
+): State<WorkoutParseResult?> {
+    val result = remember(text, session) { mutableStateOf<WorkoutParseResult?>(null) }
+    LaunchedEffect(text, session) {
+        delay(VALIDATION_DELAY_MS)
+        result.value = withContext(Dispatchers.Default) { parse(text, session.id) }
+    }
+    return result
+}
 
 /**
  * Native workout text editor (#226): line numbers, live highlighting with error lines, caret completions,
@@ -75,26 +105,37 @@ internal fun WorkoutEditorScreen(
     modifier: Modifier = Modifier
 ) {
     val value = editor.value
-    val result =
-        remember(value.text) { WorkoutTextParser.parse(value.text, id = editor.session.id) }
+    val result by rememberWorkoutParse(value.text, editor.session)
     val errors = (result as? WorkoutParseResult.Failure)?.errors.orEmpty()
+    val errorLines = remember(errors) { errors.map { it.line }.toSet() }
     val focus = remember { FocusRequester() }
+    var viewportHeight by remember { mutableStateOf(0) }
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         EditorHeader(controller, editor, (result as? WorkoutParseResult.Success)?.workout?.name)
         controller.message?.let { StatusText(it) }
         SnippetBar(value, controller::edit)
         CompletionBar(value, controller::edit)
-        EditorField(value, errors.map { it.line }.toSet(), focus, controller::edit)
-        Validation(errors) { line ->
-            WorkoutSyntax.lines(value.text).getOrNull(line - 1)?.let {
-                controller.edit(value.copy(selection = TextRange(it.start, it.end)))
-                focus.requestFocus()
+        Column(
+            Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewportHeight = it.height }
+                .verticalScroll(rememberScrollState()).testTag("workout_editor_viewport"),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            EditorField(value, errorLines, focus, viewportHeight, controller::edit)
+            if (result == null) {
+                Text(stringResource(R.string.workouts_checking))
+            } else {
+                Validation(errors) { line ->
+                    WorkoutSyntax.lines(value.text).getOrNull(line - 1)?.let {
+                        controller.edit(value.copy(selection = TextRange(it.start, it.end)))
+                        focus.requestFocus()
+                    }
+                }
             }
+            (result as? WorkoutParseResult.Success)?.let { preview(it) }
         }
-        if (result is WorkoutParseResult.Success) preview(result)
     }
 }
 
@@ -206,12 +247,11 @@ private fun EditorField(
     value: TextFieldValue,
     errorLines: Set<Int>,
     focus: FocusRequester,
+    viewportHeight: Int,
     onEdit: (TextFieldValue) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val colors = if (scheme.background.luminance() <
-        DARK_LUMINANCE
-    ) {
+    val colors = if (scheme.background.luminance() < DARK_LUMINANCE) {
         SyntaxColors.DARK
     } else {
         SyntaxColors.LIGHT
@@ -225,6 +265,18 @@ private fun EditorField(
     val label = stringResource(R.string.workouts_editor_label)
     val transformation =
         remember(errorLines, colors) { WorkoutHighlightTransformation(errorLines, colors) }
+    val bringIntoView = remember { BringIntoViewRequester() }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var focused by remember { mutableStateOf(false) }
+    val cursorMargin = with(LocalDensity.current) { 4.dp.toPx() }
+    LaunchedEffect(value, layout, focused, viewportHeight) {
+        val current = layout
+        if (focused && current?.layoutInput?.text?.text == value.text) {
+            bringIntoView.bringIntoView(
+                current.getCursorRect(value.selection.end).inflate(cursorMargin)
+            )
+        }
+    }
     Row(Modifier.fillMaxWidth().border(1.dp, scheme.outline, EditorShape).padding(8.dp)) {
         Text(
             gutter(WorkoutSyntax.lines(value.text).size, errorLines, colors),
@@ -235,6 +287,7 @@ private fun EditorField(
             BasicTextField(
                 value = value,
                 onValueChange = onEdit,
+                onTextLayout = { layout = it },
                 textStyle = style,
                 visualTransformation = transformation,
                 cursorBrush = SolidColor(scheme.primary),
@@ -247,6 +300,8 @@ private fun EditorField(
                     .widthIn(min = maxWidth)
                     .heightIn(min = 220.dp)
                     .focusRequester(focus)
+                    .onFocusChanged { focused = it.isFocused }
+                    .bringIntoViewRequester(bringIntoView)
                     .testTag("workout_editor")
                     .semantics { contentDescription = label }
             )
