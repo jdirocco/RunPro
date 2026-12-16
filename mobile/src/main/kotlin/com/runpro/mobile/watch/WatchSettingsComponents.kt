@@ -55,7 +55,8 @@ internal fun WatchSectionCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.outline, CardShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, CardShape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CardShape)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -98,7 +99,7 @@ internal fun WatchSubScreenScaffold(
                 modifier = Modifier.weight(1f)
             )
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -117,19 +118,25 @@ internal fun WatchSubScreenScaffold(
 
 @Composable
 internal fun WatchNoticeBanner(text: String, isError: Boolean = false) {
+    val containerColor = if (isError) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
     val borderColor = if (isError) {
         MaterialTheme.colorScheme.error
     } else {
         MaterialTheme.colorScheme.primary
     }
     val textColor = if (isError) {
-        MaterialTheme.colorScheme.error
+        MaterialTheme.colorScheme.onErrorContainer
     } else {
         MaterialTheme.colorScheme.onSurface
     }
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .background(containerColor, CardShape)
             .border(BorderStroke(1.dp, borderColor), CardShape)
             .padding(12.dp)
     ) {
@@ -162,7 +169,7 @@ internal fun <T> ChoiceRow(
             val container = if (isSelected) {
                 MaterialTheme.colorScheme.primary
             } else {
-                MaterialTheme.colorScheme.surface
+                MaterialTheme.colorScheme.surfaceContainer
             }
             val contentColor = if (isSelected) {
                 MaterialTheme.colorScheme.onPrimary
@@ -226,7 +233,7 @@ internal fun SettingSwitchRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
