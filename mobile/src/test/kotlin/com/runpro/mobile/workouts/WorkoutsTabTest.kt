@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -125,6 +126,7 @@ class WorkoutsTabTest {
             text,
             File(WorkoutSyncRunner.libraryDir(context), "threshold-2x1km.txt").readText()
         )
+        awaitValidation()
         compose.onNodeWithText("Valid workout · ready to send").assertExists()
         compose.onNodeWithText("1. Warm-up — 10:00 · Z2 HR").assertExists()
         compose.onNodeWithText("4. [2/2] Active — 1 km · 4:10 /km").assertExists()
@@ -157,6 +159,7 @@ class WorkoutsTabTest {
         compose.waitForIdle()
 
         assertEquals("name: Broken\n$text", editorText())
+        awaitValidation()
         compose.onNodeWithText("Send to watch").assertIsNotEnabled()
         compose.onNodeWithTag("workout_error").performClick()
         compose.waitForIdle()
@@ -179,6 +182,7 @@ class WorkoutsTabTest {
         compose.waitForIdle()
 
         assertEquals("name: Track 4x400\n\n- 10m\n", editorText())
+        awaitValidation()
         compose.onNodeWithText("Send to watch").assertIsEnabled().performClick()
         compose.waitForIdle()
         assertEquals(listOf("/runpro/workouts/track-4x400"), transport.puts.map { it.first })
@@ -301,6 +305,12 @@ class WorkoutsTabTest {
         assertEquals(null, shadowOf(activity).nextStartedActivity)
         assertEquals(0, compose.onAllNodesWithTag("workout_editor").fetchSemanticsNodes().size)
         controller.destroy()
+    }
+
+    private fun awaitValidation() {
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Checking workout…").fetchSemanticsNodes().isEmpty()
+        }
     }
 
     private fun editorText(): String = compose.onNodeWithTag("workout_editor").fetchSemanticsNode()
