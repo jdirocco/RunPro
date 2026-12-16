@@ -6,14 +6,20 @@ import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.widget.TextView
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.runpro.mobile.strava.StravaUploadRunner
+import com.runpro.mobile.watch.PhoneWatchConfigSyncer
+import com.runpro.mobile.watch.PhoneWatchConfigTransport
+import com.runpro.mobile.watch.WatchNode
 import com.runpro.mobile.workouts.WorkoutSyncRunner
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -35,18 +41,29 @@ class MainActivityTest {
     val compose = createEmptyComposeRule()
     private val stravaDispatcher = StravaUploadRunner.dispatcher
     private val workoutDispatcher = WorkoutSyncRunner.dispatcher
+    private val originalWatchTransport = PhoneWatchConfigSyncer.transport
     private val context: Context = RuntimeEnvironment.getApplication()
 
     @Before
     fun setUp() {
         StravaUploadRunner.dispatcher = Dispatchers.Unconfined
         WorkoutSyncRunner.dispatcher = Dispatchers.Unconfined
+        PhoneWatchConfigSyncer.transport = {
+            object : PhoneWatchConfigTransport {
+                override fun connectedNodes(): List<WatchNode> = emptyList()
+                override fun readAll(): List<ByteArray> = emptyList()
+                override fun put(payload: ByteArray) = Unit
+            }
+        }
+        PhoneWatchConfigSyncer.resetForTest(context)
         context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE).edit().clear().commit()
         WorkoutSyncRunner.libraryDir(context).deleteRecursively()
     }
 
     @After
     fun tearDown() {
+        PhoneWatchConfigSyncer.resetForTest(context)
+        PhoneWatchConfigSyncer.transport = originalWatchTransport
         StravaUploadRunner.dispatcher = stravaDispatcher
         WorkoutSyncRunner.dispatcher = workoutDispatcher
     }
@@ -105,12 +122,34 @@ class MainActivityTest {
     }
 
     @Test
+    fun `top bar toggles dark and light themes across recreation while keeping NavigationBar`() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.onNodeWithTag("phone_top_bar").assertIsDisplayed()
+        compose.onNodeWithTag("phone_bottom_bar").assertIsDisplayed()
+        compose.onNodeWithText("RunPro").assertIsDisplayed()
+        compose.onNodeWithTag("phone_tab_runs").assertIsSelected()
+        compose.onNodeWithTag("phone_tab_workouts").assertIsNotSelected()
+        compose.onNodeWithTag("phone_tab_watch").assertIsNotSelected()
+        compose.onNodeWithTag("phone_theme_toggle")
+            .assertContentDescriptionEquals("Switch to light theme")
+            .performClick()
+        controller.recreate()
+        compose.onNodeWithTag("phone_theme_toggle")
+            .assertContentDescriptionEquals("Switch to dark theme")
+        compose.onNodeWithTag("phone_tab_watch").performClick()
+        compose.onNodeWithTag("phone_tab_watch").assertIsSelected()
+        compose.onNodeWithTag("phone_tab_runs").assertIsNotSelected()
+        controller.destroy()
+    }
+
+    @Test
     @Config(qualifiers = "it")
-    fun `Italian labels are available for all three tabs`() {
+    fun `Italian labels are available for all three tabs and top bar controls`() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         compose.onNodeWithText("Corse").assertIsSelected()
         compose.onNodeWithText("Allenamenti").assertIsDisplayed()
         compose.onNodeWithText("Orologio").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Passa al tema chiaro").assertIsDisplayed()
         controller.destroy()
     }
 

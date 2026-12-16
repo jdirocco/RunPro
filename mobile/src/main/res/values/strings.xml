@@ -124,6 +124,9 @@
     <string name="phone_workouts">Workouts</string>
     <string name="phone_watch">Watch</string>
     <string name="phone_toggle_theme">Switch dark / light theme</string>
+    <string name="phone_switch_to_light">Switch to light theme</string>
+    <string name="phone_switch_to_dark">Switch to dark theme</string>
+    <string name="phone_open_guide">Open guide</string>
     <string name="phone_watch_title">Watch settings</string>
     <string name="runs_refresh">Refresh runs</string>
     <string name="runs_select">Select runs</string>

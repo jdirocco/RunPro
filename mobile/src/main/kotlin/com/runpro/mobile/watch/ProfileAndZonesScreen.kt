@@ -263,7 +263,9 @@ private fun HrZonesPreviewCard(zones: HeartRateZones?, method: HrZoneMethod) {
             val rows = buildHrZoneRows(zones, method)
             ZoneTableFrame {
                 rows.forEachIndexed { index, row ->
-                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    if (index > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                     val rangeText = if (row.highBpm != null) {
                         stringResource(R.string.watch_hr_zone_range, row.lowBpm, row.highBpm)
                     } else {
@@ -297,7 +299,9 @@ private fun PaceZonesPreviewCard(zones: PaceZones?, units: DisplayUnits) {
             val rows = buildPaceZoneRows(zones)
             ZoneTableFrame {
                 rows.forEachIndexed { index, row ->
-                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    if (index > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                     val rangeText = formatPaceZoneRow(row, units)
                     ZoneTableRow(
                         zone = stringResource(R.string.watch_zone_label, row.zone),
@@ -364,7 +368,7 @@ private fun ZoneTableFrame(rows: @Composable () -> Unit) {
                 modifier = Modifier.weight(RANGE_COL_WEIGHT)
             )
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         rows()
     }
 }
