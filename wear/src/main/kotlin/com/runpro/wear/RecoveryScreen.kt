@@ -1,10 +1,12 @@
 package com.runpro.wear
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,49 +107,54 @@ private fun RecoveryBody(
     if (state.restoring && progress != null) RestoreRing(progress)
     // Below the progress ring's arc when it is drawn (#250).
     val top = if (progress != null) 20.dp else 12.dp
-    Column(
-        Modifier.fillMaxSize().padding(top = top).testTag("run-recovery"),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (state.interrupted) {
-            Text(
-                stringResource(R.string.recovery_title),
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center
-            )
-        }
-        when {
-            state.pending -> PendingChoice(
-                canResume = state.canResume,
-                resume = resume,
-                save = save,
-                discard = onDiscard,
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screenSide = if (maxWidth < maxHeight) maxWidth else maxHeight
+        Column(
+            Modifier.fillMaxSize().padding(top = top, bottom = 12.dp).testTag("run-recovery"),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (state.interrupted) {
+                Text(
+                    stringResource(R.string.recovery_title),
+                    modifier = Modifier.widthIn(max = roundChordWidth(screenSide, top)),
+                    style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
+                )
+            }
+            when {
+                state.pending -> PendingChoice(
+                    canResume = state.canResume,
+                    resume = resume,
+                    save = save,
+                    discard = onDiscard,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
 
-            state.restoring && state.problem == null -> Restoring(state, cancel)
+                state.restoring && state.problem == null -> Restoring(state, cancel)
 
-            state.discarding -> Text(
-                stringResource(R.string.recovery_discarding),
-                Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall
-            )
+                state.discarding -> Text(
+                    stringResource(R.string.recovery_discarding),
+                    Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall
+                )
 
-            state.problem != null -> ProblemChoice(
-                hasCandidate = state.hasCandidate,
-                retry = retry,
-                discard = onDiscard,
-                dismiss = dismissProblem,
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            )
+                state.problem != null -> ProblemChoice(
+                    hasCandidate = state.hasCandidate,
+                    retry = retry,
+                    discard = onDiscard,
+                    dismiss = dismissProblem,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
 
-            !state.checking || noticeDue -> Text(
-                stringResource(R.string.recovery_checking),
-                Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall
-            )
+                !state.checking || noticeDue -> Text(
+                    stringResource(R.string.recovery_checking),
+                    Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
     }
 }

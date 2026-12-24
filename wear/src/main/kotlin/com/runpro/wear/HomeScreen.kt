@@ -50,7 +50,6 @@ import com.runpro.core.model.workout.StructuredWorkout
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.wear.theme.RunProSpacing
 import com.runpro.wear.theme.RunProTheme
-import kotlin.math.sqrt
 
 /**
  * Home, or one of its lists: the workout library and a workout preview (#153), and the setup checks
@@ -173,7 +172,8 @@ internal fun HomeScreen(
             val screenSide = if (maxWidth < maxHeight) maxWidth else maxHeight
             val pillMaxWidth = roundChordWidth(
                 screenSide = screenSide,
-                topInset = FINALIZING_TOP_INSET.dp
+                edgeInset = FINALIZING_TOP_INSET.dp,
+                margin = FINALIZING_CHORD_MARGIN.dp
             )
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -324,14 +324,6 @@ private fun HomeFinalizingPill(
             )
         )
     }
-}
-
-/** Maximum chord width at [topInset] below the top of a round screen of diameter [screenSide]. */
-private fun roundChordWidth(screenSide: Dp, topInset: Dp): Dp {
-    val radius = screenSide.value / 2f
-    val dy = (radius - topInset.value).coerceAtLeast(0f)
-    val chord = 2f * sqrt((radius * radius - dy * dy).coerceAtLeast(0f))
-    return (chord - FINALIZING_CHORD_MARGIN).coerceAtLeast(0f).dp
 }
 
 @Composable

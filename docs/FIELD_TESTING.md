@@ -548,10 +548,13 @@ Treadmill with a distance display; ideally its own accuracy checked once (belt l
 trace on.
 
 1. **Settings → Indoor calibration** shows **×1.000**. Run 2 km indoor without footpod at a steady speed, Stop.
-   The post-stop choice shows **Save**, **Calibrate & save** and **Discard**. Tap **Calibrate & save**: the
+   The post-stop choice shows **Save**, **Calibrate & save** and **Discard**. In Italian, check that
+   **Salvare questa corsa?** fits inside the top circle edge, and that **Calibra e salva** is fully readable
+   in its distinct blue/info-coloured wedge (#300). Tap **Calibrate & save**: the
    picker starts at RunPro's distance; set the treadmill's with the crown and − / + (0.01 steps). Push it more
    than 20 % away once to see the warning, then set the real value and **Save**. The summary shows the
-   treadmill's distance.
+   treadmill's distance. Check the picker title, warning, Cancel/Save buttons and summary's **Done**
+   (**Fatto**) button remain fully visible inside the circle, including the bottom edge.
 2. On the phone the FIT session, laps and Strava show the treadmill's distance. **Settings → Indoor
    calibration** now shows the new factor (treadmill ÷ RunPro, e.g. ×1.042).
 3. Run another 2 km at a different speed: compare RunPro's live distance with the treadmill (it should now be

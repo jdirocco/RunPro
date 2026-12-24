@@ -280,7 +280,11 @@ private fun RadialLabelText(
         Text(
             label,
             modifier = if (compactLabels) {
-                val width = if (count > 2) MENU_SMALL_LABEL_WIDTH else MENU_LABEL_WIDTH
+                val width = when {
+                    count > THREE_WEDGES -> MENU_SMALL_LABEL_WIDTH
+                    count == THREE_WEDGES -> MENU_THREE_LABEL_WIDTH
+                    else -> MENU_LABEL_WIDTH
+                }
                 Modifier.widthIn(max = width.dp)
             } else {
                 Modifier
@@ -355,7 +359,9 @@ private const val RING_FONT_STEP_SP = 0.5f
 private const val MIN_TOUCH = 48
 
 private const val MENU_LABEL_WIDTH = 104
+private const val MENU_THREE_LABEL_WIDTH = 68
 private const val MENU_SMALL_LABEL_WIDTH = 48
+private const val THREE_WEDGES = 3
 private const val MENU_LABEL_REACH = 0.6f
 
 private const val MENU_SINGLE_MAX_LINES = 8

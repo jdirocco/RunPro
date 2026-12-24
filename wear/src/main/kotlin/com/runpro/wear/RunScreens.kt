@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -249,108 +250,149 @@ internal fun RunScreen(
 @Composable
 internal fun ConfirmStopScreen(stop: () -> Unit, keepRunning: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier.fillMaxSize().padding(top = SCREEN_TOP.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.stop_question),
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.onBackground
-        )
-        RadialButtons(
-            actions = listOf(
-                RadialAction(
-                    label = stringResource(R.string.stop_keep_running),
-                    iconRes = R.drawable.ic_play,
-                    containerColor = colors.primary,
-                    contentColor = colors.onPrimary,
-                    tag = "confirm-keep-running",
-                    onClick = keepRunning
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screenSide = if (maxWidth < maxHeight) maxWidth else maxHeight
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = ROUND_TOP.dp, bottom = ROUND_BOTTOM.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(R.string.stop_question),
+                modifier = Modifier.widthIn(max = roundChordWidth(screenSide, ROUND_TOP.dp)),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onBackground,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            RadialButtons(
+                actions = listOf(
+                    RadialAction(
+                        label = stringResource(R.string.stop_keep_running),
+                        iconRes = R.drawable.ic_play,
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary,
+                        tag = "confirm-keep-running",
+                        onClick = keepRunning
+                    ),
+                    RadialAction(
+                        label = stringResource(R.string.stop_confirm),
+                        iconRes = R.drawable.ic_stop,
+                        containerColor = colors.error,
+                        contentColor = colors.onError,
+                        tag = "confirm-stop-save",
+                        onClick = stop
+                    )
                 ),
-                RadialAction(
-                    label = stringResource(R.string.stop_confirm),
-                    iconRes = R.drawable.ic_stop,
-                    containerColor = colors.error,
-                    contentColor = colors.onError,
-                    tag = "confirm-stop-save",
-                    onClick = stop
-                )
-            ),
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(RunProSpacing.xs)
-        )
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(RunProSpacing.xs)
+            )
+        }
     }
 }
 
 @Composable
+@Suppress("LongMethod")
 internal fun SummaryScreen(
     state: RunState,
     battery: BatteryUse? = null,
     done: () -> Unit,
     notice: String? = null
 ) {
-    val totals = state.totals
     val units = state.workoutSettings.runSettings.units
-    val imperial = units == DisplayUnits.IMPERIAL
-    Column(
-        modifier = Modifier.fillMaxSize().padding(
-            horizontal = SCREEN_SIDE.dp,
-            vertical = SCREEN_TOP.dp
-        ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(RunProSpacing.xs, Alignment.CenterVertically)
-    ) {
-        Text(
-            stringResource(R.string.summary_title),
-            style = MaterialTheme.typography.labelMedium,
-            color = RunProTheme.palette.labelMuted
-        )
-        summaryStopReason(state)?.let { reasonRes ->
-            ResourceBanner(stringResource(reasonRes), critical = true, compact = true)
-        }
-        Text(
-            clock(totals.timer),
-            style = MaterialTheme.typography.displayMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            SummaryMetric(
-                displayDistance(totals.distance, units.distance),
-                stringResource(if (imperial) R.string.unit_mi else R.string.unit_km),
-                Modifier.weight(1f)
-            )
-            val paceUnit =
-                if (imperial) R.string.summary_average_pace_mi else R.string.summary_average_pace
-            SummaryMetric(
-                pace(totals.averagePace, units.distance),
-                stringResource(paceUnit),
-                Modifier.weight(1f)
-            )
-        }
-        SummaryMetric(
-            heartRate(totals.averageHeartRate),
-            stringResource(R.string.summary_average_hr)
-        )
-        if (state.laps.size > 1) {
-            Notice(pluralStringResource(R.plurals.summary_laps, state.laps.size, state.laps.size))
-        }
-        battery?.let { use -> Notice(batteryText(use)) }
-        notice?.let { Notice(it) }
-        SummarySaveStatus(state)
-        CompactButton(
-            stringResource(R.string.summary_done),
-            Modifier.fillMaxWidth(),
-            onClick = done
-        )
-    }
-}
-
-private fun summaryStopReason(state: RunState): Int? =
-    when ((state.run?.events?.lastOrNull() as? RunEvent.Stopped)?.reason) {
+    val stopReason = when ((state.run?.events?.lastOrNull() as? RunEvent.Stopped)?.reason) {
         StopReason.LOW_BATTERY -> R.string.resource_stopped_battery
         StopReason.STORAGE_FULL -> R.string.resource_stopped_storage
         else -> null
     }
+    val lapsText = state.laps.size.takeIf { it > 1 }?.let {
+        pluralStringResource(R.plurals.summary_laps, it, it)
+    }
+    val metaLine = listOfNotNull(lapsText, battery?.let { batteryText(it) })
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(" · ")
+    val notices = listOfNotNull(metaLine, notice)
+    val extraCount = notices.size + if (stopReason != null) 1 else 0
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screenSide = if (maxWidth < maxHeight) maxWidth else maxHeight
+        val compact = maxHeight <= SUMMARY_COMPACT_MAX_HEIGHT.dp || extraCount >= 2
+        val buttonHeight =
+            if (compact) SUMMARY_COMPACT_BUTTON_HEIGHT.dp else SUMMARY_BUTTON_HEIGHT.dp
+        val timerStyle = if (compact) {
+            MaterialTheme.typography.titleMedium
+        } else {
+            MaterialTheme.typography.displayMedium
+        }
+        val gap = if (compact) SUMMARY_COMPACT_GAP.dp else RunProSpacing.xs
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = SUMMARY_SIDE.dp, vertical = SUMMARY_VERTICAL.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)
+        ) {
+            Text(
+                stringResource(R.string.summary_title),
+                modifier = Modifier.widthIn(max = roundChordWidth(screenSide, SUMMARY_VERTICAL.dp)),
+                style = MaterialTheme.typography.labelMedium,
+                color = RunProTheme.palette.labelMuted,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Column(
+                modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)
+            ) {
+                stopReason?.let {
+                    ResourceBanner(stringResource(it), critical = true, dense = compact)
+                }
+                Text(clock(state.totals.timer), style = timerStyle)
+                SummaryMetricsRow(state, units)
+                notices.forEach { Notice(it, maxLines = 1) }
+                SummarySaveStatus(state)
+            }
+            CompactButton(
+                stringResource(R.string.summary_done),
+                modifier = Modifier
+                    .widthIn(max = roundChordWidth(screenSide, SUMMARY_VERTICAL.dp))
+                    .testTag("summary-done"),
+                height = buttonHeight,
+                onClick = done
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryMetricsRow(state: RunState, units: DisplayUnits) {
+    val totals = state.totals
+    val imperial = units == DisplayUnits.IMPERIAL
+    val paceUnit = if (imperial) {
+        R.string.summary_average_pace_mi
+    } else {
+        R.string.summary_average_pace
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        SummaryMetric(
+            displayDistance(totals.distance, units.distance),
+            stringResource(if (imperial) R.string.unit_mi else R.string.unit_km),
+            Modifier.weight(1f)
+        )
+        SummaryMetric(
+            pace(totals.averagePace, units.distance),
+            stringResource(paceUnit),
+            Modifier.weight(1f)
+        )
+        SummaryMetric(
+            heartRate(totals.averageHeartRate),
+            stringResource(R.string.summary_average_hr),
+            Modifier.weight(1f)
+        )
+    }
+}
 
 @Composable
 private fun SummarySaveStatus(state: RunState) {
@@ -414,6 +456,14 @@ internal fun Notice(text: String, maxLines: Int = Int.MAX_VALUE) {
 
 private const val SCREEN_SIDE = 18
 private const val SCREEN_TOP = 8
+private const val ROUND_TOP = 14
+private const val ROUND_BOTTOM = 6
+private const val SUMMARY_SIDE = 14
+private const val SUMMARY_VERTICAL = 12
+private const val SUMMARY_COMPACT_MAX_HEIGHT = 210
+private const val SUMMARY_COMPACT_GAP = 1
+private const val SUMMARY_BUTTON_HEIGHT = 36
+private const val SUMMARY_COMPACT_BUTTON_HEIGHT = 30
 private const val WARMUP_COMPACT_MAX_HEIGHT = 210
 private const val WARMUP_COMPACT_SIDE = 16
 private const val WARMUP_COMPACT_TOP = 4

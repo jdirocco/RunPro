@@ -1,0 +1,22 @@
+{
+  "kind": "ui-reproduction",
+  "issue": 300,
+  "source": "Issue #300 describes field photos from the Galaxy Watch 5 Pro (SM-R920) on 2026-12-24. No sensor trace or original photos are stored here. The test states below are synthetic reproductions, not measured workout data.",
+  "locale": "it",
+  "reportedFailures": [
+    "SaveOrDiscardScreen: Salvare questa corsa? clipped at the upper circle edge",
+    "SummaryScreen: Fatto clipped at the bottom circle edge, leaving only to visible",
+    "Indoor calibration: Calibra e salva difficult to see with a 48 dp label limit and secondaryContainer colors"
+  ],
+  "regressionQualifiers": ["it-w192dp-h192dp", "it-w225dp-h225dp"],
+  "syntheticStates": {
+    "stoppedRunSeconds": 3009,
+    "indoorCalibrationDistanceMeters": 5000,
+    "busySummaryDistanceMeters": 8600,
+    "busySummaryStopReason": "LOW_BATTERY",
+    "busySummaryLapCount": 2,
+    "busySummaryBatteryPercent": [94, 82],
+    "calibrationWarning": "Rotary input increases the target by 150 hundredths of a kilometer"
+  },
+  "test": "RoundDisplayLayoutTest checks header and action corner bounds inside the circular display at both sizes, including two/three-wedge choices, minimal/busy summaries, calibration with a warning and pending recovery."
+}
