@@ -603,7 +603,8 @@ batteria è in riserva, la registrazione IMU si ferma e la corsa continua normal
 consuma batteria in più: disattivala se non ti servono i dati di movimento.
 
 All'inizio di ogni corsa il log dei sensori riceve una riga `battery setup: ...` con schermo acceso o always-on,
-modalità IMU, corsa all'aperto o al chiuso, numero di sensori associati e tipo di build (#270): serve a
+modalità IMU, corsa all'aperto o al chiuso, numero di sensori associati e tipo di build (#270), e registra
+eventuali cambi di **Tieni schermo acceso** durante la corsa (`keep screen on: ...`, #301): serve a
 spiegare il consumo riportato dalla riga `battery ... %/h` alla fine.
 
 Per copiare i file sul Mac e controllarli (frequenza, buchi) serve la build di debug
