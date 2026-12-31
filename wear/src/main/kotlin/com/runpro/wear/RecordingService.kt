@@ -193,6 +193,10 @@ class RecordingService : Service() {
             }
         }
         internal fun dismissRecoveryProblem() = this@RecordingService.recovery.dismissProblem()
+
+        /** Logs a mid-run Keep screen on toggle to the sensor log (#301) without touching the run. */
+        internal fun keepScreenOnChanged(from: Boolean, to: Boolean) =
+            this@RecordingService.sensorLog.keepScreenOn(from, to)
         val exercise: StateFlow<ExerciseStatus> get() = this@RecordingService.exercise.status
         val imu: StateFlow<ImuStatus> get() = this@RecordingService.imu.status
         val location: StateFlow<LocationStatus> get() = this@RecordingService.location.status

@@ -416,6 +416,22 @@ class AlwaysOnTest {
             await("stopped") { service.binder().state.value.phase == RunPhase.STOPPED }
             compose.waitForIdle()
             scenario.onActivity { assertFalse(hasKeepScreenOn(it)) }
+
+            val log = WatchStorage.sensorLog(app)
+            val transitions = listOf(
+                "keep screen on: false -> true",
+                "keep screen on: true -> false",
+                "keep screen on: false -> true"
+            )
+            await("keep screen on toggles logged") {
+                val logged = log.listFiles().orEmpty().sortedBy { it.name }
+                    .flatMap { it.readLines() }
+                    .mapNotNull { line ->
+                        val index = line.indexOf("keep screen on:")
+                        if (index >= 0) line.substring(index) else null
+                    }
+                logged == transitions
+            }
         }
     }
 

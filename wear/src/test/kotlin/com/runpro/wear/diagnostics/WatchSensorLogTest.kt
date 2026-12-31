@@ -41,6 +41,25 @@ class WatchSensorLogTest {
     }
 
     @Test
+    fun `keep screen on transitions are logged and unchanged values are ignored`() {
+        val directory = File(temporary.root, "sensor-log-screen")
+        WatchSensorLog(directory, wallClock = { WALL + 10_000 }, elapsed = { 10_000 }).use { log ->
+            log.keepScreenOn(from = true, to = true)
+            log.keepScreenOn(from = true, to = false)
+            log.keepScreenOn(from = false, to = false)
+            log.keepScreenOn(from = false, to = true)
+        }
+        val lines = awaitLines(directory, 2)
+        assertEquals(
+            listOf(
+                "2023-11-14T22:13:30.000Z +10.000 keep screen on: true -> false",
+                "2023-11-14T22:13:30.000Z +10.000 keep screen on: false -> true"
+            ),
+            lines
+        )
+    }
+
+    @Test
     fun `a log that cannot be written stays silent and never throws to its callers`() {
         val file = temporary.newFile("not-a-directory")
         WatchSensorLog(file).use { log ->

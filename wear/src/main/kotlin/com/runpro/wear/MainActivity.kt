@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
     private var discardRecovery: () -> Unit = {}
     private var retryRecovery: () -> Unit = {}
     private var dismissRecoveryProblem: () -> Unit = {}
+    private var keepScreenOnChanged: (Boolean, Boolean) -> Unit = { _, _ -> }
     private var bound = false
     private var bindingRegistered = false
     private var started = false
@@ -147,6 +148,7 @@ class MainActivity : ComponentActivity() {
                 discardRecovery = it::discardRecovery
                 retryRecovery = it::retryRecovery
                 dismissRecoveryProblem = it::dismissRecoveryProblem
+                keepScreenOnChanged = it::keepScreenOnChanged
                 bound = true
                 pendingAmbient?.let { details ->
                     pendingAmbient = null
@@ -170,6 +172,7 @@ class MainActivity : ComponentActivity() {
             discardRecovery = {}
             retryRecovery = {}
             dismissRecoveryProblem = {}
+            keepScreenOnChanged = { _, _ -> }
             bound = false
         }
     }
@@ -516,13 +519,17 @@ class MainActivity : ComponentActivity() {
     /**
      * The run controls' toggle (#251): saved as the setting and applied to the window at once. Display only:
      * no command is sent, so the run, its journal and its copy of the settings stay unchanged (R1, R2, R6).
+     * Logs the transition to the sensor log (#301) so battery logs reflect mid-run changes.
      */
     private fun toggleKeepScreenOn() {
         val runSettings = workoutSettings.runSettings
+        val previous = runSettings.keepScreenOn
+        val next = !previous
         workoutSettings = workoutSettings.copy(
-            runSettings = runSettings.copy(keepScreenOn = !runSettings.keepScreenOn)
+            runSettings = runSettings.copy(keepScreenOn = next)
         )
         WorkoutPreferences.save(this, workoutSettings)
+        keepScreenOnChanged(previous, next)
     }
 
     /** The workout of the next run; the service copies the saved settings into the run at the start. */

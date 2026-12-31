@@ -46,6 +46,11 @@ internal class WatchSensorLog(
     /** A line from RunPro itself (phase changes, source hand-overs). */
     fun note(message: String) = enqueue(wallClock(), elapsed(), message)
 
+    /** A mid-run Keep screen on toggle (#301), so battery logs reflect screen-on changes. */
+    fun keepScreenOn(from: Boolean, to: Boolean) {
+        if (from != to) note("keep screen on: $from -> $to")
+    }
+
     /** Query, append and persist the cursor on this worker, never on the service/recording thread. */
     fun previousProcessExits(context: Context) {
         val app = context.applicationContext
