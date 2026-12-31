@@ -4,6 +4,7 @@ import com.runpro.core.model.HeartRate
 import com.runpro.core.model.Metric
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.SensorEvent
+import com.runpro.core.model.SourceId
 import com.runpro.core.model.SwitchReason
 import com.runpro.core.recording.TestTime.at
 import kotlin.test.Test
@@ -172,6 +173,65 @@ class SourceArbitrationTest {
         assertEquals(WATCH, machine.state.activeSources[Metric.HEART_RATE])
         assertFalse(machine.handle(hr(6, 155, STRAP)))
         assertEquals(HeartRate(100), machine.state.current.heartRate)
+    }
+
+    @Test
+    fun `a batching watch without a backup stays the active source between batches (#302)`() {
+        val machine = runningMachine()
+        machine.feed(speed(0, 3.0))
+        for (delivery in 20..200 step 20) {
+            (delivery - 19..delivery).forEach { second ->
+                machine.feed(tick(second))
+                assertEquals(WATCH, machine.state.activeSources[Metric.SPEED], "at $second s")
+            }
+            // Only a fresh reading is shown: the value still clears at the stale timeout.
+            assertNull(machine.state.current.speed)
+            (delivery - 19..delivery).forEach { assertTrue(machine.handle(speed(it, 3.0))) }
+            assertEquals(3.0, machine.state.current.speed?.metersPerSecond)
+        }
+        assertEquals(1, machine.switches().size)
+    }
+
+    @Test
+    fun `a silent watch leaves the active sources after the batch window (#302)`() {
+        val machine = runningMachine()
+        machine.feed(speed(0, 3.0), tick(29))
+        assertEquals(WATCH, machine.state.activeSources[Metric.SPEED])
+        machine.feed(tick(30))
+        assertNull(machine.state.activeSources[Metric.SPEED])
+        machine.feed(speed(31, 3.0))
+        assertEquals(WATCH, machine.state.activeSources[Metric.SPEED])
+    }
+
+    @Test
+    fun `a silent BLE sensor without a backup still leaves at the stale timeout (#302)`() {
+        val machine = runningMachine()
+        machine.feed(hr(0, 150, STRAP), speed(0, 3.0, FOOTPOD), tick(4))
+        assertEquals(
+            mapOf(Metric.HEART_RATE to STRAP, Metric.SPEED to FOOTPOD),
+            machine.state.activeSources
+        )
+        machine.feed(tick(5))
+        assertEquals(emptyMap(), machine.state.activeSources)
+    }
+
+    @Test
+    fun `a backup still replaces a batching watch at the stale timeout (#302)`() {
+        val machine = runningMachine()
+        machine.feed(speed(0, 3.0), speed(4, 3.1, SourceId.FUSED_LOCATION), tick(5))
+        assertEquals(SourceId.FUSED_LOCATION, machine.state.activeSources[Metric.SPEED])
+        assertEquals(SwitchReason.STALE, machine.switches().last().reason)
+    }
+
+    @Test
+    fun `a reported loss or lost contact ends the batch window at once (#302)`() {
+        val machine = runningMachine()
+        machine.feed(speed(0, 3.0), hr(0, 100), tick(6))
+        assertEquals(setOf(Metric.SPEED, Metric.HEART_RATE), machine.state.activeSources.keys)
+        machine.handle(EngineInput.SensorReceived(SensorEvent.GpsLost(at(7), WATCH)))
+        assertEquals(setOf(Metric.HEART_RATE), machine.state.activeSources.keys)
+        machine.handle(hr(8, 0))
+        assertEquals(emptyMap(), machine.state.activeSources)
     }
 
     private fun RecordingStateMachine.switches() =

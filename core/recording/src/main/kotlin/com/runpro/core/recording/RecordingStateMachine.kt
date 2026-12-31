@@ -386,7 +386,7 @@ class RecordingStateMachine(
         arbitrate(time)
         when (event) {
             is SensorEvent.GpsLost ->
-                if (Metric.LOCATION !in gate.activeSources) alerts.onGpsLost(time, emit)
+                if (!gate.isLive(Metric.LOCATION)) alerts.onGpsLost(time, emit)
 
             is SensorEvent.GpsAcquired -> alerts.onGpsAcquired(time, emit)
 
@@ -410,7 +410,7 @@ class RecordingStateMachine(
             alerts.onArbitration(
                 time,
                 decisions,
-                gate.activeSources,
+                gate.liveSources,
                 emit = phase == RunPhase.RUNNING
             )
         }
@@ -447,7 +447,7 @@ class RecordingStateMachine(
 
             // As live: a lost fix counts only when no source holds LOCATION, not a backup's (#207).
             is SensorEvent.GpsLost ->
-                if (Metric.LOCATION !in gate.activeSources) {
+                if (!gate.isLive(Metric.LOCATION)) {
                     alerts.onGpsLost(event.time, emit = false)
                 }
 

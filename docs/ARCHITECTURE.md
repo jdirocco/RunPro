@@ -87,8 +87,10 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   `RunSettings.sourcePriorities` (`SourcePriorities`, #18, ADR 0027) lets the runner choose external-first
   or watch-first per metric (HR, cadence, distance, speed) before Start, snapshotted in the journal for
   same-boot recovery. With no
-  other eligible source a stale source keeps its metric while *silent*: the value and icon clear, no
+  other eligible source a stale source keeps its metric while *silent*: the value clears, no
   switch is recorded, and its late batches (Health Services with the screen off) still count (ADR 0016).
+  A silent source also leaves `RunState.activeSources` (icon, `active sources:` log lines), at once for BLE and
+  30 s after its last reading for Health Services, so 15–20 s batches do not flap it (ADR 0046).
   When a backup takes over after the timeout, the switch is dated when the old source fell silent and the
   backup's samples of that window count; they are journaled after the switch (ADR 0024).
   The journal stores decisions before admitted samples; recovery/export replay them exactly. Elevation

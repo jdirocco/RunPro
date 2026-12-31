@@ -58,6 +58,23 @@ class StatePublicationTest {
     }
 
     @Test
+    fun `a value that returns with a late batch is published at once (#302)`() {
+        val engine = engine(coalesce = true)
+        engine.step(prepare(0))
+        engine.step(start(0))
+        engine.step(speed(0, 3.0))
+        engine.step(tick(10))
+        assertEquals(null, published.last().current.speed)
+        val before = published.size
+
+        engine.step(speed(10, 3.0))
+
+        assertEquals(before + 1, published.size)
+        assertEquals(3.0, published.last().current.speed?.metersPerSecond)
+        engine.close()
+    }
+
+    @Test
     fun `a lap reached by a sample is published at once`() {
         val engine = engine(coalesce = true)
         engine.step(prepare(0))
