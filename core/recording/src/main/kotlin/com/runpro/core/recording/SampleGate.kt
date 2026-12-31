@@ -10,6 +10,7 @@ import com.runpro.core.model.SwitchReason
 import com.runpro.core.model.Timestamp
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The decisions of one arbitration: switches to record, metrics whose only source fell silent, and per switched
@@ -26,8 +27,10 @@ internal data class Arbitration(
  * Per-metric arbitration. Only measurement timestamps establish liveness, never connection reports.
  *
  * When the active source goes stale and no other source can take over, the source keeps the metric but is
- * marked silent: it is not shown as active and no switch is recorded. A platform source that batches its
+ * marked silent: its value is not shown and no switch is recorded. A platform source that batches its
  * data (Health Services with the screen off, #108) then delivers the gap late and every sample still counts.
+ * Health Services also stays in [activeSources] for [BATCH_WINDOW] after its last reading, so batches do not
+ * make it drop and return (#302, ADR 0046); any other silent source leaves [activeSources] at once.
  *
  * When a backup takes over a stale source, the switch is dated at the backup's first held sample after the
  * metric's last admitted one, and those held samples count (#145, ADR 0024): the stale window is not lost.
@@ -39,11 +42,17 @@ internal class SampleGate(internal var policy: SourcePolicy) {
     private val admittedTimes = mutableMapOf<Metric, Timestamp>()
     private val switchedAt = mutableMapOf<Metric, Timestamp>()
     private val silent = mutableSetOf<Metric>()
+
+    /** The [silent] metrics whose source is probably only between two batches. */
+    private val batching = mutableSetOf<Metric>()
     private val held = mutableMapOf<Metric, ArrayDeque<Sample>>()
 
-    val activeSources: Map<Metric, SourceId> get() = sources.mapNotNull { (metric, source) ->
-        source?.takeIf { metric !in silent }?.let { metric to it }
-    }.toMap()
+    /** The sources to report: the live ones and those between two batches. */
+    val activeSources: Map<Metric, SourceId>
+        get() = sources.held().filterKeys { it !in silent || it in batching }
+
+    /** The active sources that are not silent. */
+    val liveSources: Map<Metric, SourceId> get() = sources.held().filterKeys { it !in silent }
 
     /** True when [metric] has an active source that is not silent. */
     fun isLive(metric: Metric): Boolean = sources[metric] != null && metric !in silent
@@ -120,12 +129,22 @@ internal class SampleGate(internal var policy: SourcePolicy) {
             )?.source
             when {
                 // Nothing can take over: the silent source keeps the metric, so its late data counts.
-                to == null && from != null -> if (silent.add(metric)) {
-                    silenced += metric
-                    silencedSources += from
+                to == null && from != null -> {
+                    if (silent.add(metric)) {
+                        silenced += metric
+                        silencedSources += from
+                    }
+                    if (betweenBatches(metric, from, time)) {
+                        batching += metric
+                    } else {
+                        batching -= metric
+                    }
                 }
 
-                from == to -> silent.remove(metric)
+                from == to -> {
+                    silent.remove(metric)
+                    batching.remove(metric)
+                }
 
                 else -> {
                     val stale = from != null && candidates.none { it.source == from }
@@ -138,6 +157,11 @@ internal class SampleGate(internal var policy: SourcePolicy) {
         }
         return Arbitration(switches, silenced, silencedSources, backfill)
     }
+
+    /** A reported loss (GPS lost, no skin contact) removes the reading, so it ends the window at once. */
+    private fun betweenBatches(metric: Metric, source: SourceId, time: Timestamp): Boolean =
+        source == SourceId.HEALTH_SERVICES &&
+            readings[metric to source]?.let { time.elapsedSince(it.time) < BATCH_WINDOW } == true
 
     /**
      * A takeover is dated when the old source fell silent, so a later backfill of another metric is not pushed
@@ -199,12 +223,16 @@ internal class SampleGate(internal var policy: SourcePolicy) {
         sources[event.metric] = event.to
         switchedAt[event.metric] = event.time
         silent.remove(event.metric)
+        batching.remove(event.metric)
         held.remove(event.metric)
     }
 
     private companion object {
         /** Metrics whose samples stand alone; distance and elevation are bridged by their trackers. */
         val BACKFILL_METRICS = Metric.entries.toSet() - setOf(Metric.DISTANCE, Metric.ELEVATION)
+
+        /** Longer than the 15-20 s between Health Services deliveries with the screen off (#302). */
+        val BATCH_WINDOW = 30.seconds
 
         /** At 1 Hz this is well over the longest window (2 × 15 s for location). */
         const val MAX_HELD = 64
@@ -224,3 +252,7 @@ internal class SampleGate(internal var policy: SourcePolicy) {
         }
     }
 }
+
+/** The metrics that have a source, silent or not. */
+private fun Map<Metric, SourceId?>.held(): Map<Metric, SourceId> =
+    mapNotNull { (metric, source) -> source?.let { metric to it } }.toMap()

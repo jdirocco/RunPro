@@ -123,10 +123,10 @@ internal class AlertMonitor(private var settings: AlertSettings = AlertSettings(
     fun onArbitration(
         time: Timestamp,
         decisions: Arbitration,
-        activeSources: Map<Metric, SourceId>,
+        liveSources: Map<Metric, SourceId>,
         emit: Boolean
     ) {
-        val activeBle = activeSources.values.filterTo(mutableSetOf()) { it.isBle }
+        val activeBle = liveSources.values.filterTo(mutableSetOf()) { it.isBle }
         activeBle.forEach { onBleActive(it, time, emit) }
         val staleBle = decisions.switches
             .filter { it.reason == SwitchReason.STALE }
@@ -136,7 +136,7 @@ internal class AlertMonitor(private var settings: AlertSettings = AlertSettings(
         staleBle.distinct().forEach { source ->
             if (source !in activeBle) onBleLost(source, time, emit)
         }
-        if (Metric.LOCATION in activeSources) {
+        if (Metric.LOCATION in liveSources) {
             onGpsAcquired(time, emit)
         } else if (Metric.LOCATION in decisions.silenced) {
             onGpsLost(time, emit)

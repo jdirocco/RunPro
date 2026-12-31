@@ -78,7 +78,7 @@ Cooldown
     private val WATCH = SourceId.HEALTH_SERVICES
 
     /** 2025-11-25 10:00 UTC, one hour after the watch booted. */
-    private val START =
+    internal val START =
         Timestamp(elapsedRealtimeNanos = 3_600_000_000_000, wallClockMillis = 1_764_064_800_000)
 
     /** File name to generator, in a stable order. */
@@ -87,7 +87,8 @@ Cooldown
         INTERVALS to ::intervals,
         STRAP_DROPOUT to ::strapDropout,
         SCREEN_OFF to ::screenOff,
-        STRUCTURED to ::structured
+        STRUCTURED to ::structured,
+        IndoorBatchTrace.FILE to IndoorBatchTrace::generate
     )
 
     /**

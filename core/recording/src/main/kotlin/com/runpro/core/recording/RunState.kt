@@ -50,6 +50,10 @@ data class RunState(
     val journalSaved: Boolean = false,
     /** Persistence failed; a stopped phase must not be presented as a successful save. */
     val journalFailed: Boolean = false,
+    /**
+     * The source that holds each metric. A Health Services source between two screen-off batches is still
+     * listed while its [current] value is already cleared (ADR 0046).
+     */
     val activeSources: Map<Metric, SourceId> = emptyMap(),
     val alerts: List<RunAlert> = emptyList(),
     /** Service-owned output state, reset for each run and deliberately not journaled (ADR 0035). */
@@ -113,6 +117,16 @@ data class CurrentValues(
     val power: Power? = null
 ) {
     val pace: Pace? get() = speed?.pace()
+
+    /** The metrics with a reading to show. */
+    internal val known: Set<Metric>
+        get() = setOfNotNull(
+            Metric.HEART_RATE.takeIf { heartRate != null },
+            Metric.CADENCE.takeIf { cadence != null },
+            Metric.SPEED.takeIf { speed != null },
+            Metric.ELEVATION.takeIf { elevation != null },
+            Metric.POWER.takeIf { power != null }
+        )
 
     internal fun cleared(metric: Metric): CurrentValues = when (metric) {
         Metric.HEART_RATE -> copy(heartRate = null)

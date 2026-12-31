@@ -3,6 +3,7 @@
 - Status: proposed (accepted when issue #108 is merged)
 - Date: 2026-11-28
 - Amends: ADR 0013 (source arbitration)
+- Amended by: ADR 0046 (a silent Health Services source stays in `activeSources` for 30 s)
 
 ## Context
 
