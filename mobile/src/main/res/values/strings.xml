@@ -89,6 +89,7 @@
     <string name="workouts_insert_cooldown">+ Cool-down</string>
     <string name="workouts_completions_all">All…</string>
     <string name="workouts_valid">Valid workout · ready to send</string>
+    <string name="workouts_checking">Checking workout…</string>
     <string name="workouts_error_line">Line %1$d: %2$s</string>
     <string name="workouts_preview_title">Preview</string>
     <string name="workouts_estimate_time">Time %1$s</string>

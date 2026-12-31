@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -81,6 +82,11 @@ class MainActivityTest {
             "name: Tempo\n- 20m Z2 HR",
             editor.config[SemanticsProperties.EditableText].text
         )
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(
+                "Valid workout · ready to send"
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Send to watch").assertIsEnabled()
         controller.destroy()
     }

@@ -96,6 +96,7 @@
     <string name="workouts_insert_cooldown">+ Defaticamento</string>
     <string name="workouts_completions_all">Tutti…</string>
     <string name="workouts_valid">Allenamento valido · pronto da inviare</string>
+    <string name="workouts_checking">Controllo allenamento…</string>
     <string name="workouts_error_line">Riga %1$d: %2$s</string>
     <string name="workouts_preview_title">Anteprima</string>
     <string name="workouts_estimate_time">Tempo %1$s</string>

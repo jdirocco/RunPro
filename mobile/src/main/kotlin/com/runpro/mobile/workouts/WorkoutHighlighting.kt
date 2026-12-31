@@ -94,8 +94,20 @@ internal class WorkoutHighlightTransformation(
     private val errorLines: Set<Int>,
     private val colors: SyntaxColors
 ) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText =
-        TransformedText(highlightWorkout(text.text, errorLines, colors), OffsetMapping.Identity)
+    private var cachedText: String? = null
+    private var cachedResult: TransformedText? = null
+
+    override fun filter(text: AnnotatedString): TransformedText {
+        if (cachedText == text.text) return checkNotNull(cachedResult)
+        return TransformedText(
+            highlightWorkout(text.text, errorLines, colors),
+            OffsetMapping.Identity
+        )
+            .also {
+                cachedText = text.text
+                cachedResult = it
+            }
+    }
 
     override fun equals(other: Any?): Boolean =
         other is WorkoutHighlightTransformation && other.errorLines == errorLines &&
