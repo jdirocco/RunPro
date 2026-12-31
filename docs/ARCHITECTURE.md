@@ -129,7 +129,7 @@ Decisions: ADR 0012.
 - `RawDataProtocol` (`/runpro/raw-data`), `RawDataServer` (watch `RawDataProviderService`) and
   `RawDataClient` (`:mobile` `PhoneRawDataDownloader` on `runpro-raw-download`) let the phone pull a
   run's native `.imu` or `.runpod.jsonl.gz` segments on demand with SHA-256 verification and publish
-  them via `MediaStore.Downloads` into `Download/RunPro/` from the run detail dialog (`RunHistoryActions`).
+  them via `MediaStore.Downloads` into `Download/RunPro/` from the run detail sheet (`RunHistoryActions`).
   Watch files, journals, and FIT sync are never modified. Decisions: ADR 0045.
 
 ## Replay traces (`:tools:replay`)
@@ -406,8 +406,10 @@ SHA-256, upload id and activity id so retries resume instead of duplicating. For
 `FitRunSummaryCache` caches date, workout name and session totals per file stamp in
 `files/strava/run-summaries.json`. HTTP goes through
 `StravaHttpTransport` (`HttpURLConnection` in production, fakes in tests). `:mobile` provides
-`StravaScreen` in the Runs tab (connect, opt-in auto upload, upload/retry pending runs, Italian-formatted
-run summaries with activity links). `MainActivity` owns the `runpro://<host>/oauth/callback` target.
+the Compose Runs tab: `RunsTabScreen` draws run cards, the run detail sheet and the *Services & Sync* sheet
+from the state holders `StravaScreen` (connect, opt-in auto upload, batch and single-run upload/retry,
+activity links), `HealthConnectScreen` (permissions, batch and single-run export) and `RunHistoryActions`
+(laps, download/share, raw data, multi-select delete). `MainActivity` owns the `runpro://<host>/oauth/callback` target.
 `StravaUploadRunner` provides one background thread that
 `FitReceiverService` calls after `FitInbox` has stored and acknowledged a run. Credentials come from
 git-ignored `local.properties` for a private owner-only build. Decisions: ADR 0015.

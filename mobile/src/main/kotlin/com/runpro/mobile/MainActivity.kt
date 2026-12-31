@@ -37,12 +37,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.sync.strava.StravaConfig
 import com.runpro.mobile.guide.GuideDialog
 import com.runpro.mobile.guide.TutorialDialog
+import com.runpro.mobile.runs.RunsTabScreen
 import com.runpro.mobile.strava.StravaScreen
 import com.runpro.mobile.theme.PhoneTheme
 import com.runpro.mobile.watch.WatchTabScreen
@@ -216,10 +216,7 @@ private fun PhoneActivityContent(
         )
     ) { contentModifier ->
         when (selectedTab) {
-            PhoneTab.RUNS -> AndroidView(
-                factory = { strava.view },
-                modifier = contentModifier
-            )
+            PhoneTab.RUNS -> RunsTabScreen(strava, contentModifier)
 
             PhoneTab.WORKOUTS -> WorkoutsTab(workouts, contentModifier)
 

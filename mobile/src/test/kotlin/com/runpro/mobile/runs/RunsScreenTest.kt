@@ -1,13 +1,27 @@
 package com.runpro.mobile.runs
 
-import android.app.AlertDialog
 import android.content.Context
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.LinearLayout
-import android.widget.TableLayout
-import android.widget.TextView
+import android.content.Intent
+import android.content.pm.ProviderInfo
+import android.os.Looper
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.FileProvider
 import com.garmin.fit.BufferEncoder
 import com.garmin.fit.DateTime
@@ -48,12 +62,13 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.util.Date
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -62,8 +77,10 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowContentResolver
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30, 34])
@@ -120,85 +137,103 @@ class RunsScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h1200dp")
     fun `history details show totals and lap table and share invokes Android chooser`() {
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        compose.waitForIdle()
+        val controller = launch()
         val activity = controller.get()
-        val rows = activity.findViewById<LinearLayout>(R.id.strava_runs)
-        assertEquals("new.fit", rows.getChildAt(0).findViewById<TextView>(R.id.run_file_name).text)
-        rows.getChildAt(0).findViewById<Button>(R.id.run_detail).performClick()
-        val dialog = ShadowAlertDialog.getLatestAlertDialog()
-        val laps = dialog.findViewById<TableLayout>(R.id.run_laps)
-        assertEquals(3, laps.childCount)
-        assertEquals(
-            "tnum",
-            (laps.getChildAt(1) as android.widget.TableRow).getChildAt(1).let {
-                (it as TextView).fontFeatureSettings
-            }
-        )
-        val provider = PhoneRunFilesTest.DownloadsProvider(
-            File(context.cacheDir, "ui-download.fit")
-        )
-        provider.attachInfo(
-            context,
-            android.content.pm.ProviderInfo().apply {
-                authority = "media"
-                exported = true
-            }
-        )
-        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("media", provider)
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
-        compose.waitForIdle()
-        assertArrayEquals(
-            File(FitReceiverService.runs(context), "new.fit").readBytes(),
-            provider.target.readBytes()
-        )
-        assertEquals(
-            activity.getString(R.string.runs_downloaded),
-            dialog.findViewById<TextView>(R.id.run_action_status).text
-        )
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
-        compose.waitForIdle()
-        val chooser = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
-        assertNotNull(activity.findViewById<TextView>(R.id.strava_message).text.toString(), chooser)
-        assertEquals(android.content.Intent.ACTION_CHOOSER, chooser.action)
-        dialog.dismiss()
+        compose.onNodeWithTag("run_card_new.fit").assertTextContains("2,00 km")
+        assertTrue(top("run_card_new.fit") < top("run_card_old.fit"))
+        openDetail("new.fit")
+        compose.onNodeWithTag("run_laps").onChildren().assertCountEquals(3)
+        compose.onNodeWithTag("run_laps").onChildren()[1].assertTextContains("1,00 km")
+        val provider = registerDownloads("ui-download.fit")
+
+        tapInSheet("run_download")
+        assertArrayEquals(runFile("new.fit").readBytes(), provider.target.readBytes())
+        assertStatus(activity.getString(R.string.runs_downloaded))
+
+        tapInSheet("run_share")
+        val chooser = shadowOf(activity).nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         controller.destroy()
     }
 
     @Test
     fun `confirmed selection deletes phone copies and prunes cache but cancel preserves files`() {
-        val keep = File(FitReceiverService.runs(context), "old.fit").readBytes()
+        val keep = runFile("old.fit").readBytes()
         writeFit("middle.fit", 1_800_050_000_000)
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        compose.waitForIdle()
-        val activity = controller.get()
-        activity.findViewById<Button>(R.id.runs_select).performClick()
-        val rows = activity.findViewById<LinearLayout>(R.id.strava_runs)
-        rows.getChildAt(0).findViewById<CheckBox>(R.id.run_selected).performClick()
-        rows.getChildAt(1).findViewById<CheckBox>(R.id.run_selected).performClick()
-        activity.findViewById<Button>(R.id.runs_delete).performClick()
-        ShadowAlertDialog.getLatestAlertDialog().getButton(
-            AlertDialog.BUTTON_NEGATIVE
-        ).performClick()
+        val controller = launch()
+        compose.onNodeWithTag("runs_select").performClick()
+        compose.onNodeWithTag("runs_delete").assertIsNotEnabled()
+        listOf("new.fit", "middle.fit", "old.fit").forEach { card(it).performClick() }
+        card("old.fit").assertIsOn().performClick().assertIsOff()
+        compose.onNodeWithTag("runs_delete").performClick()
+        compose.onNodeWithTag("runs_delete_cancel").performClick()
         compose.waitForIdle()
         assertEquals(3, FitReceiverService.runs(context).listFiles()!!.size)
-        rows.getChildAt(1).findViewById<CheckBox>(R.id.run_selected).performClick()
-        rows.getChildAt(1).findViewById<CheckBox>(R.id.run_selected).performClick()
-        activity.findViewById<Button>(R.id.runs_delete).performClick()
-        ShadowAlertDialog.getLatestAlertDialog().getButton(
-            AlertDialog.BUTTON_POSITIVE
-        ).performClick()
+
+        compose.onNodeWithTag("runs_delete").performClick()
+        compose.onNodeWithTag("runs_delete_confirm").performClick()
         compose.waitForIdle()
-        assertFalse(File(FitReceiverService.runs(context), "new.fit").exists())
-        assertArrayEquals(keep, File(FitReceiverService.runs(context), "old.fit").readBytes())
+        assertFalse(runFile("new.fit").exists())
+        assertFalse(runFile("middle.fit").exists())
+        assertArrayEquals(keep, runFile("old.fit").readBytes())
         val cache = File(StravaUploadRunner.stateDir(context), "run-summaries.json").readText()
         assertFalse(cache.contains("new.fit"))
         assertFalse(cache.contains("middle.fit"))
         assertTrue(cache.contains("old.fit"))
         controller.recreate()
         compose.waitForIdle()
-        assertEquals(1, controller.get().findViewById<LinearLayout>(R.id.strava_runs).childCount)
+        compose.onNodeWithTag("run_card_new.fit").assertDoesNotExist()
+        card("old.fit").assertExists()
+        controller.destroy()
+    }
+
+    @Test
+    fun `long press selects a run and back leaves selection without deleting`() {
+        val controller = launch()
+        card("new.fit").performTouchInput { longClick() }
+        card("new.fit").assertIsOn()
+        controller.get().onBackPressedDispatcher.onBackPressed()
+        compose.onNodeWithTag("runs_select").assertExists()
+        assertTrue(runFile("new.fit").exists())
+        controller.destroy()
+    }
+
+    @Test
+    fun `single run exports to Health Connect from its card and leaves the others pending`() {
+        val original = runFile("new.fit").readBytes()
+        val controller = launch()
+        inCard("card_health_new.fit").performClick()
+        compose.waitForIdle()
+        assertEquals(1, port.written)
+        assertMessage(R.string.runs_health_export_done)
+        card(
+            "new.fit"
+        ).assertTextContains(controller.get().getString(R.string.runs_health_exported))
+        compose.onNodeWithTag("card_health_new.fit").assertDoesNotExist()
+        inCard("card_health_old.fit").assertIsEnabled()
+        card("old.fit").assertTextContains(controller.get().getString(R.string.runs_health_pending))
+        assertArrayEquals(original, runFile("new.fit").readBytes())
+        controller.destroy()
+    }
+
+    @Test
+    fun `single run export in the detail reports missing permission and failure, then retries`() {
+        val controller = launch()
+        val activity = controller.get()
+        openDetail("new.fit")
+        port.outcome = HealthConnectPort.WriteOutcome.MissingPermissions(setOf("write"))
+        tapInSheet("detail_health_new.fit")
+        assertStatus(activity.getString(R.string.runs_health_export_permissions))
+        port.outcome = HealthConnectPort.WriteOutcome.Failed("busy")
+        tapInSheet("detail_health_new.fit")
+        assertStatus(activity.getString(R.string.runs_health_export_failed, "busy"))
+        port.outcome = HealthConnectPort.WriteOutcome.Written
+        tapInSheet("detail_health_new.fit")
+        assertStatus(activity.getString(R.string.runs_health_export_done))
+        assertEquals(1, port.written)
+        compose.onNodeWithTag("detail_health_new.fit").assertDoesNotExist()
         controller.destroy()
     }
 
@@ -206,27 +241,22 @@ class RunsScreenTest {
     fun `Health Connect badges and retry preserve FIT bytes`() {
         HealthConnectScreen.readPermissions = { emptySet() }
         port.outcome = HealthConnectPort.WriteOutcome.MissingPermissions(setOf("write"))
-        val original = File(FitReceiverService.runs(context), "new.fit").readBytes()
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        compose.waitForIdle()
+        val original = runFile("new.fit").readBytes()
+        val controller = launch()
         val activity = controller.get()
-        assertEquals(
-            activity.getString(R.string.health_connect_status_missing_permissions),
-            activity.findViewById<TextView>(R.id.health_connect_status).text
+        compose.onNodeWithTag("runs_services").performClick()
+        compose.onNodeWithTag("health_status").assertTextEquals(
+            activity.getString(R.string.health_connect_status_missing_permissions)
         )
-        activity.findViewById<Button>(R.id.health_connect_export_button).performClick()
+        tapInSheet("health_export_pending")
         assertEquals(0, port.written)
         port.outcome = HealthConnectPort.WriteOutcome.Written
-        activity.findViewById<Button>(R.id.health_connect_export_button).performClick()
+        tapInSheet("health_export_pending")
         assertEquals(2, port.written)
-        val rows = activity.findViewById<LinearLayout>(R.id.strava_runs)
-        assertEquals(
-            activity.getString(R.string.runs_health_exported),
-            rows.getChildAt(0).findViewById<TextView>(R.id.run_health_connect).text
-        )
-        activity.findViewById<Button>(R.id.health_connect_export_button).performClick()
+        card("new.fit").assertTextContains(activity.getString(R.string.runs_health_exported))
+        tapInSheet("health_export_pending")
         assertEquals(2, port.written)
-        assertArrayEquals(original, File(FitReceiverService.runs(context), "new.fit").readBytes())
+        assertArrayEquals(original, runFile("new.fit").readBytes())
         controller.destroy()
     }
 
@@ -234,40 +264,49 @@ class RunsScreenTest {
     fun `Health Connect calls run on worker while the history remains usable`() {
         HealthConnectExportRunner.dispatcher = originalHealth
         HealthConnectScreen.createPort = {
-            assertFalse(android.os.Looper.getMainLooper().isCurrentThread)
+            assertFalse(Looper.getMainLooper().isCurrentThread)
             port
         }
         HealthConnectScreen.readPermissions = {
-            assertFalse(android.os.Looper.getMainLooper().isCurrentThread)
+            assertFalse(Looper.getMainLooper().isCurrentThread)
             HealthConnectPermissions.ALL_WRITE_PERMISSIONS
         }
-        port.onWrite = { assertFalse(android.os.Looper.getMainLooper().isCurrentThread) }
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        compose.waitForIdle()
-        val activity = controller.get()
-        compose.waitUntil(5_000) {
-            activity.findViewById<TextView>(R.id.health_connect_status).text ==
-                activity.getString(R.string.health_connect_status_granted)
+        val release = CountDownLatch(1)
+        port.onWrite = {
+            assertFalse(Looper.getMainLooper().isCurrentThread)
+            assertTrue(release.await(5, TimeUnit.SECONDS))
         }
-        activity.findViewById<Button>(R.id.health_connect_export_button).performClick()
-        activity.findViewById<Button>(R.id.runs_select).performClick()
-        compose.waitUntil(5_000) { port.written == 2 }
-        assertEquals(2, activity.findViewById<LinearLayout>(R.id.strava_runs).childCount)
+        val controller = launch()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("card_health_new.fit").fetchSemanticsNodes().isNotEmpty()
+        }
+        inCard("card_health_new.fit").performClick().assertIsNotEnabled()
+        compose.onNodeWithTag("runs_select").performClick()
+        card("old.fit").performClick().assertIsOn()
+        compose.onNodeWithTag("runs_select_cancel").performClick()
+        release.countDown()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("card_health_new.fit").fetchSemanticsNodes().isEmpty()
+        }
+        assertEquals(1, port.written)
         controller.destroy()
     }
 
     @Test
     fun `unavailable Health Connect disables permission and sync controls`() {
         port.availability = HealthConnectPort.Availability.UNAVAILABLE
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        compose.waitForIdle()
-        assertFalse(
-            controller.get().findViewById<Button>(R.id.health_connect_grant_button).isEnabled
-        )
-        assertFalse(
-            controller.get().findViewById<Button>(R.id.health_connect_export_button).isEnabled
-        )
+        val controller = launch()
+        compose.onNodeWithTag("card_health_new.fit").assertDoesNotExist()
+        openDetail("new.fit")
+        compose.onNodeWithTag("detail_health_new.fit").assertIsNotEnabled()
+        controller.get().onBackPressedDispatcher.onBackPressed()
         controller.destroy()
+
+        val services = launch()
+        compose.onNodeWithTag("runs_services").performClick()
+        compose.onNodeWithTag("health_grant").assertIsNotEnabled()
+        compose.onNodeWithTag("health_export_pending").assertIsNotEnabled()
+        services.destroy()
     }
 
     @Test
@@ -275,55 +314,25 @@ class RunsScreenTest {
         val watchDir = Files.createTempDirectory("watch-raw-test")
         try {
             val (server, imuBytes, runpodBytes) = prepareRawServer(watchDir)
-            val provider = PhoneRunFilesTest.DownloadsProvider(File(context.cacheDir, "raw-ui.bin"))
-            provider.attachInfo(
-                context,
-                android.content.pm.ProviderInfo().apply {
-                    authority = "media"
-                    exported = true
-                }
-            )
-            org.robolectric.shadows.ShadowContentResolver.registerProviderInternal(
-                "media",
-                provider
-            )
+            val provider = registerDownloads("raw-ui.bin")
             PhoneRawDataDownloader.linkFactory = { rawServerLink(server) }
+            val controller = launch()
+            val resources = controller.get().resources
 
-            val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-            compose.waitForIdle()
-            val activity = controller.get()
-            val rows = activity.findViewById<LinearLayout>(R.id.strava_runs)
-
-            rows.getChildAt(0).findViewById<Button>(R.id.run_detail).performClick()
-            val newDialog = ShadowAlertDialog.getLatestAlertDialog()
-            newDialog.findViewById<Button>(R.id.run_download_imu).performClick()
-            compose.waitForIdle()
+            openDetail("new.fit")
+            tapInSheet("run_download_imu")
             assertArrayEquals(imuBytes, provider.target.readBytes())
-            assertEquals(
-                activity.resources.getQuantityString(R.plurals.runs_imu_downloaded, 1, 1),
-                newDialog.findViewById<TextView>(R.id.run_action_status).text
-            )
-
-            newDialog.findViewById<Button>(R.id.run_download_runpod).performClick()
-            compose.waitForIdle()
+            assertStatus(resources.getQuantityString(R.plurals.runs_imu_downloaded, 1, 1))
+            tapInSheet("run_download_runpod")
             assertArrayEquals(runpodBytes, provider.target.readBytes())
-            assertEquals(
-                activity.resources.getQuantityString(R.plurals.runs_runpod_downloaded, 1, 1),
-                newDialog.findViewById<TextView>(R.id.run_action_status).text
-            )
-            newDialog.dismiss()
-
-            PhoneRawDataDownloader.linkFactory = { rawServerLink(server) }
-            rows.getChildAt(1).findViewById<Button>(R.id.run_detail).performClick()
-            val oldDialog = ShadowAlertDialog.getLatestAlertDialog()
-            oldDialog.findViewById<Button>(R.id.run_download_runpod).performClick()
-            compose.waitForIdle()
-            assertEquals(
-                activity.getString(R.string.runs_runpod_not_found),
-                oldDialog.findViewById<TextView>(R.id.run_action_status).text
-            )
-            oldDialog.dismiss()
+            assertStatus(resources.getQuantityString(R.plurals.runs_runpod_downloaded, 1, 1))
             controller.destroy()
+
+            val second = launch()
+            openDetail("old.fit")
+            tapInSheet("run_download_runpod")
+            assertStatus(resources.getString(R.string.runs_runpod_not_found))
+            second.destroy()
         } finally {
             watchDir.toFile().deleteRecursively()
         }
@@ -331,30 +340,64 @@ class RunsScreenTest {
 
     @Test
     fun `raw download reports unreachable watch and outdated watch app`() {
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        compose.waitForIdle()
+        val controller = launch()
         val activity = controller.get()
-        val rows = activity.findViewById<LinearLayout>(R.id.strava_runs)
-        rows.getChildAt(0).findViewById<Button>(R.id.run_detail).performClick()
-        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+        openDetail("new.fit")
 
         PhoneRawDataDownloader.linkFactory = { PhoneLink { null } }
-        dialog.findViewById<Button>(R.id.run_download_imu).performClick()
-        compose.waitForIdle()
-        assertEquals(
-            activity.getString(R.string.runs_raw_watch_unreachable),
-            dialog.findViewById<TextView>(R.id.run_action_status).text
-        )
+        tapInSheet("run_download_imu")
+        assertStatus(activity.getString(R.string.runs_raw_watch_unreachable))
 
         PhoneRawDataDownloader.linkFactory = { PhoneLink { throw WatchUpdateRequiredException() } }
-        dialog.findViewById<Button>(R.id.run_download_imu).performClick()
-        compose.waitForIdle()
-        assertEquals(
-            activity.getString(R.string.runs_raw_watch_update_required),
-            dialog.findViewById<TextView>(R.id.run_action_status).text
-        )
-        dialog.dismiss()
+        tapInSheet("run_download_imu")
+        assertStatus(activity.getString(R.string.runs_raw_watch_update_required))
         controller.destroy()
+    }
+
+    private fun launch(): ActivityController<MainActivity> =
+        Robolectric.buildActivity(MainActivity::class.java).setup().also { compose.waitForIdle() }
+
+    private fun runFile(name: String) = File(FitReceiverService.runs(context), name)
+
+    private fun card(name: String): SemanticsNodeInteraction = inCard("run_card_$name")
+
+    private fun inCard(tag: String): SemanticsNodeInteraction {
+        compose.onNodeWithTag("runs_list").performScrollToNode(hasTestTag(tag))
+        return compose.onNodeWithTag(tag)
+    }
+
+    private fun top(tag: String): Float =
+        compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
+
+    private fun openDetail(name: String) {
+        card(name).performClick()
+        compose.onNodeWithTag("run_detail").assertExists()
+    }
+
+    private fun tapInSheet(tag: String) {
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun assertStatus(text: String) {
+        compose.onNodeWithTag("run_action_status").assertTextEquals(text)
+    }
+
+    private fun assertMessage(id: Int) {
+        compose.onNodeWithTag("runs_message").assertTextEquals(context.getString(id))
+    }
+
+    private fun registerDownloads(name: String): PhoneRunFilesTest.DownloadsProvider {
+        val provider = PhoneRunFilesTest.DownloadsProvider(File(context.cacheDir, name))
+        provider.attachInfo(
+            context,
+            ProviderInfo().apply {
+                authority = "media"
+                exported = true
+            }
+        )
+        ShadowContentResolver.registerProviderInternal("media", provider)
+        return provider
     }
 
     private fun prepareRawServer(

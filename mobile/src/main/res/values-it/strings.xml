@@ -37,7 +37,6 @@
     <string name="strava_runs_title">Corse su questo telefono</string>
     <string name="strava_runs_empty">Nessuna corsa ancora ricevuta dall’orologio.</string>
     <string name="strava_open_activity">Apri su Strava</string>
-    <string name="strava_open_activity_for">Apri %1$s su Strava</string>
     <string name="strava_run_unknown_date">Data sconosciuta</string>
     <string name="strava_run_pending">Strava: da caricare</string>
     <string name="strava_run_processing">Strava: elaborazione in corso</string>
@@ -149,7 +148,7 @@
     <string name="phone_open_guide">Apri guida</string>
     <string name="phone_watch_title">Impostazioni orologio</string>
     <string name="runs_refresh">Aggiorna corse</string>
-    <string name="runs_select">Seleziona corse</string>
+    <string name="runs_select">Seleziona</string>
     <string name="runs_select_run">Seleziona %1$s</string>
     <string name="runs_delete_count">Elimina selezionate (%1$d)</string>
     <string name="runs_delete">Elimina dal telefono</string>
@@ -161,6 +160,26 @@
     </plurals>
     <string name="runs_health_exported">Health Connect: esportata</string>
     <string name="runs_health_pending">Health Connect: da esportare</string>
+    <string name="runs_loading">Caricamento…</string>
+    <string name="runs_services">Servizi e sincronizzazione</string>
+    <string name="runs_strip_strava_connected">Strava: collegato</string>
+    <string name="runs_strip_strava_disconnected">Strava: non collegato</string>
+    <string name="runs_strip_strava_not_configured">Strava: non configurato</string>
+    <string name="runs_strip_health_ready">Health Connect: pronto</string>
+    <string name="runs_strip_health_permissions">Health Connect: servono permessi</string>
+    <string name="runs_strip_health_update">Health Connect: da aggiornare</string>
+    <string name="runs_strip_health_unavailable">Health Connect: non disponibile</string>
+    <string name="runs_strava_failed">Strava: non riuscita</string>
+    <string name="runs_strava_upload">Carica su Strava</string>
+    <string name="runs_strava_retry">Riprova il caricamento su Strava</string>
+    <string name="runs_strava_check">Controlla lo stato su Strava</string>
+    <string name="runs_strava_uploading">Caricamento su Strava…</string>
+    <string name="runs_strava_upload_done">Corsa caricata su Strava.</string>
+    <string name="runs_health_export">Esporta in Health Connect</string>
+    <string name="runs_health_exporting">Esportazione in Health Connect…</string>
+    <string name="runs_health_export_done">Corsa esportata in Health Connect.</string>
+    <string name="runs_health_export_permissions">Mancano i permessi Health Connect. Concedili in Servizi e sincronizzazione.</string>
+    <string name="runs_health_export_failed">Esportazione in Health Connect non riuscita: %1$s</string>
     <string name="runs_detail">Dettagli corsa</string>
     <string name="runs_download">Scarica FIT</string>
     <string name="runs_share">Condividi FIT</string>

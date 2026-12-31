@@ -143,6 +143,10 @@ access. Local deletion prunes summary cache entries on the next scan. Export led
 identity/hash history to recognize retransmissions and avoid duplicate Strava uploads / Health Connect
 inserts; phone deletion never requests remote deletion. All file operations use worker dispatchers.
 
+The XML view was replaced by Compose Material 3 in #295: run cards stay primary, Strava and Health Connect
+controls moved to a *Services & Sync* bottom sheet, and each run can be uploaded or exported alone from its
+card or detail sheet. Workers, ledgers and file rules above are unchanged.
+
 ## Workouts tab implementation (#226)
 
 The library stores workout **text**, not model JSON: one `<id>.txt` per workout in `files/workouts`, saved
