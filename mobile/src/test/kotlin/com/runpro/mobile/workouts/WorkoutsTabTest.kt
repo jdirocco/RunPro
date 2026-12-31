@@ -145,7 +145,9 @@ class WorkoutsTabTest {
         )
         compose.onNodeWithText("‹ Workouts").performClick()
         compose.onNodeWithText("Threshold 2x1km").assertExists()
-        compose.onNodeWithText("On watch", substring = true).assertExists()
+        compose.onNodeWithText("On watch").assertExists()
+        compose.onNodeWithTag("workout_watch_badge_threshold-2x1km", useUnmergedTree = true)
+            .assertExists()
         controller.destroy()
     }
 
@@ -304,6 +306,100 @@ class WorkoutsTabTest {
         compose.onNodeWithText("Workouts").assertIsSelected()
         assertEquals(null, shadowOf(activity).nextStartedActivity)
         assertEquals(0, compose.onAllNodesWithTag("workout_editor").fetchSemanticsNodes().size)
+        controller.destroy()
+    }
+
+    @Test
+    fun `library displays distinct watch-sync badges and filters with counts`() {
+        val workouts = WorkoutSyncRunner.workouts(context)
+        val synced = workouts.save(null, "name: Synced\n- 20m")
+        workouts.send(synced)
+        val changed = workouts.save(null, "name: Edited\n- 30m")
+        workouts.send(changed)
+        workouts.save(changed, "name: Edited\n- 35m")
+        workouts.save(null, "name: Draft\n- 15m")
+
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.onNodeWithText("Workouts").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("workout_watch_badge_synced", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("workout_watch_badge_edited", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("workout_watch_badge_draft", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("On watch").assertExists()
+        compose.onNodeWithText("Needs re-sync").assertExists()
+        compose.onNodeWithText("Not sent").assertExists()
+
+        compose.onNodeWithTag("workouts_filter_all").assertExists()
+        compose.onNodeWithText("All (3)").assertExists()
+        compose.onNodeWithText("On watch (1)").assertExists()
+        compose.onNodeWithText("Needs re-sync (1)").assertExists()
+        compose.onNodeWithText("Not sent (1)").assertExists()
+
+        compose.onNodeWithTag("workouts_filter_on_watch").performClick()
+        compose.onNodeWithText("Synced").assertExists()
+        compose.onNodeWithText("Edited").assertDoesNotExist()
+        compose.onNodeWithText("Draft").assertDoesNotExist()
+
+        compose.onNodeWithTag("workouts_filter_changed").performClick()
+        compose.onNodeWithText("Edited").assertExists()
+        compose.onNodeWithText("Synced").assertDoesNotExist()
+        compose.onNodeWithText("Draft").assertDoesNotExist()
+
+        compose.onNodeWithTag("workouts_filter_not_sent").performClick()
+        compose.onNodeWithText("Draft").assertExists()
+        compose.onNodeWithText("Synced").assertDoesNotExist()
+        compose.onNodeWithText("Edited").assertDoesNotExist()
+
+        compose.onNodeWithTag("workouts_filter_all").performClick()
+        compose.onNodeWithText("Synced").assertExists()
+        compose.onNodeWithText("Edited").assertExists()
+        compose.onNodeWithText("Draft").assertExists()
+        controller.destroy()
+    }
+
+    @Test
+    fun `quick sync sends and re-syncs directly from the library list`() {
+        val workouts = WorkoutSyncRunner.workouts(context)
+        val changed = workouts.save(null, "name: Tempo\n- 20m Z3 HR")
+        workouts.send(changed)
+        workouts.save(changed, "name: Tempo\n- 25m Z3 HR")
+        workouts.save(null, "name: Easy\n- 30m")
+        workouts.save(null, "name: Broken\n- 10m 250W")
+        transport.puts.clear()
+
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.onNodeWithText("Workouts").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("workout_send_broken").assertIsNotEnabled()
+        compose.onNodeWithTag("workout_send_easy").assertIsEnabled().performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf("/runpro/workouts/easy"), transport.puts.map { it.first })
+        compose.onNodeWithText("Sent Easy to watch. It will appear on the next sync.")
+            .assertExists()
+        compose.onNodeWithTag("workout_send_easy").assertDoesNotExist()
+        compose.onNodeWithText("On watch (1)").assertExists()
+        compose.onNodeWithText("Not sent (1)").assertExists()
+
+        compose.onNodeWithTag("workout_send_tempo").assertIsEnabled().performClick()
+        compose.waitForIdle()
+
+        assertEquals(
+            listOf("/runpro/workouts/easy", "/runpro/workouts/tempo"),
+            transport.puts.map { it.first }
+        )
+        compose.onNodeWithText("Sent Tempo to watch. It will appear on the next sync.")
+            .assertExists()
+        compose.onNodeWithTag("workout_send_tempo").assertDoesNotExist()
+        compose.onNodeWithText("On watch (2)").assertExists()
+        compose.onNodeWithText("Needs re-sync (0)").assertExists()
+
+        compose.onNodeWithTag("workouts_filter_changed").performClick()
+        compose.onNodeWithText("No workouts match this filter.").assertExists()
+        compose.onNodeWithText("Show all").performClick()
+        compose.onNodeWithText("Tempo").assertExists()
         controller.destroy()
     }
 

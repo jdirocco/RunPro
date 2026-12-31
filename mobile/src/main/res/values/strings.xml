@@ -71,14 +71,22 @@
         <item quantity="one">Delete %1$d workout from this phone and from the watch? This cannot be undone.</item>
         <item quantity="other">Delete %1$d workouts from this phone and from the watch? This cannot be undone.</item>
     </plurals>
-    <string name="workouts_watch_not_sent">Not on watch</string>
+    <string name="workouts_watch_not_sent">Not sent</string>
     <string name="workouts_watch_on">On watch</string>
-    <string name="workouts_watch_changed">Changed since sent</string>
+    <string name="workouts_watch_changed">Needs re-sync</string>
+    <string name="workouts_filter_all">All (%1$d)</string>
+    <string name="workouts_filter_on_watch">On watch (%1$d)</string>
+    <string name="workouts_filter_needs_resync">Needs re-sync (%1$d)</string>
+    <string name="workouts_filter_not_sent">Not sent (%1$d)</string>
+    <string name="workouts_filter_empty">No workouts match this filter.</string>
+    <string name="workouts_show_all">Show all</string>
+    <string name="workouts_action_send">Send</string>
+    <string name="workouts_action_resync">Re-sync</string>
+    <string name="workouts_action_sending">Sending…</string>
     <plurals name="workouts_error_count">
         <item quantity="one">%1$d error</item>
         <item quantity="other">%1$d errors</item>
     </plurals>
-    <string name="workouts_item_summary">%1$s · %2$s</string>
     <string name="workouts_back">‹ Workouts</string>
     <string name="workouts_save">Save</string>
     <string name="workouts_saved">Saved</string>
