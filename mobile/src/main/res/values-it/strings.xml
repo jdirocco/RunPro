@@ -77,15 +77,23 @@
         <item quantity="many">Eliminare %1$d allenamenti da questo telefono e dall’orologio? L’operazione non si può annullare.</item>
         <item quantity="other">Eliminare %1$d allenamenti da questo telefono e dall’orologio? L’operazione non si può annullare.</item>
     </plurals>
-    <string name="workouts_watch_not_sent">Non sull’orologio</string>
+    <string name="workouts_watch_not_sent">Non inviato</string>
     <string name="workouts_watch_on">Sull’orologio</string>
-    <string name="workouts_watch_changed">Modificato dopo l’invio</string>
+    <string name="workouts_watch_changed">Da risincronizzare</string>
+    <string name="workouts_filter_all">Tutti (%1$d)</string>
+    <string name="workouts_filter_on_watch">Sull’orologio (%1$d)</string>
+    <string name="workouts_filter_needs_resync">Da risincronizzare (%1$d)</string>
+    <string name="workouts_filter_not_sent">Non inviati (%1$d)</string>
+    <string name="workouts_filter_empty">Nessun allenamento corrisponde a questo filtro.</string>
+    <string name="workouts_show_all">Mostra tutti</string>
+    <string name="workouts_action_send">Invia</string>
+    <string name="workouts_action_resync">Risincronizza</string>
+    <string name="workouts_action_sending">Invio…</string>
     <plurals name="workouts_error_count">
         <item quantity="one">%1$d errore</item>
         <item quantity="many">%1$d errori</item>
         <item quantity="other">%1$d errori</item>
     </plurals>
-    <string name="workouts_item_summary">%1$s · %2$s</string>
     <string name="workouts_back">‹ Allenamenti</string>
     <string name="workouts_save">Salva</string>
     <string name="workouts_saved">Salvato</string>

@@ -41,7 +41,25 @@ internal class WorkoutsController(context: Context) {
         val saved: Boolean get() = value.text == savedText
     }
 
+    enum class WatchFilter {
+        ALL,
+        ON_WATCH,
+        CHANGED,
+        NOT_SENT;
+
+        fun matches(item: PhoneWorkouts.Item): Boolean = when (this) {
+            ALL -> true
+            ON_WATCH -> item.watch == PhoneWorkouts.WatchState.ON_WATCH
+            CHANGED -> item.watch == PhoneWorkouts.WatchState.CHANGED
+            NOT_SENT -> item.watch == PhoneWorkouts.WatchState.NOT_SENT
+        }
+    }
+
     var items by mutableStateOf<List<PhoneWorkouts.Item>>(emptyList())
+        private set
+    var filter by mutableStateOf(WatchFilter.ALL)
+        private set
+    var sendingIds by mutableStateOf<Set<String>>(emptySet())
         private set
     var editor by mutableStateOf<Editor?>(null)
         private set
@@ -143,31 +161,49 @@ internal class WorkoutsController(context: Context) {
         refresh()
     }
 
+    fun selectFilter(value: WatchFilter) {
+        filter = value
+    }
+
     fun send() {
         save()
         val session = editor?.session ?: return
+        sendAsync(trackId = session.id, resolveId = { session.id })
+    }
+
+    fun send(id: String) {
+        if (id in sendingIds) return
+        sendAsync(trackId = id, resolveId = { id })
+    }
+
+    private fun sendAsync(trackId: String?, resolveId: () -> String?) {
+        if (trackId != null) sendingIds = sendingIds + trackId
         message = app.getString(R.string.workouts_status_sending)
-        background({
-            session.id?.let { id -> workouts().send(id) to workouts().items() }
-        }) { result ->
+        background(
+            work = { resolveId()?.let { id -> workouts().send(id) to workouts().items() } },
+            onError = { if (trackId != null) sendingIds = sendingIds - trackId }
+        ) { result ->
+            if (trackId != null) sendingIds = sendingIds - trackId
             val (outcome, loaded) = result ?: return@background
             items = loaded
-            message = when (outcome) {
-                is PhoneWorkouts.SendResult.Sent ->
-                    app.getString(R.string.workouts_status_sent_one, outcome.workout.name)
-
-                is PhoneWorkouts.SendResult.Failed ->
-                    app.getString(
-                        R.string.workouts_status_send_failed,
-                        outcome.workout.name,
-                        outcome.reason
-                    )
-
-                is PhoneWorkouts.SendResult.Invalid, null -> app.getString(
-                    R.string.workouts_status_invalid
-                )
-            }
+            message = sendOutcomeMessage(outcome)
         }
+    }
+
+    private fun sendOutcomeMessage(outcome: PhoneWorkouts.SendResult?): String = when (outcome) {
+        is PhoneWorkouts.SendResult.Sent ->
+            app.getString(R.string.workouts_status_sent_one, outcome.workout.name)
+
+        is PhoneWorkouts.SendResult.Failed ->
+            app.getString(
+                R.string.workouts_status_send_failed,
+                outcome.workout.name,
+                outcome.reason
+            )
+
+        is PhoneWorkouts.SendResult.Invalid, null -> app.getString(
+            R.string.workouts_status_invalid
+        )
     }
 
     fun startSelection(id: String? = null) {
@@ -253,7 +289,7 @@ internal class WorkoutsController(context: Context) {
         }
     }
 
-    private fun <T> background(work: () -> T, onDone: (T) -> Unit) {
+    private fun <T> background(work: () -> T, onError: () -> Unit = {}, onDone: (T) -> Unit) {
         scope.launch {
             @Suppress("TooGenericExceptionCaught")
             val result = try {
@@ -262,6 +298,7 @@ internal class WorkoutsController(context: Context) {
                 Result.failure(e)
             }
             result.fold(onDone) { error ->
+                onError()
                 message = app.getString(R.string.workouts_status_error, error.javaClass.simpleName)
             }
         }
