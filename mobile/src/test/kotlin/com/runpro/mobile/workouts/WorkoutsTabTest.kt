@@ -3,7 +3,6 @@ package com.runpro.mobile.workouts
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Button
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -15,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
@@ -301,7 +301,10 @@ class WorkoutsTabTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
         compose.waitForIdle()
-        activity.findViewById<Button>(R.id.strava_workouts_button).performClick()
+        compose.onNodeWithTag("runs_services").performClick()
+        compose.onNodeWithText(activity.getString(R.string.strava_workouts_button))
+            .performScrollTo()
+            .performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Workouts").assertIsSelected()
         assertEquals(null, shadowOf(activity).nextStartedActivity)

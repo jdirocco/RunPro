@@ -270,7 +270,7 @@ live Health Connect provider or Samsung Health):
 
 1. Install the phone build (`./gradlew :mobile:installDebug`) and sync at least one outdoor run with GPS,
    heart rate, cadence and laps from the watch (see F8 above).
-2. Open **RunPro → Runs** and tap **Grant Health Connect permissions** (exercise, exercise route,
+2. Open **RunPro → Runs → Services & Sync** and tap **Grant Health Connect permissions** (exercise, exercise route,
    heart rate, distance, steps). You can also use Android Settings → Health Connect → App permissions
    → RunPro, or open the rationale screen directly:
 
@@ -296,8 +296,8 @@ strava.clientSecret=<from https://www.strava.com/settings/api>
 strava.callbackHost=localhost
 ```
 
-1. Install the phone build (`./gradlew :mobile:installDebug`) and open **RunPro** from the launcher. Without
-   the keys the screen says Strava is not configured.
+1. Install the phone build (`./gradlew :mobile:installDebug`) and open **RunPro → Runs → Services & Sync**. Without
+   the keys it says Strava is not configured.
 2. Tap **Connect Strava**, approve in the browser or Strava app (upload permission): back in RunPro the
    status reads "Connected to Strava as <name>".
 3. Sync a run from the watch (F8). With **Upload new runs automatically** on, it is uploaded within a minute;
@@ -322,21 +322,25 @@ This scenario checks Android/provider behaviour; automated tests do not claim de
 
 1. Open **RunPro → Runs** (Italian: **Corse**). Check newest-first dates, workout names, distance,
    timer time, pace, HR and separate Strava / Health Connect status labels. Receive another saved run,
-   then tap **Refresh runs** and verify it appears. Check both dark and light themes.
-2. Open **Run details**. Compare totals and each lap's distance/time/pace/HR against the FIT. Check
+   then tap the **Refresh runs** icon and verify it appears. Check both dark and light themes.
+2. Tap a run card to open its details. Compare totals and each lap's distance/time/pace/HR against the FIT. Check
    the lap table scrolls horizontally on a narrow phone and remains readable at larger text sizes.
 3. Tap **Download FIT**. Find `Download/RunPro/<date>_<name>_<id>.fit` in Files, compare its bytes
    with the phone's original, and confirm no storage permission was requested. Repeat once.
 4. Tap **Share FIT** and choose a FIT-capable recipient. Confirm it receives a readable single FIT
    attachment. Cancel a second share and confirm the history entry remains.
-5. Select both disposable runs, tap **Delete selected**, then Cancel: both must remain. Deselect one,
+5. Tap **Select** (or long-press a card), select both disposable runs, tap **Delete selected**, then Cancel: both must remain. Deselect one,
    confirm deletion, reopen RunPro and verify only that phone copy disappeared. Check the unselected
    file, downloaded copies and already exported remote activities remain. This never deletes watch
    journals or outbox files; do not infer watch retention from deleting a phone copy.
-6. In Runs, complete the existing Strava check (OAuth, auto-upload, pending retry, activity link).
+6. In **Runs → Services & Sync**, complete the existing Strava check (OAuth, auto-upload, pending retry, activity link).
    For Health Connect, deny permissions once, try export and check the missing-permission message;
    grant permissions and export again. Check exported badges and repeat export without duplicates.
    Repeat after revoking permissions in Android Settings and returning to Runs.
+7. Single-run sync (#295): with two pending runs, tap **Upload to Strava** on one card and **Export to
+   Health Connect** on the other. Only the chosen run and service must change status. Then turn the network
+   off, upload the other run from its details, check the error, turn the network on and tap
+   **Retry Strava upload**. **Open on Strava** must open that run's activity.
 
 Report phone model/API, locale/theme, recipient, actual filenames, provider results and screenshots.
 

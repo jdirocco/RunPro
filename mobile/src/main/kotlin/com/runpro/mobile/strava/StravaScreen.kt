@@ -2,27 +2,21 @@ package com.runpro.mobile.strava
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.view.ContextThemeWrapper
-import android.view.LayoutInflater
-import android.view.View
-import android.widget.Button
-import android.widget.CompoundButton
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.Switch
-import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import com.runpro.core.sync.strava.StravaAccount
 import com.runpro.core.sync.strava.StravaRunStatus
-import com.runpro.core.sync.strava.StravaTokens
-import com.runpro.core.sync.strava.StravaUploadStatus
 import com.runpro.core.sync.strava.StravaUploader
 import com.runpro.mobile.FitReceiverService
 import com.runpro.mobile.R
 import com.runpro.mobile.healthconnect.HealthConnectExportRunner
 import com.runpro.mobile.runs.HealthConnectScreen
+import com.runpro.mobile.runs.PhoneRunFiles
 import com.runpro.mobile.runs.RunHistoryActions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,60 +24,47 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Existing Strava flow hosted in the phone shell; I/O stays on its bounded worker. */
-@Suppress("TooManyFunctions")
-internal class StravaScreen(
-    private val host: ComponentActivity,
-    private val onWorkouts: () -> Unit
-) {
-    private val context = ContextThemeWrapper(host, host.theme)
-    val view: View = LayoutInflater.from(
-        context
-    ).inflate(R.layout.activity_strava, FrameLayout(context), false)
-
-    private fun getString(id: Int, vararg args: Any?): String = context.getString(id, *args)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-
-    private val statusText: TextView
-    private val messageText: TextView
-    private val connectButton: Button
-    private val disconnectButton: Button
-    private val autoUploadSwitch: Switch
-    private val uploadButton: Button
-    private val runsList: LinearLayout
-
-    private val autoUploadListener = CompoundButton.OnCheckedChangeListener { _, checked ->
-        runInBackground({ uploader().account.setAutoUpload(checked) }) { refresh() }
-    }
-
-    private val history: RunHistoryActions
-    private val health: HealthConnectScreen
-
-    private data class ScreenState(
+/**
+ * State and Strava actions behind the Compose Runs tab (#295), rendered by `RunsTabScreen`. All disk and
+ * network work runs on the serial [StravaUploadRunner.dispatcher]; only state changes happen on Main.
+ */
+@Suppress("TooManyFunctions") // one cohesive screen state holder
+internal class StravaScreen(private val host: ComponentActivity, val onWorkouts: () -> Unit) {
+    /** What the worker last read from the ledgers and `files/runs`. */
+    data class State(
         val configured: Boolean,
-        val tokens: StravaTokens?,
+        val connected: Boolean,
+        val athleteName: String?,
         val autoUpload: Boolean,
         val runs: List<StravaRunStatus>,
         val healthExported: Set<String>
     )
 
-    init {
-        statusText = view.findViewById(R.id.strava_status)
-        messageText = view.findViewById(R.id.strava_message)
-        connectButton = view.findViewById(R.id.strava_connect_button)
-        disconnectButton = view.findViewById(R.id.strava_disconnect_button)
-        autoUploadSwitch = view.findViewById(R.id.strava_auto_upload_switch)
-        uploadButton = view.findViewById(R.id.strava_upload_button)
-        runsList = view.findViewById(R.id.strava_runs)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val files = PhoneRunFiles(host)
 
-        connectButton.setOnClickListener { connect() }
-        disconnectButton.setOnClickListener {
-            runInBackground({ uploader().account.disconnect() }) { refresh() }
-        }
-        uploadButton.setOnClickListener { uploadPending() }
-        view.findViewById<Button>(R.id.strava_workouts_button).setOnClickListener { onWorkouts() }
-        history = RunHistoryActions(host, view, scope, ::showMessage, ::refresh)
-        health = HealthConnectScreen(host, view, scope, ::refresh)
+    /** Null until the first read finishes. */
+    var state by mutableStateOf<State?>(null)
+        private set
+    var message by mutableStateOf<String?>(null)
+        private set
+    var servicesOpen by mutableStateOf(false)
+        private set
+    var uploadingPending by mutableStateOf(false)
+        private set
+
+    /** File names of the single-run uploads queued or running. */
+    var uploading by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    val history = RunHistoryActions(host, scope, ::showMessage, ::refresh)
+    val health = HealthConnectScreen(host, scope, ::showMessage) { exported ->
+        // The full refresh may wait behind an upload on the Strava worker; show the badge at once.
+        state = state?.let { it.copy(healthExported = it.healthExported + exported) }
+        refresh()
+    }
+
+    init {
         refresh()
     }
 
@@ -93,181 +74,152 @@ internal class StravaScreen(
     }
 
     fun close() {
-        history.close()
         scope.cancel()
+    }
+
+    fun openServices() {
+        message = null
+        servicesOpen = true
+    }
+
+    fun closeServices() {
+        servicesOpen = false
+    }
+
+    fun dismissMessage() {
+        message = null
     }
 
     fun completeOAuth(callback: Intent) {
         val uri = callback.data?.toString().orEmpty()
-        showMessage(getString(R.string.strava_status_connecting))
+        showMessage(host.getString(R.string.strava_status_connecting))
         runInBackground({ uploader().account.completeOAuth(uri) }) { outcome ->
             showMessage(formatOAuth(outcome))
             refresh()
         }
     }
 
-    private fun uploader(): StravaUploader = StravaUploadRunner.uploader(host)
-
-    private fun connect() {
+    fun connect() {
         runInBackground({ uploader().account.beginOAuth() }) { url ->
             if (url == null) {
-                showMessage(getString(R.string.strava_status_not_configured))
+                showMessage(host.getString(R.string.strava_status_not_configured))
             } else {
-                try {
-                    host.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                } catch (@Suppress("SwallowedException") e: ActivityNotFoundException) {
-                    showMessage(getString(R.string.strava_status_no_browser))
-                }
+                openUrl(url)
             }
         }
     }
 
-    private fun uploadPending() {
-        uploadButton.isEnabled = false
-        showMessage(getString(R.string.strava_status_uploading))
-        runInBackground({ uploader().uploadPending() }) { outcome ->
-            showMessage(formatBatch(outcome))
+    fun disconnect() = runInBackground({ uploader().account.disconnect() }) { refresh() }
+
+    fun setAutoUpload(enabled: Boolean) {
+        state = state?.copy(autoUpload = enabled)
+        runInBackground(
+            { uploader().account.setAutoUpload(enabled) },
+            always = ::refresh
+        ) {}
+    }
+
+    fun uploadPending() {
+        if (uploadingPending) return
+        uploadingPending = true
+        showMessage(host.getString(R.string.strava_status_uploading))
+        runInBackground({ uploader().uploadPending() }, always = {
+            uploadingPending = false
             refresh()
-        }
+        }) { outcome -> showMessage(formatBatch(outcome)) }
     }
 
-    private fun refresh() {
-        runInBackground({
-            val uploader = uploader()
-            val runs = uploader.listRuns()
-            val health = HealthConnectExportRunner.exporter(host)
-            ScreenState(
-                configured = uploader.account.isConfigured,
-                tokens = uploader.account.currentTokens(),
-                autoUpload = uploader.account.preferences().autoUpload,
-                runs = runs,
-                healthExported = runs.filter {
-                    health.isExported(FitReceiverService.runs(host).resolve(it.fileName).toPath())
-                }.map { it.fileName }.toSet()
-            )
-        }) { render(it) }
+    /** Uploads, retries, or checks one run; the ledger makes a repeated request harmless. */
+    fun uploadRun(fileName: String) {
+        if (fileName in uploading) return
+        uploading = uploading + fileName
+        showMessage(host.getString(R.string.strava_status_uploading))
+        runInBackground({ uploader().uploadFile(files.file(fileName).toPath()) }, always = {
+            uploading = uploading - fileName
+            refresh()
+        }) { outcome -> showMessage(formatFile(outcome)) }
     }
 
-    private fun render(state: ScreenState) {
-        val connected = state.configured && state.tokens != null
-        statusText.text = when {
-            !state.configured -> getString(R.string.strava_status_not_configured)
-            state.tokens == null -> getString(R.string.strava_status_disconnected)
-            state.tokens.athleteName.isNullOrBlank() -> getString(R.string.strava_status_connected)
-            else -> getString(R.string.strava_status_connected_as, state.tokens.athleteName)
-        }
-        connectButton.isEnabled = state.configured
-        connectButton.setText(
-            if (connected) R.string.strava_reconnect else R.string.strava_connect
-        )
-        disconnectButton.isEnabled = connected
-        uploadButton.isEnabled = connected
-        autoUploadSwitch.setOnCheckedChangeListener(null)
-        autoUploadSwitch.isChecked = state.autoUpload
-        autoUploadSwitch.isEnabled = connected
-        autoUploadSwitch.setOnCheckedChangeListener(autoUploadListener)
-        renderRuns(state.runs, state.healthExported)
-    }
-
-    private fun renderRuns(runs: List<StravaRunStatus>, exported: Set<String>) {
-        history.render(runs)
-        runsList.removeAllViews()
-        if (runs.isEmpty()) {
-            runsList.addView(TextView(context).apply { setText(R.string.strava_runs_empty) })
-            return
-        }
-        for (run in runs) {
-            runsList.addView(
-                buildRunRow(run).also {
-                    history.attach(it, run, run.fileName in exported)
-                }
-            )
-        }
-    }
-
-    private fun buildRunRow(run: StravaRunStatus): View {
-        val row = LayoutInflater.from(context).inflate(R.layout.item_strava_run, runsList, false)
-        val title = formatRunTitle(run)
-        val workoutName = run.summary.workoutName
-        val metrics = formatRunMetrics(run.summary)
-
-        row.findViewById<TextView>(R.id.run_title).text = title
-        row.findViewById<TextView>(R.id.run_workout_name).apply {
-            if (workoutName != null) {
-                text = workoutName
-                visibility = View.VISIBLE
-            }
-        }
-        row.findViewById<TextView>(R.id.run_metrics).apply {
-            if (metrics != null) {
-                text = metrics
-                visibility = View.VISIBLE
-            }
-        }
-        row.findViewById<TextView>(R.id.run_status).text = formatRunStatus(run)
-        row.findViewById<TextView>(R.id.run_file_name).text = run.fileName
-
-        val url = run.activityUrl
-        if (url != null) {
-            val accessibilityLabel = listOfNotNull(title, workoutName).joinToString(" — ")
-            row.findViewById<Button>(R.id.run_open_strava_button).apply {
-                visibility = View.VISIBLE
-                contentDescription = getString(
-                    R.string.strava_open_activity_for,
-                    accessibilityLabel
-                )
-                setOnClickListener { openUrl(url) }
-            }
-        }
-        return row
-    }
-
-    private fun openUrl(url: String) {
+    fun openUrl(url: String) {
         try {
             host.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         } catch (@Suppress("SwallowedException") e: ActivityNotFoundException) {
-            showMessage(getString(R.string.strava_status_no_browser))
+            showMessage(host.getString(R.string.strava_status_no_browser))
         }
     }
 
-    private fun showMessage(message: String) {
-        messageText.text = message
+    fun refresh() {
+        runInBackground({
+            val uploader = uploader()
+            val tokens = uploader.account.currentTokens()
+            val runs = uploader.listRuns()
+            val exporter = HealthConnectExportRunner.exporter(host)
+            State(
+                configured = uploader.account.isConfigured,
+                connected = uploader.account.isConfigured && tokens != null,
+                athleteName = tokens?.athleteName?.takeIf { it.isNotBlank() },
+                autoUpload = uploader.account.preferences().autoUpload,
+                runs = runs,
+                healthExported = runs.map { it.fileName }.filterTo(mutableSetOf()) {
+                    exporter.isExported(FitReceiverService.runs(host).resolve(it).toPath())
+                }
+            )
+        }) { loaded ->
+            state = loaded
+            history.retain(loaded.runs.map { it.fileName }.toSet())
+        }
     }
 
-    private fun formatRunTitle(run: StravaRunStatus): String =
-        run.startedAtEpochMillis?.let { formatRunDate(it) }
-            ?: getString(R.string.strava_run_unknown_date)
+    private fun uploader(): StravaUploader = StravaUploadRunner.uploader(host)
 
-    private fun formatRunStatus(run: StravaRunStatus): String = when (run.status) {
-        StravaUploadStatus.PENDING -> getString(R.string.strava_run_pending)
-
-        StravaUploadStatus.PROCESSING -> getString(R.string.strava_run_processing)
-
-        StravaUploadStatus.UPLOADED -> getString(R.string.strava_run_uploaded)
-
-        StravaUploadStatus.FAILED ->
-            getString(R.string.strava_run_failed, run.error.orEmpty())
+    private fun showMessage(value: String?) {
+        message = value
     }
 
     private fun formatOAuth(outcome: StravaAccount.OAuthCompletionOutcome): String =
         when (outcome) {
-            is StravaAccount.OAuthCompletionOutcome.Connected -> getString(
-                R.string.strava_result_connected
-            )
+            is StravaAccount.OAuthCompletionOutcome.Connected ->
+                host.getString(R.string.strava_result_connected)
 
             StravaAccount.OAuthCompletionOutcome.NotConfigured ->
-                getString(R.string.strava_status_not_configured)
+                host.getString(R.string.strava_status_not_configured)
 
-            is StravaAccount.OAuthCompletionOutcome.Denied -> getString(
-                R.string.strava_result_denied
-            )
+            is StravaAccount.OAuthCompletionOutcome.Denied ->
+                host.getString(R.string.strava_result_denied)
 
             is StravaAccount.OAuthCompletionOutcome.Failed ->
-                getString(R.string.strava_result_connect_failed, outcome.reason)
+                host.getString(R.string.strava_result_connect_failed, outcome.reason)
         }
 
+    private fun formatFile(outcome: StravaUploader.FileOutcome): String = when (outcome) {
+        is StravaUploader.FileOutcome.Uploaded -> host.getString(R.string.runs_strava_upload_done)
+
+        is StravaUploader.FileOutcome.AlreadyUploaded ->
+            host.getString(R.string.strava_run_uploaded)
+
+        is StravaUploader.FileOutcome.Processing ->
+            host.getString(R.string.strava_run_processing)
+
+        StravaUploader.FileOutcome.NotConfigured ->
+            host.getString(R.string.strava_status_not_configured)
+
+        StravaUploader.FileOutcome.AutoUploadSkipped,
+        StravaUploader.FileOutcome.NotConnected ->
+            host.getString(R.string.strava_result_not_connected)
+
+        // The shared texts start with a batch summary, which one run does not have.
+        is StravaUploader.FileOutcome.AuthRequired ->
+            host.getString(R.string.strava_result_auth_required, "").trim()
+
+        is StravaUploader.FileOutcome.RateLimited ->
+            host.getString(R.string.strava_result_rate_limited, "").trim()
+
+        is StravaUploader.FileOutcome.Failed ->
+            host.getString(R.string.strava_run_failed, outcome.reason)
+    }
+
     private fun formatBatch(outcome: StravaUploader.BatchOutcome): String {
-        val summary = context.resources.getQuantityString(
+        val summary = host.resources.getQuantityString(
             R.plurals.strava_result_batch,
             outcome.uploaded.size,
             outcome.uploaded.size,
@@ -276,30 +228,32 @@ internal class StravaScreen(
             outcome.failed.size
         )
         return when {
-            outcome.notConfigured -> getString(R.string.strava_status_not_configured)
+            outcome.notConfigured -> host.getString(R.string.strava_status_not_configured)
 
-            outcome.notConnected -> getString(R.string.strava_result_not_connected)
+            outcome.notConnected -> host.getString(R.string.strava_result_not_connected)
 
             outcome.authRequiredReason != null ->
-                getString(R.string.strava_result_auth_required, summary)
+                host.getString(R.string.strava_result_auth_required, summary)
 
             outcome.rateLimitedReason != null ->
-                getString(R.string.strava_result_rate_limited, summary)
+                host.getString(R.string.strava_result_rate_limited, summary)
 
             else -> summary
         }
     }
 
-    private fun <T> runInBackground(work: () -> T, onDone: (T) -> Unit) {
+    private fun <T> runInBackground(work: () -> T, always: () -> Unit = {}, onDone: (T) -> Unit) {
         scope.launch {
-            @Suppress("TooGenericExceptionCaught")
-            val result = try {
-                Result.success(withContext(StravaUploadRunner.dispatcher) { work() })
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-            result.fold(onDone) { error ->
-                showMessage(getString(R.string.strava_result_error, error.javaClass.simpleName))
+            try {
+                onDone(withContext(StravaUploadRunner.dispatcher) { work() })
+                always()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                showMessage(
+                    host.getString(R.string.strava_result_error, error.javaClass.simpleName)
+                )
+                always()
             }
         }
     }

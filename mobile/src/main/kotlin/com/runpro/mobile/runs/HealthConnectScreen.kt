@@ -1,10 +1,10 @@
 package com.runpro.mobile.runs
 
 import android.content.Context
-import android.view.View
-import android.widget.Button
-import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.runpro.core.sync.healthconnect.HealthConnectExporter
@@ -18,106 +18,161 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** On-demand permission and export controls in Runs; shares the automatic export worker. */
+/** Health Connect state and actions of the Runs tab; shares the automatic export worker. */
 internal class HealthConnectScreen(
     private val host: ComponentActivity,
-    view: View,
     private val scope: CoroutineScope,
-    private val onChanged: () -> Unit
+    private val message: (String) -> Unit,
+    /** Receives the file names known to be exported now (empty after a batch: read the ledger). */
+    private val onChanged: (Set<String>) -> Unit
 ) {
-    private val status = view.findViewById<TextView>(R.id.health_connect_status)
-    private val grant = view.findViewById<Button>(R.id.health_connect_grant_button)
-    private val sync = view.findViewById<Button>(R.id.health_connect_export_button)
+    private val files = PhoneRunFiles(host)
+
+    /** Null until the first check finishes. */
+    var availability by mutableStateOf<HealthConnectPort.Availability?>(null)
+        private set
+    var granted by mutableStateOf(false)
+        private set
+    var status by mutableStateOf("")
+        private set
+    var exportingPending by mutableStateOf(false)
+        private set
+
+    /** File names of the single-run exports queued or running. */
+    var exporting by mutableStateOf<Set<String>>(emptySet())
+        private set
+    val available: Boolean get() = availability == HealthConnectPort.Availability.AVAILABLE
+
     private val permissions = host.registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
     ) { refresh() }
 
     init {
-        grant.setOnClickListener {
-            permissions.launch(HealthConnectPermissions.ALL_WRITE_PERMISSIONS)
-        }
-        sync.setOnClickListener { export() }
         refresh()
     }
 
-    fun refresh() = execute {
-        val (availability, granted) = withContext(HealthConnectExportRunner.dispatcher) {
-            val available = createPort(host).availability()
-            val granted = available == HealthConnectPort.Availability.AVAILABLE &&
+    fun requestPermissions() = permissions.launch(HealthConnectPermissions.ALL_WRITE_PERMISSIONS)
+
+    fun refresh() = execute({ status = it }) {
+        val (current, allGranted) = withContext(HealthConnectExportRunner.dispatcher) {
+            val current = createPort(host).availability()
+            val allGranted = current == HealthConnectPort.Availability.AVAILABLE &&
                 readPermissions(host).containsAll(HealthConnectPermissions.ALL_WRITE_PERMISSIONS)
-            available to granted
+            current to allGranted
         }
-        renderAvailability(availability, granted)
+        availability = current
+        granted = allGranted
+        status = availabilityText(current, allGranted)
     }
 
-    private fun export() {
-        sync.isEnabled = false
-        status.setText(R.string.health_connect_status_exporting)
-        execute {
+    fun exportPending() {
+        if (exportingPending) return
+        exportingPending = true
+        status = host.getString(R.string.health_connect_status_exporting)
+        execute({ status = it }, always = { exportingPending = false }) {
             val result = withContext(HealthConnectExportRunner.dispatcher) {
                 HealthConnectExportRunner.exporter(host, createPort(host)).exportPending()
             }
-            renderAvailability(result.availability, result.missingPermissions.isEmpty())
-            status.text = formatResult(result)
-            onChanged()
+            availability = result.availability
+            if (result.missingPermissions.isNotEmpty()) granted = false
+            status = formatResult(result)
+            onChanged(emptySet())
         }
     }
 
-    // Only the suspend block's I/O runs on the worker; render callbacks resume on Main.
-    private fun execute(work: suspend () -> Unit) {
+    /** Exports one run; an unchanged run already in the ledger is never written twice. */
+    fun exportRun(fileName: String) {
+        if (fileName in exporting) return
+        exporting = exporting + fileName
+        message(host.getString(R.string.runs_health_exporting))
+        execute(message, always = { exporting = exporting - fileName }) {
+            val outcome = withContext(HealthConnectExportRunner.dispatcher) {
+                HealthConnectExportRunner.exporter(host, createPort(host))
+                    .exportFile(files.file(fileName).toPath())
+            }
+            message(applyOutcome(fileName, outcome))
+        }
+    }
+
+    private fun applyOutcome(fileName: String, outcome: HealthConnectExporter.FileOutcome): String =
+        when (outcome) {
+            is HealthConnectExporter.FileOutcome.Exported -> {
+                onChanged(setOf(fileName))
+                host.getString(R.string.runs_health_export_done)
+            }
+
+            is HealthConnectExporter.FileOutcome.AlreadyExported -> {
+                onChanged(setOf(fileName))
+                host.getString(R.string.runs_health_exported)
+            }
+
+            is HealthConnectExporter.FileOutcome.Unavailable -> {
+                availability = outcome.availability
+                availabilityText(outcome.availability, granted).also { status = it }
+            }
+
+            is HealthConnectExporter.FileOutcome.MissingPermissions -> {
+                granted = false
+                status = availabilityText(HealthConnectPort.Availability.AVAILABLE, granted)
+                host.getString(R.string.runs_health_export_permissions)
+            }
+
+            is HealthConnectExporter.FileOutcome.Failed ->
+                host.getString(R.string.runs_health_export_failed, outcome.reason)
+        }
+
+    // Only the suspend block's I/O runs on the worker; state changes resume on Main.
+    private fun execute(
+        report: (String) -> Unit,
+        always: () -> Unit = {},
+        work: suspend () -> Unit
+    ) {
         scope.launch {
             try {
                 work()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                status.text =
-                    host.getString(R.string.runs_action_failed, error.javaClass.simpleName)
-                sync.isEnabled = true
+                report(host.getString(R.string.runs_action_failed, error.javaClass.simpleName))
+            } finally {
+                always()
             }
         }
     }
 
-    private fun renderAvailability(availability: HealthConnectPort.Availability, granted: Boolean) {
-        val available = availability == HealthConnectPort.Availability.AVAILABLE
-        grant.isEnabled = available
-        sync.isEnabled = available
-        status.setText(
-            when (availability) {
-                HealthConnectPort.Availability.AVAILABLE -> if (granted) {
-                    R.string.health_connect_status_granted
-                } else {
-                    R.string.health_connect_status_missing_permissions
-                }
-
-                HealthConnectPort.Availability.UPDATE_REQUIRED ->
-                    R.string.health_connect_status_update_required
-
-                HealthConnectPort.Availability.UNAVAILABLE ->
-                    R.string.health_connect_status_unavailable
+    private fun availabilityText(
+        availability: HealthConnectPort.Availability,
+        granted: Boolean
+    ): String = host.getString(
+        when (availability) {
+            HealthConnectPort.Availability.AVAILABLE -> if (granted) {
+                R.string.health_connect_status_granted
+            } else {
+                R.string.health_connect_status_missing_permissions
             }
-        )
-    }
 
-    private fun formatResult(result: HealthConnectExporter.BatchOutcome): String = when {
-        result.availability == HealthConnectPort.Availability.UNAVAILABLE ->
-            host.getString(R.string.health_connect_status_unavailable)
+            HealthConnectPort.Availability.UPDATE_REQUIRED ->
+                R.string.health_connect_status_update_required
 
-        result.availability == HealthConnectPort.Availability.UPDATE_REQUIRED ->
-            host.getString(R.string.health_connect_status_update_required)
+            HealthConnectPort.Availability.UNAVAILABLE ->
+                R.string.health_connect_status_unavailable
+        }
+    )
 
-        result.missingPermissions.isNotEmpty() -> host.getString(
-            R.string.health_connect_status_missing_permissions
-        )
-
-        else -> host.resources.getQuantityString(
-            R.plurals.health_connect_status_partial,
-            result.exported.size,
-            result.exported.size,
-            result.skipped.size,
-            result.failed.size
-        )
-    }
+    private fun formatResult(result: HealthConnectExporter.BatchOutcome): String =
+        if (result.availability != HealthConnectPort.Availability.AVAILABLE ||
+            result.missingPermissions.isNotEmpty()
+        ) {
+            availabilityText(result.availability, granted = false)
+        } else {
+            host.resources.getQuantityString(
+                R.plurals.health_connect_status_partial,
+                result.exported.size,
+                result.exported.size,
+                result.skipped.size,
+                result.failed.size
+            )
+        }
 
     companion object {
         internal var createPort: (Context) -> HealthConnectPort = AndroidHealthConnectPort::create

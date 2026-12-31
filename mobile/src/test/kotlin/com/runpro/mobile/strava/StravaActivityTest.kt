@@ -4,16 +4,20 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.view.View
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.Switch
-import android.widget.TextView
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.core.view.children
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import com.garmin.fit.BufferEncoder
 import com.garmin.fit.DateTime
 import com.garmin.fit.File as FitFile
@@ -48,7 +52,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -111,13 +114,11 @@ class StravaActivityTest {
         val activity = controller.get()
         compose.waitForIdle()
 
-        assertEquals(
-            activity.getString(R.string.strava_status_not_configured),
-            activity.findViewById<TextView>(R.id.strava_status).text.toString()
-        )
-        assertFalse(activity.findViewById<Button>(R.id.strava_connect_button).isEnabled)
-        assertFalse(activity.findViewById<Button>(R.id.strava_upload_button).isEnabled)
-        assertFalse(activity.findViewById<Switch>(R.id.strava_auto_upload_switch).isEnabled)
+        openServices()
+        assertStravaStatus(activity.getString(R.string.strava_status_not_configured))
+        compose.onNodeWithTag("strava_connect").assertIsNotEnabled()
+        compose.onNodeWithTag("strava_upload_pending").assertIsNotEnabled()
+        compose.onNodeWithTag("strava_auto_upload").assertIsNotEnabled()
         controller.destroy()
     }
 
@@ -128,7 +129,8 @@ class StravaActivityTest {
         val activity = controller.get()
         compose.waitForIdle()
 
-        activity.findViewById<Button>(R.id.strava_connect_button).performClick()
+        openServices()
+        tap("strava_connect")
         val opened = requireNotNull(shadowOf(activity).nextStartedActivity)
         assertEquals(Intent.ACTION_VIEW, opened.action)
         val authorize = opened.data.toString()
@@ -145,11 +147,8 @@ class StravaActivityTest {
         )
 
         assertEquals(1, transport.tokenCalls)
-        assertEquals(
-            activity.getString(R.string.strava_status_connected_as, "Test Runner"),
-            activity.findViewById<TextView>(R.id.strava_status).text.toString()
-        )
-        assertTrue(activity.findViewById<Button>(R.id.strava_upload_button).isEnabled)
+        assertStravaStatus(activity.getString(R.string.strava_status_connected_as, "Test Runner"))
+        compose.onNodeWithTag("strava_upload_pending").assertIsEnabled()
         assertTrue(File(StravaUploadRunner.stateDir(context), "tokens.json").isFile)
         controller.destroy()
     }
@@ -172,16 +171,15 @@ class StravaActivityTest {
         controller.recreate()
         compose.waitForIdle()
         assertEquals(1, transport.tokenCalls)
-        assertTrue(controller.get().findViewById<Button>(R.id.strava_upload_button).isEnabled)
+        openServices()
+        compose.onNodeWithTag("strava_upload_pending").assertIsEnabled()
         controller.destroy()
     }
 
     @Test
     fun `upload pending posts the run, shows its Strava link and auto upload is opt-in`() {
         useConfig(configured)
-        StravaStores.fileBacked(StravaUploadRunner.stateDir(context).toPath()).tokens.save(
-            StravaTokens("access", "refresh", expiresAtEpochSeconds = Long.MAX_VALUE / 2)
-        )
+        saveTokens()
         val runs = FitReceiverService.runs(context).apply { mkdirs() }
         val runFile = File(runs, "run-1.fit").apply {
             writeBytes(byteArrayOf(1, 2, 3))
@@ -191,34 +189,24 @@ class StravaActivityTest {
         val activity = controller.get()
         compose.waitForIdle()
 
-        val auto = activity.findViewById<Switch>(R.id.strava_auto_upload_switch)
-        assertFalse(auto.isChecked)
-        auto.performClick()
+        openServices()
+        compose.onNodeWithTag("strava_auto_upload").assertIsOff()
+        tap("strava_auto_upload")
+        compose.onNodeWithTag("strava_auto_upload").assertIsOn()
         assertTrue(StravaUploadRunner.uploader(context).account.preferences().autoUpload)
 
-        activity.findViewById<Button>(R.id.strava_upload_button).performClick()
-        assertEquals(1, transport.uploadCalls)
+        tap("strava_upload_pending")
+        assertEquals(listOf("run-1.fit"), transport.uploadedFiles)
         assertEquals("run", transport.lastFields["activity_type"])
         assertEquals("fit", transport.lastFields["data_type"])
 
-        val rows = activity.findViewById<LinearLayout>(R.id.strava_runs).children.toList()
-        assertEquals(1, rows.size)
-        val row = rows.single()
-        assertEquals(
-            formatRunDate(runFile.lastModified()),
-            row.findViewById<TextView>(R.id.run_title).text.toString()
-        )
-        assertEquals(
-            activity.getString(R.string.strava_run_uploaded),
-            row.findViewById<TextView>(R.id.run_status).text.toString()
-        )
-        assertEquals(
+        assertCard(
             "run-1.fit",
-            row.findViewById<TextView>(R.id.run_file_name).text.toString()
+            formatRunDate(runFile.lastModified()),
+            activity.getString(R.string.runs_no_totals),
+            activity.getString(R.string.strava_run_uploaded)
         )
-        val openButton = row.findViewById<Button>(R.id.run_open_strava_button)
-        assertEquals(View.VISIBLE, openButton.visibility)
-        openButton.performClick()
+        inList("card_strava_run-1.fit").performClick()
         val opened = requireNotNull(shadowOf(activity).nextStartedActivity)
         assertEquals("https://www.strava.com/activities/4321", opened.data.toString())
         assertTrue(File(runs, "run-1.fit").readBytes().contentEquals(byteArrayOf(1, 2, 3)))
@@ -226,6 +214,62 @@ class StravaActivityTest {
     }
 
     @Test
+    fun `one run uploads from its card, retries after a failure and leaves the others alone`() {
+        useConfig(configured)
+        saveTokens()
+        val runs = FitReceiverService.runs(context).apply { mkdirs() }
+        listOf("run-1.fit", "run-2.fit").forEach { File(runs, it).writeBytes(byteArrayOf(1, 2, 3)) }
+        transport.uploadBody =
+            """{"id":98,"status":"Error","error":"Try again","activity_id":null}"""
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        compose.waitForIdle()
+
+        inList("card_strava_run-1.fit")
+            .assertTextEquals(activity.getString(R.string.runs_strava_upload))
+            .performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("runs_message")
+            .assertTextEquals(activity.getString(R.string.strava_run_failed, "Try again"))
+        assertCard("run-1.fit", activity.getString(R.string.runs_strava_failed))
+
+        transport.uploadBody = FakeTransport.READY
+        inList("run_card_run-1.fit").performClick()
+        compose.onNodeWithTag("detail_strava_run-1.fit")
+            .assertTextEquals(activity.getString(R.string.runs_strava_retry))
+        tap("detail_strava_run-1.fit")
+        compose.onNodeWithTag("run_action_status")
+            .assertTextEquals(activity.getString(R.string.runs_strava_upload_done))
+        assertEquals(listOf("run-1.fit", "run-1.fit"), transport.uploadedFiles)
+
+        compose.onNodeWithTag("detail_strava_run-1.fit")
+            .assertTextEquals(activity.getString(R.string.strava_open_activity))
+        tap("detail_strava_run-1.fit")
+        val opened = requireNotNull(shadowOf(activity).nextStartedActivity)
+        assertEquals("https://www.strava.com/activities/4321", opened.data.toString())
+        assertCard("run-2.fit", activity.getString(R.string.strava_run_pending))
+        assertTrue(File(runs, "run-1.fit").readBytes().contentEquals(byteArrayOf(1, 2, 3)))
+        controller.destroy()
+    }
+
+    @Test
+    fun `without a Strava connection cards offer no upload and the detail says why`() {
+        useConfig(configured)
+        val runs = FitReceiverService.runs(context).apply { mkdirs() }
+        File(runs, "run-1.fit").writeBytes(byteArrayOf(1, 2, 3))
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.waitForIdle()
+        compose.onNodeWithTag("card_strava_run-1.fit").assertDoesNotExist()
+        inList("run_card_run-1.fit").performClick()
+        compose.onNodeWithTag("detail_strava_run-1.fit").assertIsNotEnabled()
+        compose.onNodeWithText(context.getString(R.string.strava_result_not_connected))
+            .assertExists()
+        assertEquals(emptyList<String>(), transport.uploadedFiles)
+        controller.destroy()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1200dp")
     fun `runs list sorts newest-first and renders date, workout, metrics and debug filename`() {
         useConfig(configured)
         val runs = FitReceiverService.runs(context).apply { mkdirs() }
@@ -254,26 +298,31 @@ class StravaActivityTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
         compose.waitForIdle()
-        val rows = activity.findViewById<LinearLayout>(R.id.strava_runs).children.toList()
-        assertEquals(2, rows.size)
         val pending = activity.getString(R.string.strava_run_pending)
-
-        assertRunRow(
-            rows[0],
+        assertCard(
+            newestFit.name,
             formatRunDate(newestStart),
             "Threshold 6x3m",
-            "15,02 km · 1:14:32 · 4:58 /km · 152 bpm",
-            pending,
-            newestFit.name
+            "15,02 km",
+            "1:14:32",
+            "4:58 /km",
+            "152 bpm",
+            pending
         )
-        assertRunRow(
-            rows[1],
+        assertCard(
+            olderFit.name,
             formatRunDate(oldestStart),
-            null,
-            "5,00 km · 25:00 · 5:00 /km",
-            pending,
-            olderFit.name
+            "5,00 km",
+            "25:00",
+            "5:00 /km",
+            pending
         )
+        fun top(name: String) =
+            compose.onNodeWithTag("run_card_$name").fetchSemanticsNode().positionInRoot.y
+        assertTrue(top(newestFit.name) < top(olderFit.name))
+        inList("run_card_${newestFit.name}").performClick()
+        compose.onNodeWithText("15,02 km · 1:14:32 · 4:58 /km · 152 bpm").assertExists()
+        compose.onNodeWithText(newestFit.name).assertExists()
         controller.destroy()
     }
 
@@ -298,15 +347,14 @@ class StravaActivityTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
         compose.waitForIdle()
-        val rows = activity.findViewById<LinearLayout>(R.id.strava_runs).children.toList()
-        assertEquals(1, rows.size)
-        assertRunRow(
-            rows.single(),
+        assertCard(
+            missingTimestampFit.name,
             formatRunDate(missingTimestampFit.lastModified()),
-            null,
-            "850 m · 4:15 · 5:00 /km · 140 bpm",
-            activity.getString(R.string.strava_run_pending),
-            missingTimestampFit.name
+            "850 m",
+            "4:15",
+            "5:00 /km",
+            "140 bpm",
+            activity.getString(R.string.strava_run_pending)
         )
         controller.destroy()
     }
@@ -317,33 +365,32 @@ class StravaActivityTest {
             setLastModified(mtime)
         }
 
-    private fun assertRunRow(
-        row: View,
-        expectedTitle: String,
-        expectedWorkout: String?,
-        expectedMetrics: String?,
-        expectedStatus: String,
-        expectedFileName: String
-    ) {
-        assertEquals(expectedTitle, row.findViewById<TextView>(R.id.run_title).text.toString())
-        val workoutView = row.findViewById<TextView>(R.id.run_workout_name)
-        if (expectedWorkout == null) {
-            assertEquals(View.GONE, workoutView.visibility)
-        } else {
-            assertEquals(View.VISIBLE, workoutView.visibility)
-            assertEquals(expectedWorkout, workoutView.text.toString())
-        }
-        val metricsView = row.findViewById<TextView>(R.id.run_metrics)
-        if (expectedMetrics == null) {
-            assertEquals(View.GONE, metricsView.visibility)
-        } else {
-            assertEquals(View.VISIBLE, metricsView.visibility)
-            assertEquals(expectedMetrics, metricsView.text.toString())
-        }
-        assertEquals(expectedStatus, row.findViewById<TextView>(R.id.run_status).text.toString())
-        assertEquals(
-            expectedFileName,
-            row.findViewById<TextView>(R.id.run_file_name).text.toString()
+    private fun openServices() {
+        compose.onNodeWithTag("runs_services").performClick()
+    }
+
+    private fun assertStravaStatus(text: String) {
+        compose.onNodeWithTag("strava_status").assertTextEquals(text)
+    }
+
+    private fun tap(tag: String) {
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun inList(tag: String): SemanticsNodeInteraction {
+        compose.onNodeWithTag("runs_list").performScrollToNode(hasTestTag(tag))
+        return compose.onNodeWithTag(tag)
+    }
+
+    private fun assertCard(name: String, vararg texts: String) {
+        val card = inList("run_card_$name")
+        texts.forEach { card.assertTextContains(it) }
+    }
+
+    private fun saveTokens() {
+        StravaStores.fileBacked(StravaUploadRunner.stateDir(context).toPath()).tokens.save(
+            StravaTokens("access", "refresh", expiresAtEpochSeconds = Long.MAX_VALUE / 2)
         )
     }
 
@@ -436,7 +483,8 @@ class StravaActivityTest {
 
     private class FakeTransport : StravaHttpTransport {
         var tokenCalls = 0
-        var uploadCalls = 0
+        val uploadedFiles = mutableListOf<String>()
+        var uploadBody = READY
         var lastFields: Map<String, String> = emptyMap()
 
         override fun postForm(url: String, formFields: Map<String, String>): StravaHttpResponse {
@@ -454,15 +502,17 @@ class StravaActivityTest {
             fields: Map<String, String>,
             filePart: MultipartFilePart
         ): StravaHttpResponse {
-            uploadCalls++
+            uploadedFiles += filePart.fileName
             lastFields = fields
-            return StravaHttpResponse(
-                201,
-                """{"id":99,"status":"Your activity is ready.","error":null,"activity_id":4321}"""
-            )
+            return StravaHttpResponse(201, uploadBody)
         }
 
         override fun get(url: String, headers: Map<String, String>): StravaHttpResponse =
             StravaHttpResponse(500, """{"message":"unexpected poll"}""")
+
+        companion object {
+            const val READY =
+                """{"id":99,"status":"Your activity is ready.","error":null,"activity_id":4321}"""
+        }
     }
 }

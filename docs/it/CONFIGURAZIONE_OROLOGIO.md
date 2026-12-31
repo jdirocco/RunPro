@@ -167,10 +167,11 @@ Sull'orologio una corsa resta salvata finché il telefono non conferma di averla
 la manda appena torna raggiungibile o quando riapri RunPro. La prova completa è la F8 in `docs/FIELD_TESTING.md`.
 
 Per esportare automaticamente le corse ricevute in **Connessione Salute (Health Connect)** (sessione di corsa,
-percorso GPS, battito, distanza, passi e giri; sola scrittura), apri **RunPro → Corse** sul telefono e tocca
-**Grant Health Connect permissions**, poi **Export pending runs**. Stato e permessi compaiono nella stessa
-scheda. Puoi anche concedere i permessi a RunPro da **Impostazioni →
-Connessione Salute → Autorizzazioni app → RunPro**, oppure apri sul telefono la schermata dei permessi con:
+percorso GPS, battito, distanza, passi e giri; sola scrittura), apri **RunPro → Corse → Servizi e
+sincronizzazione** sul telefono e tocca **Concedi i permessi Health Connect**, poi **Esporta le corse in
+attesa**. Stato e permessi compaiono nello stesso pannello. Puoi anche concedere i permessi a RunPro da
+**Impostazioni → Connessione Salute → Autorizzazioni app → RunPro**, oppure apri sul telefono la schermata dei
+permessi con:
 
 ```bash
 adb -s <seriale del telefono> shell am start -n com.runpro.wear/com.runpro.mobile.healthconnect.PermissionsRationaleActivity
@@ -189,19 +190,21 @@ strava.clientSecret=<da https://www.strava.com/settings/api>
 strava.callbackHost=localhost
 ```
 
-Reinstalla l'app del telefono e apri **RunPro → Corse** dal launcher: tocca **Connect Strava** e autorizza il
-caricamento delle attività. Con **Upload new runs automatically** attivo ogni corsa ricevuta dall'orologio
-viene caricata come Corsa; altrimenti tocca **Upload pending runs** (serve anche per riprovare quelle fallite).
-Accanto a ogni corsa caricata c'è **Open on Strava**. La verifica completa è la sezione *Strava check*
-di `docs/FIELD_TESTING.md`.
+Reinstalla l'app del telefono e apri **RunPro → Corse → Servizi e sincronizzazione**: tocca **Collega Strava**
+e autorizza il caricamento delle attività. Con **Carica automaticamente le nuove corse** attivo ogni corsa
+ricevuta dall'orologio viene caricata come Corsa; altrimenti tocca **Carica le corse in attesa** (serve anche
+per riprovare quelle fallite). Su ogni corsa caricata c'è **Apri su Strava**. La verifica completa è la
+sezione *Strava check* di `docs/FIELD_TESTING.md`.
 
 Nella scheda **Corse** le attività sono ordinate dalla più recente, con riepilogo e stato Strava / Health
-Connect. **Dettagli corsa** mostra totali e tabella dei giri: **Scarica FIT** salva una copia in
-**Download/RunPro**, **Condividi FIT** apre il menu Android per una singola corsa. Non servono permessi di
-archiviazione. **Seleziona corse** abilita la selezione multipla; **Elimina selezionate** chiede conferma e
-rimuove solo le copie FIT sul telefono. Le attività già esportate, le copie scaricate e i file
-sull’orologio restano conservati. **Aggiorna corse** rilegge l’elenco dopo una nuova sincronizzazione.
-La verifica è *Phone Runs tab check (#222)* in `docs/FIELD_TESTING.md`.
+Connect. Dalla scheda di una corsa puoi sincronizzare solo quella: **Carica su Strava** (o **Riprova il
+caricamento su Strava**) ed **Esporta in Health Connect**. Toccando la corsa si aprono i dettagli, con totali
+e tabella dei giri: **Scarica FIT** salva una copia in **Download/RunPro**, **Condividi FIT** apre il menu
+Android per una singola corsa. Non servono permessi di archiviazione. **Seleziona** (o una pressione lunga su
+una corsa) abilita la selezione multipla; **Elimina selezionate** chiede conferma e rimuove solo le copie FIT
+sul telefono. Le attività già esportate, le copie scaricate e i file sull’orologio restano conservati. L’icona
+**Aggiorna corse** rilegge l’elenco dopo una nuova sincronizzazione. La verifica è *Phone Runs tab check
+(#222)* in `docs/FIELD_TESTING.md`.
 
 ## 7. Impostazioni dell'orologio per correre con RunPro
 

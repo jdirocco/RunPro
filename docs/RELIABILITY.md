@@ -641,3 +641,9 @@ unchanged (R1/R2/R4/R7).
 - Export ledgers deliberately retain remote identity/hash history after local deletion so a retransmitted
   FIT is still recognized; the disposable summary cache is pruned. Deletion never removes remote activities.
   Physical provider/share behaviour is the owner *Phone Runs tab check (#222)*; no field result is claimed.
+- Single-run sync (#295) adds no new path to a FIT file: `StravaUploader.uploadFile` and
+  `HealthConnectExporter.exportFile` read it on the same serial workers as batch and automatic sync, and the
+  ledgers make a repeated request harmless. `StravaSingleRunUploadTest` (`uploadFile uploads and retries only the
+  chosen run`), `StravaActivityTest` and `RunsScreenTest` check that only the chosen run is sent, that failures
+  can be retried and that FIT bytes stay identical (R3); `RunsScreenTest` holds a single-run export open on
+  its real worker while the list stays usable (R6).

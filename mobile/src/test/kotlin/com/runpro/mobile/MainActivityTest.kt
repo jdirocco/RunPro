@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
-import android.widget.TextView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -27,7 +26,6 @@ import com.runpro.mobile.workouts.WorkoutSyncRunner
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -125,7 +123,7 @@ class MainActivityTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java, callback).setup()
         compose.onNodeWithText("Runs").assertIsSelected()
         compose.waitForIdle()
-        assertFalse(controller.get().findViewById<TextView>(R.id.strava_message).text.isEmpty())
+        compose.onNodeWithTag("runs_message").assertIsDisplayed()
         controller.newIntent(share("Easy"))
         compose.onNodeWithText("Workouts").assertIsSelected()
         controller.newIntent(callback)
