@@ -376,7 +376,8 @@ dai passi: confrontala con il display del tapis roulant. La prova fisica è *Ind
 in `docs/FIELD_TESTING.md`.
 
 **Calibrazione (#219).** Dopo una corsa indoor di almeno 500 m, alla domanda «Salvare questa corsa?»
-compare anche **Calibra e salva**: imposta la distanza mostrata dal tapis roulant con la corona o con − / +
+compare anche **Calibra e salva**, nello spicchio blu con etichetta più larga (#300): imposta la distanza
+mostrata dal tapis roulant con la corona o con − / +
 (passi da 0,01) e tocca **Salva**. Se la differenza supera il 20 % vedi un avviso prima di salvare. La corsa
 viene corretta (file FIT, Strava, Health Connect) e la fonte che ha misurato la distanza (l’orologio o il
 footpod) impara la correzione per le corse successive. Puoi vedere, modificare (±0,005) o azzerare a ×1.000 la

@@ -112,6 +112,12 @@ through `BleSensorLink` and a synthetic running session. It does not invent data
 
 ## Diagnostic schedules
 
+`2026-12-24-round-display-clipping.json` (#300) records the Italian labels and clipping described
+in the Galaxy Watch 5 Pro field-photo report, plus the explicitly synthetic UI states used by
+`RoundDisplayLayoutTest`. It is a UI reproduction description, not a sensor trace or measured run.
+The tests use native text metrics and check circular corner bounds at 192 dp and 225 dp; they do not
+claim physical readability or colour validation.
+
 `2026-12-12-install-during-run.json` (#261) records the reported run start and package update 37 s
 later. No raw log or run id was attached; its journal listing is explicitly synthetic.
 `InstallTest.test_run_started_during_build_is_caught_before_install` models the journal appearing

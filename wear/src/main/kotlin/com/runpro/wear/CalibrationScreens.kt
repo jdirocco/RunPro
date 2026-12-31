@@ -2,12 +2,14 @@ package com.runpro.wear
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +27,7 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -70,34 +73,54 @@ internal fun CalibrateRunScreen(
     val focus = remember { FocusRequester() }
     val rotary = remember { RotarySteps() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    Column(
-        Modifier.fillMaxSize().padding(top = SCREEN_TOP.dp, bottom = SCREEN_BOTTOM.dp)
-            .testTag("calibrate-run")
-            .onRotaryScrollEvent {
-                rotary.steps(it.verticalScrollPixels).takeIf { steps -> steps != 0 }?.let(step)
-                true
-            }
-            .focusRequester(focus).focusable(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
-    ) {
-        Text(
-            stringResource(R.string.calibrate_title),
-            style = MaterialTheme.typography.labelMedium,
-            textAlign = TextAlign.Center
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screenSide = if (maxWidth < maxHeight) maxWidth else maxHeight
+        val footerMaxWidth = roundChordWidth(
+            screenSide = screenSide,
+            edgeInset = SCREEN_BOTTOM.dp
         )
-        TargetStepper(hundredths, step)
-        CalibrateRunFooter(recorded, unit, unitLabel, warning, target, save, cancel)
+        Column(
+            Modifier.fillMaxSize().padding(top = SCREEN_TOP.dp, bottom = SCREEN_BOTTOM.dp)
+                .testTag("calibrate-run")
+                .onRotaryScrollEvent {
+                    rotary.steps(it.verticalScrollPixels).takeIf { steps -> steps != 0 }?.let(step)
+                    true
+                }
+                .focusRequester(focus).focusable(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+        ) {
+            Text(
+                stringResource(R.string.calibrate_title),
+                modifier = Modifier.widthIn(max = roundChordWidth(screenSide, SCREEN_TOP.dp)),
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 2
+            )
+            TargetStepper(hundredths, step)
+            CalibrateRunFooter(
+                recorded,
+                unit,
+                unitLabel,
+                warning,
+                target,
+                footerMaxWidth,
+                save,
+                cancel
+            )
+        }
     }
 }
 
 @Composable
+@Suppress("LongParameterList")
 private fun CalibrateRunFooter(
     recorded: Distance,
     unit: DistanceUnit,
     unitLabel: String,
     warning: Boolean,
     target: Distance,
+    footerMaxWidth: Dp,
     save: (Distance) -> Unit,
     cancel: () -> Unit
 ) {
@@ -121,11 +144,18 @@ private fun CalibrateRunFooter(
             textAlign = TextAlign.Center
         )
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        CompactButton(stringResource(R.string.history_cancel), onClick = cancel)
+    Row(
+        modifier = Modifier.widthIn(max = footerMaxWidth),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        CompactButton(
+            stringResource(R.string.history_cancel),
+            Modifier.weight(1f, fill = false),
+            onClick = cancel
+        )
         CompactButton(
             stringResource(R.string.calibrate_save),
-            Modifier.testTag("calibrate-save")
+            Modifier.weight(1f, fill = false).testTag("calibrate-save")
         ) {
             save(target)
         }
@@ -247,6 +277,6 @@ private const val HUNDREDTHS = 100.0
 private const val FACTOR_STEP = 0.005
 private const val ROTARY_PIXELS_PER_STEP = 24f
 private const val SCREEN_TOP = 14
-private const val SCREEN_BOTTOM = 10
+private const val SCREEN_BOTTOM = 16
 private const val VALUE_WIDTH = 72
 private const val SIDE = 24
