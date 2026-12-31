@@ -11,12 +11,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.runpro.mobile.strava.StravaUploadRunner
 import com.runpro.mobile.watch.PhoneWatchConfigSyncer
 import com.runpro.mobile.watch.PhoneWatchConfigTransport
@@ -57,7 +59,11 @@ class MainActivityTest {
             }
         }
         PhoneWatchConfigSyncer.resetForTest(context)
-        context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences(MainActivity::class.java.name, Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .putBoolean(MainActivity.TUTORIAL_COMPLETED, true)
+            .commit()
         WorkoutSyncRunner.libraryDir(context).deleteRecursively()
     }
 
@@ -156,6 +162,95 @@ class MainActivityTest {
         compose.onNodeWithText("Allenamenti").assertIsDisplayed()
         compose.onNodeWithText("Orologio").assertIsDisplayed()
         compose.onNodeWithContentDescription("Passa al tema chiaro").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Apri guida").assertIsDisplayed()
+        controller.destroy()
+    }
+
+    @Test
+    fun `fresh launch shows skippable tutorial once and subsequent launches skip it`() {
+        val prefs = context.getSharedPreferences(
+            MainActivity::class.java.name,
+            Context.MODE_PRIVATE
+        )
+        prefs.edit().remove(MainActivity.TUTORIAL_COMPLETED).commit()
+
+        val firstLaunch = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.onNodeWithTag("tutorial_dialog").assertIsDisplayed()
+        compose.onNodeWithTag("tutorial_step_indicator").assertIsDisplayed()
+        compose.onNodeWithText("Step 1 of 4").assertIsDisplayed()
+        compose.onNodeWithTag("tutorial_step_title").assertTextEquals("Watch + Phone")
+
+        compose.onNodeWithTag("tutorial_skip_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("tutorial_dialog").assertDoesNotExist()
+        assertEquals(true, prefs.getBoolean(MainActivity.TUTORIAL_COMPLETED, false))
+        firstLaunch.destroy()
+
+        val secondLaunch = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.onNodeWithTag("tutorial_dialog").assertDoesNotExist()
+        compose.onNodeWithTag("phone_tab_runs").assertIsSelected()
+        secondLaunch.destroy()
+    }
+
+    @Test
+    fun `completing all 4 tutorial steps persists completion and survives recreation`() {
+        val prefs = context.getSharedPreferences(
+            MainActivity::class.java.name,
+            Context.MODE_PRIVATE
+        )
+        prefs.edit().remove(MainActivity.TUTORIAL_COMPLETED).commit()
+
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.onNodeWithTag("tutorial_step_title").assertTextEquals("Watch + Phone")
+        compose.onNodeWithTag("tutorial_back_button").assertDoesNotExist()
+
+        compose.onNodeWithTag("tutorial_next_button").performClick()
+        compose.onNodeWithText("Step 2 of 4").assertIsDisplayed()
+        compose.onNodeWithTag("tutorial_step_title").assertTextEquals("Runs & Sync")
+
+        controller.recreate()
+        compose.onNodeWithText("Step 2 of 4").assertIsDisplayed()
+        compose.onNodeWithTag("tutorial_step_title").assertTextEquals("Runs & Sync")
+
+        compose.onNodeWithTag("tutorial_next_button").performClick()
+        compose.onNodeWithText("Step 3 of 4").assertIsDisplayed()
+        compose.onNodeWithTag("tutorial_step_title").assertTextEquals("Workouts")
+
+        compose.onNodeWithTag("tutorial_next_button").performClick()
+        compose.onNodeWithText("Step 4 of 4").assertIsDisplayed()
+        compose.onNodeWithTag("tutorial_step_title").assertTextEquals("Watch Setup")
+
+        compose.onNodeWithTag("tutorial_done_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("tutorial_dialog").assertDoesNotExist()
+        assertEquals(true, prefs.getBoolean(MainActivity.TUTORIAL_COMPLETED, false))
+        controller.destroy()
+    }
+
+    @Test
+    fun `top bar guide button opens quick reference and replays tutorial`() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.onNodeWithTag("tutorial_dialog").assertDoesNotExist()
+
+        compose.onNodeWithTag("phone_guide_button").performClick()
+        compose.onNodeWithTag("guide_dialog").assertIsDisplayed()
+        compose.onNodeWithText("RunPro Guide").assertIsDisplayed()
+        compose.onNodeWithText("Watch & Phone sync tips").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Workout syntax quick reference")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        compose.onNodeWithTag("guide_replay_tutorial_button")
+            .performScrollTo()
+            .performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("guide_dialog").assertDoesNotExist()
+        compose.onNodeWithTag("tutorial_dialog").assertIsDisplayed()
+        compose.onNodeWithText("Step 1 of 4").assertIsDisplayed()
+
+        compose.onNodeWithTag("tutorial_skip_button").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("tutorial_dialog").assertDoesNotExist()
         controller.destroy()
     }
 

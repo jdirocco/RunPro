@@ -28,6 +28,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -40,6 +41,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
 import com.runpro.core.model.DisplayTheme
 import com.runpro.core.sync.strava.StravaConfig
+import com.runpro.mobile.guide.GuideDialog
+import com.runpro.mobile.guide.TutorialDialog
 import com.runpro.mobile.strava.StravaScreen
 import com.runpro.mobile.theme.PhoneTheme
 import com.runpro.mobile.watch.WatchTabScreen
@@ -49,11 +52,15 @@ import com.runpro.mobile.workouts.WorkoutsTab
 /** Single launcher and external-intent owner. The shell never starts a background service. */
 class MainActivity : ComponentActivity() {
     private var selectedTab by mutableStateOf(PhoneTab.RUNS)
+    private var showTutorial by mutableStateOf(false)
+    private var showGuide by mutableStateOf(false)
+    private var tutorialStep by mutableIntStateOf(0)
     private lateinit var strava: StravaScreen
     private lateinit var workouts: WorkoutsController
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val theme = if (getPreferences(MODE_PRIVATE).getBoolean(LIGHT_THEME, false)) {
+        val prefs = getPreferences(MODE_PRIVATE)
+        val theme = if (prefs.getBoolean(LIGHT_THEME, false)) {
             DisplayTheme.LIGHT
         } else {
             DisplayTheme.DARK
@@ -66,37 +73,48 @@ class MainActivity : ComponentActivity() {
         strava = StravaScreen(this) { selectedTab = PhoneTab.WORKOUTS }
         workouts = WorkoutsController(this)
         // A share is imported once: after recreation it is already in the library.
-        if (savedInstanceState == null) route(intent) else workouts.restoreState(savedInstanceState)
+        if (savedInstanceState == null) {
+            showTutorial = !prefs.getBoolean(TUTORIAL_COMPLETED, false)
+            route(intent)
+        } else {
+            showTutorial = savedInstanceState.getBoolean(STATE_SHOW_TUTORIAL, false)
+            showGuide = savedInstanceState.getBoolean(STATE_SHOW_GUIDE, false)
+            tutorialStep = savedInstanceState.getInt(STATE_TUTORIAL_STEP, 0)
+            workouts.restoreState(savedInstanceState)
+        }
         val toggleTheme = {
-            getPreferences(MODE_PRIVATE).edit {
+            prefs.edit {
                 putBoolean(LIGHT_THEME, theme != DisplayTheme.LIGHT)
             }
             recreate()
         }
+        val completeTutorial = {
+            prefs.edit { putBoolean(TUTORIAL_COMPLETED, true) }
+            showTutorial = false
+            tutorialStep = 0
+        }
         setContent {
             PhoneTheme(theme) {
-                PhoneShell(
+                PhoneActivityContent(
                     theme = theme,
-                    selected = selectedTab,
-                    actions = PhoneShellActions(
-                        onSelectTab = { selectedTab = it },
-                        onToggleTheme = toggleTheme
-                    )
-                ) { contentModifier ->
-                    when (selectedTab) {
-                        PhoneTab.RUNS -> AndroidView(
-                            factory = { strava.view },
-                            modifier = contentModifier
-                        )
-
-                        PhoneTab.WORKOUTS -> WorkoutsTab(workouts, contentModifier)
-
-                        PhoneTab.WATCH -> WatchTabScreen(
-                            onTogglePhoneTheme = toggleTheme,
-                            modifier = contentModifier
-                        )
-                    }
-                }
+                    selectedTab = selectedTab,
+                    strava = strava,
+                    workouts = workouts,
+                    showGuide = showGuide,
+                    showTutorial = showTutorial,
+                    tutorialStep = tutorialStep,
+                    onSelectTab = { selectedTab = it },
+                    onToggleTheme = toggleTheme,
+                    onOpenGuide = { showGuide = true },
+                    onDismissGuide = { showGuide = false },
+                    onReplayTutorial = {
+                        showGuide = false
+                        tutorialStep = 0
+                        showTutorial = true
+                    },
+                    onTutorialStepChange = { tutorialStep = it },
+                    onFinishTutorial = completeTutorial
+                )
             }
         }
     }
@@ -133,6 +151,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(TAB, selectedTab.name)
+        outState.putBoolean(STATE_SHOW_TUTORIAL, showTutorial)
+        outState.putBoolean(STATE_SHOW_GUIDE, showGuide)
+        outState.putInt(STATE_TUTORIAL_STEP, tutorialStep)
         workouts.saveState(outState)
         super.onSaveInstanceState(outState)
     }
@@ -157,9 +178,69 @@ class MainActivity : ComponentActivity() {
                     uri.path == "/oauth/callback"
             } == true
 
-    private companion object {
+    internal companion object {
         const val TAB = "phoneTab"
         const val LIGHT_THEME = "lightTheme"
+        const val TUTORIAL_COMPLETED = "tutorialCompleted"
+        const val STATE_SHOW_TUTORIAL = "showTutorial"
+        const val STATE_SHOW_GUIDE = "showGuide"
+        const val STATE_TUTORIAL_STEP = "tutorialStep"
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun PhoneActivityContent(
+    theme: DisplayTheme,
+    selectedTab: PhoneTab,
+    strava: StravaScreen,
+    workouts: WorkoutsController,
+    showGuide: Boolean,
+    showTutorial: Boolean,
+    tutorialStep: Int,
+    onSelectTab: (PhoneTab) -> Unit,
+    onToggleTheme: () -> Unit,
+    onOpenGuide: () -> Unit,
+    onDismissGuide: () -> Unit,
+    onReplayTutorial: () -> Unit,
+    onTutorialStepChange: (Int) -> Unit,
+    onFinishTutorial: () -> Unit
+) {
+    PhoneShell(
+        theme = theme,
+        selected = selectedTab,
+        actions = PhoneShellActions(
+            onSelectTab = onSelectTab,
+            onToggleTheme = onToggleTheme,
+            onOpenGuide = onOpenGuide
+        )
+    ) { contentModifier ->
+        when (selectedTab) {
+            PhoneTab.RUNS -> AndroidView(
+                factory = { strava.view },
+                modifier = contentModifier
+            )
+
+            PhoneTab.WORKOUTS -> WorkoutsTab(workouts, contentModifier)
+
+            PhoneTab.WATCH -> WatchTabScreen(
+                onTogglePhoneTheme = onToggleTheme,
+                modifier = contentModifier
+            )
+        }
+    }
+    if (showGuide) {
+        GuideDialog(
+            onDismiss = onDismissGuide,
+            onReplayTutorial = onReplayTutorial
+        )
+    }
+    if (showTutorial) {
+        TutorialDialog(
+            step = tutorialStep,
+            onStepChange = onTutorialStepChange,
+            onFinish = onFinishTutorial
+        )
     }
 }
 
