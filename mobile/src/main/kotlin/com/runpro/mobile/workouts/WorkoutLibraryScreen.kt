@@ -171,7 +171,7 @@ private fun WorkoutRow(
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (item.errors.isEmpty()) {
-                    MaterialTheme.colorScheme.onSurface
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
                     MaterialTheme.colorScheme.error
                 }

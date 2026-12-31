@@ -481,7 +481,7 @@ private fun ZoneQuickCopyRow(
     Text(
         text = label,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Row(
         modifier = Modifier.fillMaxWidth(),

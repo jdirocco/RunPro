@@ -1,5 +1,6 @@
 package com.runpro.mobile.watch
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -283,7 +284,7 @@ private fun SyncStatusDetails(uiState: PhoneWatchConfigUiState) {
             }
         ),
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag("watch-sync-state")
     )
 }
@@ -322,7 +323,8 @@ private fun SectionNavigationCard(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
-            .border(1.dp, MaterialTheme.colorScheme.outline, NavCardShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, NavCardShape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, NavCardShape)
             .clickable(onClick = onClick)
             .testTag(testTag)
             .padding(16.dp),
@@ -338,7 +340,7 @@ private fun SectionNavigationCard(
             Text(
                 text = summary,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Text(
