@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">RunPro</string>
     <string name="health_connect_rationale_title">RunPro e Health Connect</string>
     <string name="health_connect_rationale_body">RunPro esporta in Health Connect le corse completate e sincronizzate dall’orologio, così app come Samsung Health possono mostrarle.\n\nRunPro richiede accesso in sola scrittura a:\n• Sessioni di corsa e giri\n• Percorsi GPS\n• Serie della frequenza cardiaca\n• Distanza\n• Passi\n\nRunPro non legge i dati sanitari scritti da altre app.</string>
@@ -337,4 +337,37 @@
     <string name="watch_err_pace_fast_faster_slow">Il passo veloce deve essere più rapido del passo lento.</string>
     <string name="watch_err_cooldown_range">Deve essere tra 5 e 300 s.</string>
     <string name="watch_err_auto_lap_range">Deve essere tra 50 e 50000 m.</string>
+
+    <!-- Tutorial iniziale -->
+    <string name="guide_tutorial_step_indicator">Passo %1$d di %2$d</string>
+    <string name="guide_tutorial_skip">Salta</string>
+    <string name="guide_tutorial_back">Indietro</string>
+    <string name="guide_tutorial_next">Avanti</string>
+    <string name="guide_tutorial_done">Inizia</string>
+    <string name="guide_tutorial_step1_title">Orologio + Telefono</string>
+    <string name="guide_tutorial_step1_body">L’orologio registra ogni corsa in autonomia con GPS, sensori BLE esterni e giornale anti-crash.\n\nQuesta app è il tuo compagno su telefono: consulta le corse, scrivi allenamenti e configura l’orologio su uno schermo più grande.</string>
+    <string name="guide_tutorial_step2_title">Corse e sincronizzazione</string>
+    <string name="guide_tutorial_step2_body">Le corse completate si trasferiscono automaticamente dall’orologio via Bluetooth.\n\nCarica singole corse o attiva la sincronizzazione automatica su Strava e Health Connect, oppure esporta e condividi i file .fit.</string>
+    <string name="guide_tutorial_step3_title">Allenamenti</string>
+    <string name="guide_tutorial_step3_body">Scrivi allenamenti strutturati con evidenziazione della sintassi, modelli e suggerimenti.\n\nInviali all’orologio e controlla a colpo d’occhio quali sono sincronizzati o da risincronizzare.</string>
+    <string name="guide_tutorial_step4_title">Configura orologio</string>
+    <string name="guide_tutorial_step4_body">Personalizza da telefono 1–10 schermate dati, zone di FC e passo, avvisi e priorità dei sensori.\n\nLe modifiche si sincronizzano con l’orologio e valgono dalla prossima corsa.</string>
+
+    <!-- Guida in-app -->
+    <string name="guide_title">Guida RunPro</string>
+    <string name="guide_close">Chiudi</string>
+    <string name="guide_replay_tutorial">Rivedi il tutorial (4 passi)</string>
+    <string name="guide_replay_tutorial_note">Ripercorri come lavorano insieme orologio e telefono.</string>
+    <string name="guide_sync_title">Consigli di sincronizzazione</string>
+    <string name="guide_sync_tip_runs">• Corse: tieni attivo il Bluetooth con i dispositivi vicini. Le corse completate arrivano automaticamente nella scheda Corse.</string>
+    <string name="guide_sync_tip_workouts">• Allenamenti: premi Invia o Risincronizza per mandarli all’orologio. I badge mostrano Sull’orologio, Da risincronizzare o Non inviato.</string>
+    <string name="guide_sync_tip_watch">• Impostazioni orologio: le modifiche nella scheda Orologio si sincronizzano e valgono dalla corsa successiva (una corsa attiva mantiene le impostazioni iniziali).</string>
+    <string name="guide_sync_tip_battery">• Batteria: l’app telefono non esegue servizi in background a vuoto; i trasferimenti avvengono su richiesta.</string>
+    <string name="guide_syntax_title">Riferimento rapido sintassi allenamenti</string>
+    <string name="guide_syntax_structure">• Struttura: name: Titolo opzionale alla riga 1, intestazioni (Riscaldamento, Principale 3x, Defaticamento) e una riga vuota per chiudere le ripetute.</string>
+    <string name="guide_syntax_steps">• Passi: - [testo] &lt;fine&gt; [obiettivo] [cadenza]</string>
+    <string name="guide_syntax_end">• Fine passo: 10m, 30s, 1\'30\" (m = minuti), 400mtr, 2km oppure lap.</string>
+    <string name="guide_syntax_targets" formatted="false" tools:ignore="TypographyDashes">• Obiettivi: Z2 HR, 75-80% HR, 90-95% LTHR, 150-160bpm, Z3 Pace, 4:05-4:15/km Pace, 175-185spm.</string>
+    <string name="guide_syntax_example_label">Esempio</string>
+    <string name="guide_syntax_example" tools:ignore="TypographyDashes">name: Soglia 3x2km\n\nRiscaldamento\n- 15m Z2 HR\n\nPrincipale 3x\n- 2km 4:05-4:15/km Pace\n- Recupero 90s Z1 HR\n\nDefaticamento\n- 10m</string>
 </resources>

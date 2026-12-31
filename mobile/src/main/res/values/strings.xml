@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">RunPro</string>
     <string name="health_connect_rationale_title">RunPro and Health Connect</string>
     <string name="health_connect_rationale_body">RunPro exports finished runs synced from your watch into Health Connect so apps such as Samsung Health can display them.\n\nRunPro requests write-only access for:\n• Running exercise sessions and laps\n• GPS exercise routes\n• Heart rate series\n• Distance\n• Steps\n\nRunPro does not read health data written by other apps.</string>
@@ -322,4 +322,37 @@
     <string name="watch_err_pace_fast_faster_slow">Fast pace must be faster than slow pace.</string>
     <string name="watch_err_cooldown_range">Must be between 5 and 300 s.</string>
     <string name="watch_err_auto_lap_range">Must be between 50 and 50000 m.</string>
+
+    <!-- First-launch tutorial -->
+    <string name="guide_tutorial_step_indicator">Step %1$d of %2$d</string>
+    <string name="guide_tutorial_skip">Skip</string>
+    <string name="guide_tutorial_back">Back</string>
+    <string name="guide_tutorial_next">Next</string>
+    <string name="guide_tutorial_done">Get started</string>
+    <string name="guide_tutorial_step1_title">Watch + Phone</string>
+    <string name="guide_tutorial_step1_body">Your watch records every run standalone with GPS, external BLE sensors, and crash-safe journaling.\n\nThis phone app is your companion: browse runs, write workouts, and configure the watch on a larger screen.</string>
+    <string name="guide_tutorial_step2_title">Runs &amp; Sync</string>
+    <string name="guide_tutorial_step2_body">Finished runs transfer automatically from your watch over Bluetooth.\n\nUpload single runs or enable auto-sync to Strava and Health Connect, or export and share .fit files.</string>
+    <string name="guide_tutorial_step3_title">Workouts</string>
+    <string name="guide_tutorial_step3_body">Write structured workouts with syntax highlighting, templates, and smart completions.\n\nSend workouts to your watch and track at a glance which ones are synced or need re-sync.</string>
+    <string name="guide_tutorial_step4_title">Watch Setup</string>
+    <string name="guide_tutorial_step4_body">Customize 1–10 data screens, heart rate and pace zones, alerts, and sensor priorities from your phone.\n\nChanges sync to the watch and take effect on your next run.</string>
+
+    <!-- In-app guide -->
+    <string name="guide_title">RunPro Guide</string>
+    <string name="guide_close">Close</string>
+    <string name="guide_replay_tutorial">Replay 4-step tutorial</string>
+    <string name="guide_replay_tutorial_note">Walk through how the watch and phone work together.</string>
+    <string name="guide_sync_title">Watch &amp; Phone sync tips</string>
+    <string name="guide_sync_tip_runs">• Runs: Keep Bluetooth on and both devices nearby. Finished runs transfer automatically to the Runs tab.</string>
+    <string name="guide_sync_tip_workouts">• Workouts: Tap Send or Re-sync to push workouts to the watch. Badges show On watch, Needs re-sync, or Not sent.</string>
+    <string name="guide_sync_tip_watch">• Watch settings: Edits in the Watch tab sync to the watch and apply to the next run (active runs keep their start settings).</string>
+    <string name="guide_sync_tip_battery">• Battery: The phone app runs no idle background service; syncs happen on demand.</string>
+    <string name="guide_syntax_title">Workout syntax quick reference</string>
+    <string name="guide_syntax_structure">• Structure: Optional name: Title on line 1, section headers (Warmup, Main Set 3x, Cooldown), and a blank line to end a repeat block.</string>
+    <string name="guide_syntax_steps">• Steps: - [cue] &lt;end&gt; [target] [cadence]</string>
+    <string name="guide_syntax_end">• End conditions: 10m, 30s, 1\'30\" (m = minutes), 400mtr, 2km, or lap.</string>
+    <string name="guide_syntax_targets" formatted="false" tools:ignore="TypographyDashes">• Targets: Z2 HR, 75-80% HR, 90-95% LTHR, 150-160bpm, Z3 Pace, 4:05-4:15/km Pace, 175-185spm.</string>
+    <string name="guide_syntax_example_label">Example</string>
+    <string name="guide_syntax_example" tools:ignore="TypographyDashes">name: Threshold 3x2km\n\nWarmup\n- 15m Z2 HR\n\nMain Set 3x\n- 2km 4:05-4:15/km Pace\n- Recovery 90s Z1 HR\n\nCooldown\n- 10m</string>
 </resources>
