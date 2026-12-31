@@ -118,15 +118,9 @@ internal class SampleGate(internal var policy: SourcePolicy) {
         for (metric in metrics) {
             val rule = policy.forMetric(metric)
             val from = sources[metric]
-            val candidates = readings.values.filter {
-                it.metric == metric && it.time <= time &&
-                    time.elapsedSince(it.time) < rule.staleAfter
-            }
+            val candidates = readings.freshCandidates(metric, time, rule.staleAfter)
             // Keep the current source on a priority tie, avoiding oscillation between equal devices.
-            val to = candidates.minWithOrNull(
-                compareBy<Sample> { rule.rank(it.source) }.thenBy { it.source != from }
-                    .thenBy { it.source.value }
-            )?.source
+            val to = selectSource(candidates, from, rule)
             when {
                 // Nothing can take over: the silent source keeps the metric, so its late data counts.
                 to == null && from != null -> {
@@ -134,11 +128,15 @@ internal class SampleGate(internal var policy: SourcePolicy) {
                         silenced += metric
                         silencedSources += from
                     }
-                    if (betweenBatches(metric, from, time)) {
+                    if (readings.betweenBatches(metric, from, time, BATCH_WINDOW)) {
                         batching += metric
                     } else {
                         batching -= metric
                     }
+                }
+
+                from == null && to == null -> {
+                    adoptFirstBatch(metric, time, rule.staleAfter)?.let { switches += it }
                 }
 
                 from == to -> {
@@ -158,10 +156,38 @@ internal class SampleGate(internal var policy: SourcePolicy) {
         return Arbitration(switches, silenced, silencedSources, backfill)
     }
 
-    /** A reported loss (GPS lost, no skin contact) removes the reading, so it ends the window at once. */
-    private fun betweenBatches(metric: Metric, source: SourceId, time: Timestamp): Boolean =
-        source == SourceId.HEALTH_SERVICES &&
-            readings[metric to source]?.let { time.elapsedSince(it.time) < BATCH_WINDOW } == true
+    /**
+     * Adopts Health Services as the initial source when its first delivery is a late batch (#304),
+     * keeping the metric silent until a fresh sample arrives.
+     */
+    private fun adoptFirstBatch(
+        metric: Metric,
+        time: Timestamp,
+        staleAfter: Duration
+    ): RunEvent.SourceSwitched? {
+        val batched = readings[metric to SourceId.HEALTH_SERVICES]?.takeIf { it.time <= time }
+        if (batched == null) {
+            silent.remove(metric)
+            batching.remove(metric)
+            return null
+        }
+        val event = switchTo(
+            metric,
+            from = null,
+            to = SourceId.HEALTH_SERVICES,
+            stale = false,
+            window = emptyList(),
+            time = batched.time,
+            staleAfter = staleAfter
+        )
+        if (time.elapsedSince(batched.time) >= staleAfter) {
+            silent += metric
+            if (readings.betweenBatches(metric, SourceId.HEALTH_SERVICES, time, BATCH_WINDOW)) {
+                batching += metric
+            }
+        }
+        return event
+    }
 
     /**
      * A takeover is dated when the old source fell silent, so a later backfill of another metric is not pushed
@@ -221,7 +247,9 @@ internal class SampleGate(internal var policy: SourcePolicy) {
             readings.remove(event.metric to event.from)
         }
         sources[event.metric] = event.to
-        switchedAt[event.metric] = event.time
+        if (event.from != null || event.to != SourceId.HEALTH_SERVICES) {
+            switchedAt[event.metric] = event.time
+        }
         silent.remove(event.metric)
         batching.remove(event.metric)
         held.remove(event.metric)
@@ -256,3 +284,30 @@ internal class SampleGate(internal var policy: SourcePolicy) {
 /** The metrics that have a source, silent or not. */
 private fun Map<Metric, SourceId?>.held(): Map<Metric, SourceId> =
     mapNotNull { (metric, source) -> source?.let { metric to it } }.toMap()
+
+private fun Map<Pair<Metric, SourceId>, Sample>.freshCandidates(
+    metric: Metric,
+    time: Timestamp,
+    staleAfter: Duration
+): List<Sample> = values.filter {
+    it.metric == metric && it.time <= time && time.elapsedSince(it.time) < staleAfter
+}
+
+private fun selectSource(
+    candidates: List<Sample>,
+    from: SourceId?,
+    rule: MetricSourcePolicy
+): SourceId? = candidates.minWithOrNull(
+    compareBy<Sample> { rule.rank(it.source) }
+        .thenBy { it.source != from }
+        .thenBy { it.source.value }
+)?.source
+
+/** A reported loss (GPS lost, no skin contact) removes the reading, so it ends the window at once. */
+private fun Map<Pair<Metric, SourceId>, Sample>.betweenBatches(
+    metric: Metric,
+    source: SourceId,
+    time: Timestamp,
+    window: Duration
+): Boolean = source == SourceId.HEALTH_SERVICES &&
+    this[metric to source]?.let { time.elapsedSince(it.time) < window } == true

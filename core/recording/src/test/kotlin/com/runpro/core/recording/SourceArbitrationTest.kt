@@ -1,5 +1,7 @@
 package com.runpro.core.recording
 
+import com.runpro.core.journal.JournalReader
+import com.runpro.core.journal.JournalWriter
 import com.runpro.core.model.HeartRate
 import com.runpro.core.model.Metric
 import com.runpro.core.model.RunEvent
@@ -7,12 +9,14 @@ import com.runpro.core.model.SensorEvent
 import com.runpro.core.model.SourceId
 import com.runpro.core.model.SwitchReason
 import com.runpro.core.recording.TestTime.at
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import org.junit.jupiter.api.io.TempDir
 
 class SourceArbitrationTest {
     @Test
@@ -232,6 +236,100 @@ class SourceArbitrationTest {
         assertEquals(setOf(Metric.HEART_RATE), machine.state.activeSources.keys)
         machine.handle(hr(8, 0))
         assertEquals(emptyMap(), machine.state.activeSources)
+    }
+
+    @Test
+    fun `a first Health Services batch delivered 18 s after start is recorded and recovered (#304)`(
+        @TempDir dir: Path
+    ) {
+        val file = dir.resolve("first-late-batch.journal")
+        val session = RecordingSession(journal = JournalWriter.create(file))
+        session.use {
+            session.handle(prepare(-10))
+            session.handle(start(0))
+            // A preferred strap starts at 10 s, clamping any later switch event time to >= 10 s.
+            (1..18).forEach { second ->
+                if (second >= 10) assertTrue(session.handle(hr(second, 150, STRAP)))
+                session.handle(tick(second))
+            }
+            // First Health Services batch arrives at 18 s with 0..18 s distance and speed samples.
+            (0..18).forEach { second ->
+                assertTrue(
+                    session.handle(dist(second, second * 1.5)),
+                    "distance at $second s"
+                )
+                assertTrue(
+                    session.handle(speed(second, 1.5)),
+                    "speed at $second s"
+                )
+            }
+            session.handle(stop(19))
+        }
+
+        assertEquals(27.0, session.state.totals.distance.meters, 1e-9)
+        assertEquals(18.seconds, session.state.totals.moving)
+        val switches = session.state.run!!.events.filterIsInstance<RunEvent.SourceSwitched>()
+        assertEquals(
+            listOf(
+                Metric.HEART_RATE to STRAP,
+                Metric.DISTANCE to WATCH,
+                Metric.SPEED to WATCH
+            ),
+            switches.map { it.metric to it.to }
+        )
+
+        assertTrue(session.state.journalSaved)
+        val recovered = RecordedRun.from(JournalReader.read(file))
+        // 9 HR samples (10..18 s) + 19 distance samples (0..18 s) + 19 speed samples (0..18 s).
+        assertEquals(9 + 19 + 19, recovered.samples.size)
+        assertEquals(session.state.run!!.events, recovered.run.events)
+        assertEquals(session.state.totals, recovered.state.totals)
+    }
+
+    @Test
+    fun `a stale first Health Services batch counts without showing stale values (#304)`() {
+        val machine = runningMachine()
+        (1..16).forEach { machine.handle(tick(it)) }
+        (0..10).forEach { second ->
+            assertTrue(machine.handle(hr(second, 120 + second)), "hr at $second s")
+            assertTrue(machine.handle(dist(second, second * 2.0)), "distance at $second s")
+        }
+        assertNull(machine.state.current.heartRate)
+        assertEquals(WATCH, machine.state.activeSources[Metric.HEART_RATE])
+        assertEquals(WATCH, machine.state.activeSources[Metric.DISTANCE])
+        assertEquals(20.0, machine.state.totals.distance.meters, 1e-9)
+        assertEquals(HeartRate(130), machine.state.totals.maxHeartRate)
+    }
+
+    @Test
+    fun `a live preferred or backup source wins over a late first Health Services batch (#304)`() {
+        val machine = runningMachine()
+        (0..15).forEach { second ->
+            assertTrue(machine.handle(hr(second, 150, STRAP)))
+            assertTrue(machine.handle(dist(second, second * 2.0, SourceId.FUSED_LOCATION)))
+            machine.handle(tick(second))
+        }
+        // Health Services delivers its first batch at 15 s (0..15 s).
+        // Preferred STRAP keeps HR and rejects all late Health Services HR samples.
+        (0..15).forEach { second ->
+            assertFalse(machine.handle(hr(second, 110)), "hs hr at $second s")
+        }
+        assertEquals(STRAP, machine.state.activeSources[Metric.HEART_RATE])
+        assertEquals(
+            listOf(null to STRAP),
+            machine.switches().filter { it.metric == Metric.HEART_RATE }.map { it.from to it.to }
+        )
+
+        // Live backup FUSED_LOCATION keeps distance for 0..14 s; Health Services only wins once at 15 s.
+        (0..14).forEach { second ->
+            assertFalse(machine.handle(dist(second, second * 1.5)), "hs dist at $second s")
+        }
+        assertTrue(machine.handle(dist(15, 22.5)))
+        assertEquals(WATCH, machine.state.activeSources[Metric.DISTANCE])
+        assertEquals(
+            listOf(null to SourceId.FUSED_LOCATION, SourceId.FUSED_LOCATION to WATCH),
+            machine.switches().filter { it.metric == Metric.DISTANCE }.map { it.from to it.to }
+        )
     }
 
     private fun RecordingStateMachine.switches() =
