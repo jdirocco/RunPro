@@ -28,27 +28,27 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
 
 ## Standard scenarios
 
-| Id | Scenario | What to check |
-|---|---|---|
-| F1 | 30 min easy run, strap + GPS | No HR gaps > 10 s, distance vs known route |
-| F2 | Strap dropout: take the strap off for 60 s mid-run, put it back | Switch to wrist HR, return to strap < 10 s |
-| F3 | Force stop the app during a run (Settings → Apps → Force stop), reopen | Fixed **Resume run** / **Save and finish** / **Discard** prompt (2-step discard confirmation); **Cancel** interrupts an in-progress restore without losing the journal; **Resume run** retains run and ≤ 5 s lost; **Save and finish** appears in History and queues sync |
-| F4 | Reboot the watch during a run | Immediate **Save and finish** / **Discard** prompt (never **Resume run**) without ambient closing the app; **Save and finish** closes at last retained time (visible in History, queued for sync) and **Discard** removes it and returns to Home |
-| F5 | 2–3 h long run | Battery %/h (summary and sensor log, #26), no drops, file exported |
-| F6 | Track or treadmill with footpod | Footpod distance vs GPS vs real |
-| F18 | Silent or absent paired sensors (#242/#259): 20 min run with AOD, first with a paired footpod in range but off the shoe; repeat with a paired strap/footpod not worn and out of range | No sensor lost/back alerts for a sensor that never sends data; after three silent sessions or consecutive CONNECT timeouts, log shows 15/30/60 s retries with the cause. Compare battery %/h with F1. Then wear/wake the sensor and bring it into range: allow up to 60 s plus setup for its first data. After it streams, take it out of range for several minutes and return it: retries stay at 1/2/4/8 s and data returns in < 10 s (R8), with recording uninterrupted throughout (R4) |
-| F14 | Run with a Stryd (#21, see below) | Power on the data screen and in the FIT; RunPro distance within 1 % of the Stryd app |
-| F7 | Run with the phone left at home | Watch-only GPS, sync later |
-| F9 | Auto-lap and structured workouts | Correct lap summaries, countdowns and haptics with screen on/off; pauses freeze targets (see below) |
-| F8 | Phone sync: phone app installed, several runs with the phone out of range for some of them, then in range | Every run in the phone's `files/runs` once, journals gone from the watch (see below) |
-| F10 | IMU capture and battery cost (see below) | 50 Hz without gaps, battery %/h with IMU off, accelerometer, accelerometer + gyroscope |
-| F11 | Low-resource warnings and automatic saving (see below) | Initial battery, running/paused warnings, saved automatic stop and exercise shutdown |
-| F12 | Screen off (#108): 10 min walk or run with watch GPS and wrist HR only, wrist down so the screen stays off for at least 3 min at a time | Continuous track, distance, HR and cadence in the FIT and on Strava, including the screen-off stretches |
-| F13 | Fused location near buildings (#96, see below) | GPS ready during warm-up where Health Services stays acquiring; no distance while standing; switch events; battery %/h |
-| F15 | Treadmill run in indoor mode (#218, see below) | No GPS, treadmill exercise type, distance vs treadmill display, FIT `treadmill`, Strava trainer, Health Connect treadmill |
-| F16 | Indoor calibration (#219, see below) | Calibrate & save corrects the run and the next runs; manual factors in Settings and Sensors |
-| F17 | GPS calibration suggestion (#220, see below) | An open-sky outdoor run suggests the footpod/Stryd factor; an indoor run suggests the watch's; nothing changes until applied |
-| F9 | Start a workout in Gear Tracker (or another Health Services app), then a RunPro run; during it start a workout in the other app again | RunPro takes over at its start; when the other app takes over, the run keeps recording (timer, strap) without wrist HR and GPS, and the log shows it |
+| Id | Scenario | What to check | Status |
+|---|---|---|---|
+| F1 | 30 min easy run, strap + GPS | No HR gaps > 10 s, distance vs known route | Passed (#14, closed 2026-12-31) |
+| F2 | Strap dropout: take the strap off for 60 s mid-run, put it back | Switch to wrist HR, return to strap < 10 s | Pending re-check (#22) |
+| F3 | Force stop the app during a run (Settings → Apps → Force stop), reopen | Fixed **Resume run** / **Save and finish** / **Discard** prompt (2-step discard confirmation); **Cancel** interrupts an in-progress restore without losing the journal; **Resume run** retains run and ≤ 5 s lost; **Save and finish** appears in History and queues sync | Passed 2026-12-31 (#14; 2× force-stop + same-boot resume) |
+| F4 | Reboot the watch during a run | Immediate **Save and finish** / **Discard** prompt (never **Resume run**) without ambient closing the app; **Save and finish** closes at last retained time (visible in History, queued for sync) and **Discard** removes it and returns to Home | Passed 2026-12-31 (#14; reboot + Save and finish) |
+| F5 | 2–3 h long run | Battery %/h (summary and sensor log, #26), no drops, file exported | Pending (#22; 3 h run) |
+| F6 | Track or treadmill with footpod | Footpod distance vs GPS vs real | Partial — pending streaming footpod re-check (#22) |
+| F18 | Silent or absent paired sensors (#242/#259): 20 min run with AOD, first with a paired footpod in range but off the shoe; repeat with a paired strap/footpod not worn and out of range | No sensor lost/back alerts for a sensor that never sends data; after three silent sessions or consecutive CONNECT timeouts, log shows 15/30/60 s retries with the cause. Compare battery %/h with F1. Then wear/wake the sensor and bring it into range: allow up to 60 s plus setup for its first data. After it streams, take it out of range for several minutes and return it: retries stay at 1/2/4/8 s and data returns in < 10 s (R8), with recording uninterrupted throughout (R4) | Partial — first half (silent/out-of-range backoff) passed 2026-12-27/29/31 (#22); second half pending streaming footpod |
+| F14 | Run with a Stryd (#21, see below) | Power on the data screen and in the FIT; RunPro distance within 1 % of the Stryd app | Waiting for Stryd |
+| F7 | Run with the phone left at home | Watch-only GPS, sync later | Pending |
+| F9 | Auto-lap and structured workouts | Correct lap summaries, countdowns and haptics with screen on/off; pauses freeze targets (see below) | Passed 2026-12-14 (#155) |
+| F8 | Phone sync: phone app installed, several runs with the phone out of range for some of them, then in range | Every run in the phone's `files/runs` once, journals gone from the watch (see below) | In progress — 14/20 delivered (#75); phone-out-of-range runs & final count pending |
+| F10 | IMU capture and battery cost (see below) | 50 Hz without gaps, battery %/h with IMU off, accelerometer, accelerometer + gyroscope | In progress — 3/10 ref runs, 0/3 standalone battery runs (#91) |
+| F11 | Low-resource warnings and automatic saving (see below) | Initial battery, running/paused warnings, saved automatic stop and exercise shutdown | Low-battery passed 2027-01-02 (#71); storage exhaustion emulator-only |
+| F12 | Screen off (#108): 10 min walk or run with watch GPS and wrist HR only, wrist down so the screen stays off for at least 3 min at a time | Continuous track, distance, HR and cadence in the FIT and on Strava, including the screen-off stretches | Passed (#14) |
+| F13 | Fused location near buildings (#96, see below) | GPS ready during warm-up where Health Services stays acquiring; no distance while standing; switch events; battery %/h | Pending |
+| F15 | Treadmill run in indoor mode (#218, see below) | No GPS, treadmill exercise type, distance vs treadmill display, FIT `treadmill`, Strava trainer, Health Connect treadmill | Partial — 4 treadmill runs passed (#14/#75); step 4 (streaming footpod) & screenshots pending |
+| F16 | Indoor calibration (#219, see below) | Calibrate & save corrects the run and the next runs; manual factors in Settings and Sensors | Partial — `Calibrate & save` confirmed 2026-12-29 (#219); full multi-speed & footpod check pending |
+| F17 | GPS calibration suggestion (#220, see below) | An open-sky outdoor run suggests the footpod/Stryd factor; an indoor run suggests the watch's; nothing changes until applied | Pending |
+| F9 | Start a workout in Gear Tracker (or another Health Services app), then a RunPro run; during it start a workout in the other app again | RunPro takes over at its start; when the other app takes over, the run keeps recording (timer, strap) without wrist HR and GPS, and the log shows it | Passed (owner-confirmed with Samsung Health in parallel) |
 
 ## Crash and force-stop recovery (F3/F4, #199, #256)
 
@@ -86,8 +86,7 @@ Watch setup step by step (in Italian, for the owner): `docs/it/CONFIGURAZIONE_OR
    run**; at most a short **Checking saved runs…** without a title. The sensor log must not show a
    `RunRecovery` unreadable journal.
 
-These are owner procedures awaiting physical results. The committed #199 trace is a synthetic
-reconstruction, not evidence that these device checks have passed.
+Status (2026-12-31, #14 closed): F3 (two force-stops with same-boot resume) and F4 (mid-run reboot with **Save and finish**, no **Resume** offered across boots, single service lifetime, #256/#258 timing logs, #20 exit log) passed on Galaxy Watch 5 Pro (`0.1.0-fieldtest`). Still unexercised on device: confirmed **Discard**, **Cancel** mid-restore, and `START_STICKY` system process death. The committed #199 trace remains a synthetic reconstruction.
 
 ## Auto-lap and interval check (F9)
 
@@ -126,8 +125,8 @@ data pages show a one-line strip. The control wedge reads **Next step** until th
 always-on screen (step and target, no countdown). Pause mid-step: the countdown must freeze. Completion
 must show that recording continues until Stop. A **Next step** press within 2 s of an automatic step end
 only ends that step; distance steps vibrate at 45, 30 and 15 m left. Delete the running workout from the
-list after the run: the saved run and its FIT laps must be unchanged. Report actual observations; JVM
-replay is not a physical result.
+list after the run: the saved run and its FIT laps must be unchanged. Report actual observations.
+Status (2026-12-14, #155): structured workouts and auto-lap verified on Galaxy Watch 5 Pro.
 
 ## IMU capture and reference runs (F10)
 
@@ -207,7 +206,9 @@ retry. Do not fill the owner's watch for this check. ENOSPC retry and exhausted-
 have deterministic real-file JVM coverage in `LowResourceReplayTest` and `ReservedStorageTest`.
 
 Report the build, simulated levels, screen/paused state, summary and journal observations as a field
-report. These are procedures awaiting physical results, not a claim that F11 has passed.
+report. Status (2027-01-02, #71): the simulated low-battery checks (15% warning in warm-up/running, 16%
+clear, 3% automatic stop while running and while paused with screen off, 3% rejected start in warm-up, and
+phone sync) passed on Galaxy Watch 5 Pro (`0.1.0-fieldtest`). Storage-exhaustion steps remain emulator-only.
 
 ## Stryd check (F14)
 
@@ -405,7 +406,9 @@ Report phone model/API, locale/theme, recipient, actual filenames, provider resu
    relevant traces to a field report; **Settings → Diagnostics → Export logs** sends them to the phone
    (see *Diagnostics and sensor log check (#20)*).
 
-Record the watch observations in a field report. No physical result for these steps is claimed by JVM tests.
+Record the watch observations in a field report. Status (2027-01-02, #27): steps 1 (settings persistence,
+unit conversion, clearing profile values) and 2 (countdown cancel/leave/expire) passed on Galaxy Watch 5 Pro.
+Steps 3 and 4 (auto-pause with speed/GPS, summary units, debug trace on/off) remain pending.
 
 ## Data screens check (#23, #143, #144, #188)
 
@@ -523,6 +526,10 @@ JVM/Robolectric tests do not claim physical watch results.
 Report the build, Always On Display on/off and what each step showed, with the exported logs (the sensor
 log has `service destroyed` only after Done, Discard or the 10 minutes).
 
+Status (2027-01-02, #213, #311): step 1 (including ≥ 2 min dimmed summary in ambient on PR #314 / #311),
+step 2 (**Save** → **Run done** → **Done**), and step 4 (AOD off, wake within 1 min) passed on Galaxy Watch 5
+Pro (API 36). Step 3 (10-minute timeout) and a step 4 re-check after #311 remain pending.
+
 ## Indoor run check (#218, F15)
 
 Treadmill with a distance display. Keep `adb logcat -s HealthServices RecordingService RunProLocation` and the
@@ -544,8 +551,10 @@ debug trace on; pair a footpod for step 4 only.
    outdoor in the warm-up and make sure the next outdoor run uses GPS again.
 
 Report the build, the exercise type seen, distances per speed (RunPro vs treadmill, with and without footpod),
-whether the second warm-up was refused, and screenshots of Strava and Health Connect. No field result is
-claimed by #218.
+whether the second warm-up was refused, and screenshots of Strava and Health Connect. Status (2026-12-31, #14,
+#75, #22): four full indoor treadmill runs (2026-12-24, 27, 29, 31) passed on Galaxy Watch 5 Pro (no GPS, FIT
+`running / treadmill` with 0 GPS coordinates, Polar H10 + watch distance/cadence). Step 4 (streaming footpod)
+and Strava/Health Connect screenshots remain pending.
 
 ## Indoor calibration check (#219)
 
@@ -569,7 +578,11 @@ trace on.
 5. A run shorter than 500 m or an outdoor run must not offer **Calibrate & save**.
 
 Report the build, distances (RunPro before and after calibration vs treadmill) per speed, the factors shown,
-and screenshots of the picker and Strava. No field result is claimed by #219.
+and screenshots of the picker and Strava. Status (2027-01-02, #219, #300, #312): post-stop **Calibrate & save**
+was partially confirmed on 2026-12-29 (#219); round-display step 1 (**Confirm stop**, 2-wedge **Save/Discard**,
+**Confirm discard**) passed on 2027-01-02 (#300) and follow-up UI fixes for `WarmUpScreen` / `SummaryScreen`
+**Done** merged in #312. Pending: indoor ≥ 500 m 3-wedge **Calibra e salva** and > 20% warning check, exact
+before/after distances per speed, and footpod calibration (step 4).
 
 ## GPS calibration suggestion check (#220)
 
@@ -660,6 +673,9 @@ JVM/Robolectric tests do not claim any battery or display result.
 
 These are physical phone checks; the automated tests simulate a shrinking viewport with real text
 layout on API 30/34, but do not measure typing latency on a device.
+
+Status (2027-01-02, #315): a field regression where the soft keyboard covered the editor text area after #294
+was fixed in #315 (PR #316); awaiting phone re-test of steps 1–3.
 
 ## Phone data screens editor check (#225)
 

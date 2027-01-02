@@ -433,7 +433,8 @@ delle fasi a tempo, a 45, 30 e 15 m dalla fine delle fasi a distanza e al cambio
 chiusa. Al termine dell’allenamento la pagina dice **Allenamento completato**, lo spicchio torna **Giro** e
 la registrazione continua: premi **Stop** per salvarla. Lo schermo sempre acceso mostra fase e obiettivo,
 senza conto alla rovescia.
-La prova sul campo è F9 in `docs/FIELD_TESTING.md`; i risultati fisici devono ancora essere verificati.
+La prova sul campo è F9 in `docs/FIELD_TESTING.md`: gli allenamenti strutturati sono stati verificati
+sull'orologio il 2026-12-14 (#155).
 
 ### Impostazioni e profilo
 
