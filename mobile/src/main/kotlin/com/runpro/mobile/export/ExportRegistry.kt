@@ -6,9 +6,12 @@ import androidx.activity.ComponentActivity
 import com.runpro.core.sync.export.ExportDestination
 import com.runpro.core.sync.healthconnect.HealthConnectExportDestination
 import com.runpro.core.sync.healthconnect.HealthConnectPort
+import com.runpro.core.sync.runalyze.RunalyzeExportDestination
 import com.runpro.core.sync.strava.StravaExportDestination
 import com.runpro.mobile.healthconnect.AndroidHealthConnectPort
 import com.runpro.mobile.healthconnect.HealthConnectExportRunner
+import com.runpro.mobile.runalyze.RunalyzeDestinationUi
+import com.runpro.mobile.runalyze.RunalyzeExportRunner
 import com.runpro.mobile.runs.BuiltinDestinationUi
 import com.runpro.mobile.runs.DestinationUi
 import com.runpro.mobile.runs.RegisteredDestinationScreen
@@ -35,7 +38,9 @@ internal class ExportRegistration(
     val create: (Context) -> ExportDestination,
     val dispatcher: () -> CoroutineDispatcher = isolatedWorker(id),
     val configure: ((ComponentActivity) -> Unit)? = null,
-    val ui: ((StravaScreen, ExportRegistration) -> DestinationUi)? = null
+    val ui: (
+        (StravaScreen, ExportRegistration, ComponentActivity, CoroutineScope) -> DestinationUi
+    )? = null
 ) {
     private val mutex = Mutex()
 
@@ -68,7 +73,7 @@ internal object ExportRegistry {
             title = "Strava",
             create = { StravaExportDestination(StravaUploadRunner.uploader(it)) },
             dispatcher = { StravaUploadRunner.dispatcher },
-            ui = { screen, registration -> BuiltinDestinationUi(screen, registration.id) }
+            ui = { screen, registration, _, _ -> BuiltinDestinationUi(screen, registration.id) }
         ),
         ExportRegistration(
             id = "health-connect",
@@ -80,7 +85,16 @@ internal object ExportRegistry {
                 }
             },
             dispatcher = { HealthConnectExportRunner.dispatcher },
-            ui = { screen, registration -> BuiltinDestinationUi(screen, registration.id) }
+            ui = { screen, registration, _, _ -> BuiltinDestinationUi(screen, registration.id) }
+        ),
+        ExportRegistration(
+            id = RunalyzeExportDestination.ID,
+            title = "Runalyze",
+            create = { RunalyzeExportRunner.destination(it) },
+            dispatcher = { RunalyzeExportRunner.dispatcher },
+            ui = { screen, registration, host, scope ->
+                RunalyzeDestinationUi(registration, host, scope, screen::openUrl)
+            }
         )
     )
 
@@ -91,7 +105,7 @@ internal object ExportRegistry {
     ): List<DestinationUi> {
         check(registrations.map { it.id }.distinct().size == registrations.size)
         return registrations.map { registration ->
-            registration.ui?.invoke(screen, registration)
+            registration.ui?.invoke(screen, registration, host, scope)
                 ?: RegisteredDestinationScreen(registration, host, scope, screen::openUrl)
         }
     }

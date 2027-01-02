@@ -37,7 +37,8 @@ internal class RegisteredDestinationScreen(
     private val registration: ExportRegistration,
     private val host: ComponentActivity,
     private val scope: CoroutineScope,
-    private val openUrl: (String) -> Unit
+    private val openUrl: (String) -> Unit,
+    private val onConfigure: (() -> Unit)? = registration.configure?.let { fn -> { fn(host) } }
 ) : DestinationUi {
     private val files = PhoneRunFiles(host)
     private var runs = emptyList<StravaRunStatus>()
@@ -46,6 +47,11 @@ internal class RegisteredDestinationScreen(
     private var uploading by mutableStateOf<Set<String>>(emptySet())
     private var batch by mutableStateOf(false)
     private var message by mutableStateOf<String?>(null)
+
+    internal val isReady: Boolean
+        get() = configuration?.ready == true
+
+    internal fun refreshCurrent() = refresh(runs)
 
     override fun refresh(runs: List<StravaRunStatus>) {
         this.runs = runs
@@ -97,10 +103,11 @@ internal class RegisteredDestinationScreen(
             enabled = configuration?.ready == true && !batch,
             modifier = Modifier.testTag("${registration.id}_upload_pending")
         ) { Text(stringResource(R.string.export_upload_pending)) }
-        registration.configure?.let { configure ->
-            OutlinedButton(onClick = {
-                configure(host)
-            }) { Text(stringResource(R.string.export_configure)) }
+        onConfigure?.let { configure ->
+            OutlinedButton(
+                onClick = configure,
+                modifier = Modifier.testTag("${registration.id}_configure")
+            ) { Text(stringResource(R.string.export_configure)) }
         }
     }
 

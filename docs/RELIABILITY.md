@@ -193,6 +193,10 @@ delivery, warning readability and platform shutdown are the owner scenario F11; 
   offer is acked without a second file, partial files of a dead process are removed, run ids become safe,
   distinct file names.
 - `ExportVerificationTest` covers `FitExporter.verifyExisting` (same bytes, a damaged file is removed).
+- `RunalyzeTokenStoreTest`, `RunalyzeApiClientTest`, `RunalyzeExportDestinationTest` (`:core:sync`) and
+  `RunalyzeMobileTest` (`:mobile`) verify Runalyze Personal API uploads (#319): `files/runs/*.fit` stays
+  read-only across uploads, duplicates, rate limits, auth failures and hash-change re-uploads (R3), and
+  token storage, ledger I/O and HTTP calls run off the Android main thread on `runpro-runalyze` (R6).
 
 These are JVM guarantees. The `ChannelClient` adapters and the 20-run check with the real watch and phone
 are the owner field test #75; live journals are wired by #60 (ADR 0032); sync protocol is ADR 0010.
