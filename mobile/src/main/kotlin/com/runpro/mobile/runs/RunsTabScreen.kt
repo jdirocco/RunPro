@@ -212,7 +212,7 @@ private fun RunCard(screen: StravaScreen, run: StravaRunStatus) {
                     }
                 }
                 RunMetrics(run.summary)
-                RunBadges(run, exported = run.fileName in screen.state?.healthExported.orEmpty())
+                RunBadges(screen, run)
                 if (selected == null) CardSyncActions(screen, run)
             }
         }
@@ -259,13 +259,8 @@ private fun RunMetrics(summary: FitRunSummary) {
 /** Only actions that can work now, so a synced run (or an unused service) adds no buttons. */
 @Composable
 private fun CardSyncActions(screen: StravaScreen, run: StravaRunStatus) {
-    val state = screen.state ?: return
-    val strava = run.activityUrl != null || state.connected
-    val health = screen.health.available && run.fileName !in state.healthExported
-    if (!strava && !health) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (strava) StravaRunButton(screen, run, "card")
-        if (health) HealthRunButton(screen, run, "card")
+        screen.destinations.forEach { it.RunAction(run, "card") }
     }
 }
 

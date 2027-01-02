@@ -7,11 +7,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
+import com.runpro.core.sync.export.DeferralKind
+import com.runpro.core.sync.export.ExportResult
 import com.runpro.core.sync.strava.StravaAccount
+import com.runpro.core.sync.strava.StravaExportDestination
 import com.runpro.core.sync.strava.StravaRunStatus
 import com.runpro.core.sync.strava.StravaUploader
 import com.runpro.mobile.FitReceiverService
 import com.runpro.mobile.R
+import com.runpro.mobile.export.ExportRegistry
+import com.runpro.mobile.export.PhoneHistoryWorker
 import com.runpro.mobile.healthconnect.HealthConnectExportRunner
 import com.runpro.mobile.runs.HealthConnectScreen
 import com.runpro.mobile.runs.PhoneRunFiles
@@ -26,7 +31,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * State and Strava actions behind the Compose Runs tab (#295), rendered by `RunsTabScreen`. All disk and
- * network work runs on the serial [StravaUploadRunner.dispatcher]; only state changes happen on Main.
+ * network work runs on isolated export workers; history has its own worker. State changes happen on Main.
  */
 @Suppress("TooManyFunctions") // one cohesive screen state holder
 internal class StravaScreen(private val host: ComponentActivity, val onWorkouts: () -> Unit) {
@@ -59,10 +64,12 @@ internal class StravaScreen(private val host: ComponentActivity, val onWorkouts:
 
     val history = RunHistoryActions(host, scope, ::showMessage, ::refresh)
     val health = HealthConnectScreen(host, scope, ::showMessage) { exported ->
-        // The full refresh may wait behind an upload on the Strava worker; show the badge at once.
+        // Show the badge at once; the independent history worker will confirm it from disk.
         state = state?.let { it.copy(healthExported = it.healthExported + exported) }
         refresh()
     }
+
+    val destinations = ExportRegistry.screens(this, host, scope)
 
     init {
         refresh()
@@ -123,7 +130,7 @@ internal class StravaScreen(private val host: ComponentActivity, val onWorkouts:
         if (uploadingPending) return
         uploadingPending = true
         showMessage(host.getString(R.string.strava_status_uploading))
-        runInBackground({ uploader().uploadPending() }, always = {
+        runInBackground({ StravaExportDestination(uploader()).uploadPending() }, always = {
             uploadingPending = false
             refresh()
         }) { outcome -> showMessage(formatBatch(outcome)) }
@@ -134,7 +141,9 @@ internal class StravaScreen(private val host: ComponentActivity, val onWorkouts:
         if (fileName in uploading) return
         uploading = uploading + fileName
         showMessage(host.getString(R.string.strava_status_uploading))
-        runInBackground({ uploader().uploadFile(files.file(fileName).toPath()) }, always = {
+        runInBackground({
+            StravaExportDestination(uploader()).uploadFile(files.file(fileName).toPath())
+        }, always = {
             uploading = uploading - fileName
             refresh()
         }) { outcome -> showMessage(formatFile(outcome)) }
@@ -164,9 +173,10 @@ internal class StravaScreen(private val host: ComponentActivity, val onWorkouts:
                     exporter.isExported(FitReceiverService.runs(host).resolve(it).toPath())
                 }
             )
-        }) { loaded ->
+        }, dispatcher = PhoneHistoryWorker.dispatcher) { loaded ->
             state = loaded
             history.retain(loaded.runs.map { it.fileName }.toSet())
+            destinations.forEach { it.refresh(loaded.runs) }
         }
     }
 
@@ -191,61 +201,67 @@ internal class StravaScreen(private val host: ComponentActivity, val onWorkouts:
                 host.getString(R.string.strava_result_connect_failed, outcome.reason)
         }
 
-    private fun formatFile(outcome: StravaUploader.FileOutcome): String = when (outcome) {
-        is StravaUploader.FileOutcome.Uploaded -> host.getString(R.string.runs_strava_upload_done)
+    private fun formatFile(outcome: ExportResult): String = when (outcome) {
+        is ExportResult.Complete -> host.getString(
+            if (outcome.alreadyUploaded) {
+                R.string.strava_run_uploaded
+            } else {
+                R.string.runs_strava_upload_done
+            }
+        )
 
-        is StravaUploader.FileOutcome.AlreadyUploaded ->
-            host.getString(R.string.strava_run_uploaded)
+        is ExportResult.Processing -> host.getString(R.string.strava_run_processing)
 
-        is StravaUploader.FileOutcome.Processing ->
-            host.getString(R.string.strava_run_processing)
+        is ExportResult.Failed -> host.getString(R.string.strava_run_failed, outcome.reason)
 
-        StravaUploader.FileOutcome.NotConfigured ->
-            host.getString(R.string.strava_status_not_configured)
+        is ExportResult.Deferred -> formatDeferral(outcome, "").trim()
 
-        StravaUploader.FileOutcome.AutoUploadSkipped,
-        StravaUploader.FileOutcome.NotConnected ->
-            host.getString(R.string.strava_result_not_connected)
-
-        // The shared texts start with a batch summary, which one run does not have.
-        is StravaUploader.FileOutcome.AuthRequired ->
-            host.getString(R.string.strava_result_auth_required, "").trim()
-
-        is StravaUploader.FileOutcome.RateLimited ->
-            host.getString(R.string.strava_result_rate_limited, "").trim()
-
-        is StravaUploader.FileOutcome.Failed ->
-            host.getString(R.string.strava_run_failed, outcome.reason)
+        ExportResult.Skipped -> host.getString(R.string.strava_result_not_connected)
     }
 
-    private fun formatBatch(outcome: StravaUploader.BatchOutcome): String {
+    private fun formatBatch(outcomes: List<ExportResult>): String {
+        val uploaded = outcomes.filterIsInstance<ExportResult.Complete>()
+        val count = uploaded.count { !it.alreadyUploaded }
         val summary = host.resources.getQuantityString(
             R.plurals.strava_result_batch,
-            outcome.uploaded.size,
-            outcome.uploaded.size,
-            outcome.alreadyUploaded.size,
-            outcome.processing.size,
-            outcome.failed.size
+            count,
+            count,
+            uploaded.count { it.alreadyUploaded },
+            outcomes.count { it is ExportResult.Processing },
+            outcomes.count { it is ExportResult.Failed }
         )
-        return when {
-            outcome.notConfigured -> host.getString(R.string.strava_status_not_configured)
-
-            outcome.notConnected -> host.getString(R.string.strava_result_not_connected)
-
-            outcome.authRequiredReason != null ->
-                host.getString(R.string.strava_result_auth_required, summary)
-
-            outcome.rateLimitedReason != null ->
-                host.getString(R.string.strava_result_rate_limited, summary)
-
-            else -> summary
-        }
+        return outcomes.filterIsInstance<ExportResult.Deferred>().firstOrNull()
+            ?.let { formatDeferral(it, summary) } ?: summary
     }
 
-    private fun <T> runInBackground(work: () -> T, always: () -> Unit = {}, onDone: (T) -> Unit) {
+    private fun formatDeferral(result: ExportResult.Deferred, summary: String): String =
+        when (result.kind) {
+            DeferralKind.NOT_CONFIGURED -> host.getString(R.string.strava_status_not_configured)
+
+            DeferralKind.NOT_CONNECTED -> host.getString(R.string.strava_result_not_connected)
+
+            DeferralKind.AUTH_REQUIRED -> host.getString(
+                R.string.strava_result_auth_required,
+                summary
+            )
+
+            DeferralKind.RATE_LIMITED -> host.getString(
+                R.string.strava_result_rate_limited,
+                summary
+            )
+
+            DeferralKind.UNAVAILABLE -> result.reason
+        }
+
+    private fun <T> runInBackground(
+        work: suspend () -> T,
+        always: () -> Unit = {},
+        dispatcher: kotlinx.coroutines.CoroutineDispatcher = StravaUploadRunner.dispatcher,
+        onDone: (T) -> Unit
+    ) {
         scope.launch {
             try {
-                onDone(withContext(StravaUploadRunner.dispatcher) { work() })
+                onDone(withContext(dispatcher) { work() })
                 always()
             } catch (cancelled: CancellationException) {
                 throw cancelled

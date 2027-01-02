@@ -42,6 +42,7 @@ import com.runpro.mobile.BuildConfig
 import com.runpro.mobile.FitReceiverService
 import com.runpro.mobile.MainActivity
 import com.runpro.mobile.R
+import com.runpro.mobile.export.PhoneHistoryWorker
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -70,6 +71,7 @@ class StravaActivityTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
+    private val originalHistory = PhoneHistoryWorker.dispatcher
     private val originalFactory = StravaUploadRunner.uploaderFactory
     private val originalDispatcher = StravaUploadRunner.dispatcher
     private val context: Context = RuntimeEnvironment.getApplication()
@@ -78,6 +80,7 @@ class StravaActivityTest {
 
     @Before
     fun setUp() {
+        PhoneHistoryWorker.dispatcher = Dispatchers.Unconfined
         StravaUploadRunner.dispatcher = Dispatchers.Unconfined
         StravaUploadRunner.stateDir(context).deleteRecursively()
         FitReceiverService.runs(context).deleteRecursively()
@@ -86,6 +89,7 @@ class StravaActivityTest {
     @After
     fun tearDown() {
         StravaUploadRunner.uploaderFactory = originalFactory
+        PhoneHistoryWorker.dispatcher = originalHistory
         StravaUploadRunner.dispatcher = originalDispatcher
     }
 

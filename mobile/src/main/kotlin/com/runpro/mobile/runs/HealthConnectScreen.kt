@@ -10,6 +10,7 @@ import androidx.health.connect.client.PermissionController
 import com.runpro.core.sync.healthconnect.HealthConnectExporter
 import com.runpro.core.sync.healthconnect.HealthConnectPort
 import com.runpro.mobile.R
+import com.runpro.mobile.export.ExportRegistry
 import com.runpro.mobile.healthconnect.AndroidHealthConnectPort
 import com.runpro.mobile.healthconnect.HealthConnectExportRunner
 import com.runpro.mobile.healthconnect.HealthConnectPermissions
@@ -54,7 +55,7 @@ internal class HealthConnectScreen(
     fun requestPermissions() = permissions.launch(HealthConnectPermissions.ALL_WRITE_PERMISSIONS)
 
     fun refresh() = execute({ status = it }) {
-        val (current, allGranted) = withContext(HealthConnectExportRunner.dispatcher) {
+        val (current, allGranted) = onWorker {
             val current = createPort(host).availability()
             val allGranted = current == HealthConnectPort.Availability.AVAILABLE &&
                 readPermissions(host).containsAll(HealthConnectPermissions.ALL_WRITE_PERMISSIONS)
@@ -70,7 +71,7 @@ internal class HealthConnectScreen(
         exportingPending = true
         status = host.getString(R.string.health_connect_status_exporting)
         execute({ status = it }, always = { exportingPending = false }) {
-            val result = withContext(HealthConnectExportRunner.dispatcher) {
+            val result = onWorker {
                 HealthConnectExportRunner.exporter(host, createPort(host)).exportPending()
             }
             availability = result.availability
@@ -86,7 +87,7 @@ internal class HealthConnectScreen(
         exporting = exporting + fileName
         message(host.getString(R.string.runs_health_exporting))
         execute(message, always = { exporting = exporting - fileName }) {
-            val outcome = withContext(HealthConnectExportRunner.dispatcher) {
+            val outcome = onWorker {
                 HealthConnectExportRunner.exporter(host, createPort(host))
                     .exportFile(files.file(fileName).toPath())
             }
@@ -120,6 +121,15 @@ internal class HealthConnectScreen(
             is HealthConnectExporter.FileOutcome.Failed ->
                 host.getString(R.string.runs_health_export_failed, outcome.reason)
         }
+
+    private suspend fun <T> onWorker(work: suspend () -> T): T {
+        val registration = ExportRegistry.registrations.firstOrNull { it.id == "health-connect" }
+        return if (registration != null) {
+            registration.onWorker(work)
+        } else {
+            withContext(HealthConnectExportRunner.dispatcher) { work() }
+        }
+    }
 
     // Only the suspend block's I/O runs on the worker; state changes resume on Main.
     private fun execute(

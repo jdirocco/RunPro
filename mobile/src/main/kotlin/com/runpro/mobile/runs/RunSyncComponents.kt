@@ -47,24 +47,33 @@ internal fun StatusBadge(label: String, tone: BadgeTone, modifier: Modifier = Mo
 }
 
 @Composable
-internal fun RunBadges(run: StravaRunStatus, exported: Boolean) {
+internal fun StravaRunBadge(run: StravaRunStatus) {
     val (label, tone) = when (run.status) {
         StravaUploadStatus.PENDING -> R.string.strava_run_pending to BadgeTone.NEUTRAL
         StravaUploadStatus.PROCESSING -> R.string.strava_run_processing to BadgeTone.ACTIVE
         StravaUploadStatus.UPLOADED -> R.string.strava_run_uploaded to BadgeTone.DONE
         StravaUploadStatus.FAILED -> R.string.runs_strava_failed to BadgeTone.FAILED
     }
+    StatusBadge(stringResource(label), tone)
+}
+
+@Composable
+internal fun HealthRunBadge(exported: Boolean) {
+    StatusBadge(
+        stringResource(
+            if (exported) R.string.runs_health_exported else R.string.runs_health_pending
+        ),
+        if (exported) BadgeTone.DONE else BadgeTone.NEUTRAL
+    )
+}
+
+@Composable
+internal fun RunBadges(screen: StravaScreen, run: StravaRunStatus) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        StatusBadge(stringResource(label), tone)
-        StatusBadge(
-            stringResource(
-                if (exported) R.string.runs_health_exported else R.string.runs_health_pending
-            ),
-            if (exported) BadgeTone.DONE else BadgeTone.NEUTRAL
-        )
+        screen.destinations.forEach { it.RunBadge(run) }
     }
 }
 

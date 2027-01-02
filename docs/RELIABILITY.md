@@ -648,3 +648,17 @@ unchanged (R1/R2/R4/R7).
   chosen run`), `StravaActivityTest` and `RunsScreenTest` check that only the chosen run is sent, that failures
   can be retried and that FIT bytes stay identical (R3); `RunsScreenTest` holds a single-run export open on
   its real worker while the list stays usable (R6).
+
+## Pluggable phone export evidence (#317, ADR 0048)
+
+- R3: `UploadLedgerTest` verifies legacy Strava IDs, atomic replacement and changed-hash detection;
+  `LedgerExportDestinationTest` verifies opt-in, restart/resume, duplicates, deferral and unchanged FIT
+  bytes. `StravaSingleRunUploadTest` and `HealthConnectExporterTest` also exercise the shared adapters
+  against existing ledgers, with no duplicate provider writes. Exporters never delete phone FIT files.
+- R6: `RunsScreenTest` plugs fake destinations into services, cards and details, retries one run,
+  uploads a pending batch, dispatches opted-in automatic uploads and opens remote links. A held
+  destination worker leaves another destination, history refresh and lap decoding usable.
+  `ExportRegistryTest` checks sibling exceptions/deferrals and serialization across suspension.
+  `HttpTransportTest` checks bounded responses, no redirects and read timeout on a local server;
+  the existing Strava HTTP test retains form/multipart coverage. The full gate retains recording,
+  journal, replay and BLE tests; R1/R2/R4/R5/R7/R8 policies are unchanged. No field result is claimed.

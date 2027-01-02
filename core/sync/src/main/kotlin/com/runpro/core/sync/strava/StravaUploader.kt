@@ -104,6 +104,10 @@ class StravaUploader(
             )
     }
 
+    /** Read-only single-file status, without rescanning or decoding the history. */
+    fun runStatus(fitFile: Path): StravaRunStatus =
+        runStatusFor(fitFile, stores.ledger.get(fitFile.name), FitRunSummary())
+
     fun autoUploadIfEnabled(fitFile: Path): FileOutcome {
         val allowed = StravaAutoUploadPolicy.shouldAutoUpload(
             config = config,

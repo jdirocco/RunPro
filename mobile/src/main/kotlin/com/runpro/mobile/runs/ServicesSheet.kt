@@ -56,15 +56,14 @@ internal fun ServicesStrip(screen: StravaScreen) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                screen.state?.let { StravaBadge(it) }
-                screen.health.availability?.let { HealthBadge(it, screen.health.granted) }
+                screen.destinations.forEach { it.ServiceBadge() }
             }
         }
     }
 }
 
 @Composable
-private fun StravaBadge(state: StravaScreen.State) {
+internal fun StravaBadge(state: StravaScreen.State) {
     val label = when {
         !state.configured -> R.string.runs_strip_strava_not_configured
         state.connected -> R.string.runs_strip_strava_connected
@@ -77,7 +76,7 @@ private fun StravaBadge(state: StravaScreen.State) {
 }
 
 @Composable
-private fun HealthBadge(availability: HealthConnectPort.Availability, granted: Boolean) {
+internal fun HealthBadge(availability: HealthConnectPort.Availability, granted: Boolean) {
     val (label, tone) = when (availability) {
         HealthConnectPort.Availability.AVAILABLE -> if (granted) {
             R.string.runs_strip_health_ready to BadgeTone.DONE
@@ -119,10 +118,10 @@ internal fun ServicesSheet(screen: StravaScreen) {
                 style = MaterialTheme.typography.headlineSmall
             )
             screen.message?.let { SheetMessage(it, "services_message") }
-            StravaSection(screen)
-            HorizontalDivider()
-            HealthSection(screen.health)
-            HorizontalDivider()
+            screen.destinations.forEach {
+                it.Settings()
+                HorizontalDivider()
+            }
             TextButton(onClick = {
                 screen.closeServices()
                 screen.onWorkouts()
@@ -142,7 +141,7 @@ internal fun SheetMessage(message: String, tag: String) {
 }
 
 @Composable
-private fun StravaSection(screen: StravaScreen) {
+internal fun StravaSection(screen: StravaScreen) {
     val state = screen.state ?: return
     Text(stringResource(R.string.strava_title), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.strava_body), style = MaterialTheme.typography.bodyMedium)
@@ -214,7 +213,7 @@ private fun AutoUploadRow(state: StravaScreen.State, onChange: (Boolean) -> Unit
 }
 
 @Composable
-private fun HealthSection(health: HealthConnectScreen) {
+internal fun HealthSection(health: HealthConnectScreen) {
     Text(
         stringResource(R.string.health_connect_title),
         style = MaterialTheme.typography.titleMedium

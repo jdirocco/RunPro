@@ -413,9 +413,26 @@ the Compose Runs tab: `RunsTabScreen` draws run cards, the run detail sheet and 
 from the state holders `StravaScreen` (connect, opt-in auto upload, batch and single-run upload/retry,
 activity links), `HealthConnectScreen` (permissions, batch and single-run export) and `RunHistoryActions`
 (laps, download/share, raw data, multi-select delete). `MainActivity` owns the `runpro://<host>/oauth/callback` target.
-`StravaUploadRunner` provides one background thread that
-`FitReceiverService` calls after `FitInbox` has stored and acknowledged a run. Credentials come from
+`StravaUploadRunner` provides the serial Strava worker; the shared export registry schedules it
+after `FitInbox` has stored and acknowledged a run. Credentials come from
 git-ignored `local.properties` for a private owner-only build. Decisions: ADR 0015.
+
+## Pluggable phone export (`:core:sync` export / `:mobile` export, #317)
+
+`ExportDestination` supplies readiness, opt-in, file status/link and batch/single-run/automatic upload.
+`HttpTransport` and the atomic SHA-256 `UploadLedger` are shared; `LedgerExportDestination` handles
+retries, processing resume, replacements, duplicate resolution and rate-limit deferral for new
+providers. Strava's existing transport names and ledger are compatibility facades; Health Connect
+retains its versioned TSV ledger and permission-based automatic export.
+
+`ExportRegistry` registers each destination once for receiver dispatch, services, run cards and details.
+New destinations use the shared `RegisteredDestinationScreen`; built-in account/permission controls
+remain specialized. Every registration has an isolated serial worker; a mutex also serializes generic
+operations across suspensions. Automatic dispatch uses supervised jobs after inbox acknowledgement and
+output close. History, details and explicit phone file actions use `PhoneHistoryWorker`, so provider
+polling never blocks the run list. Exporters only read FIT files; deletion by the user can yield a
+read failure, while already detached upload bytes stay valid. See ADR 0048 for the registration example
+and compatibility guarantees.
 
 ## Auto-lap and intervals (`:core:recording`)
 

@@ -389,4 +389,19 @@
     <string name="guide_syntax_targets" formatted="false" tools:ignore="TypographyDashes">• Obiettivi: Z2 HR, 75-80% HR, 90-95% LTHR, 150-160bpm, Z3 Pace, 4:05-4:15/km Pace, 175-185spm.</string>
     <string name="guide_syntax_example_label">Esempio</string>
     <string name="guide_syntax_example" tools:ignore="TypographyDashes">name: Soglia 3x2km\n\nRiscaldamento\n- 15m Z2 HR\n\nPrincipale 3x\n- 2km 4:05-4:15/km Pace\n- Recupero 90s Z1 HR\n\nDefaticamento\n- 10m</string>
+    <string name="export_connected">%1$s: collegato</string>
+    <string name="export_not_connected">%1$s: non collegato</string>
+    <string name="export_auto_upload">Carica automaticamente le nuove corse</string>
+    <string name="export_upload_pending">Carica corse in attesa</string>
+    <string name="export_configure">Configura account</string>
+    <string name="export_pending">%1$s: in attesa</string>
+    <string name="export_processing">%1$s: in elaborazione</string>
+    <string name="export_uploaded">%1$s: caricato</string>
+    <string name="export_failed">%1$s: non riuscito</string>
+    <string name="export_open">Apri su %1$s</string>
+    <string name="export_uploading">Caricamento su %1$s…</string>
+    <string name="export_retry">Riprova %1$s</string>
+    <string name="export_check">Verifica %1$s</string>
+    <string name="export_upload">Carica su %1$s</string>
+    <string name="export_result">Caricate: %1$d · In elaborazione: %2$d · Non riuscite: %3$d</string>
 </resources>
