@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -73,8 +75,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val EditorShape = RoundedCornerShape(8.dp)
+private val COMPACT_EDITOR_HEIGHT = 420.dp
 private const val DARK_LUMINANCE = 0.5f
 private const val VALIDATION_DELAY_MS = 250L
+
+private data class EditorFocus(
+    val requester: FocusRequester,
+    val focused: Boolean,
+    val onFocusChange: (Boolean) -> Unit
+)
 
 /** Text edits are immediate; cancelled analyses can never publish a result for an older draft/session. */
 @Composable
@@ -109,32 +118,50 @@ internal fun WorkoutEditorScreen(
     val errors = (result as? WorkoutParseResult.Failure)?.errors.orEmpty()
     val errorLines = remember(errors) { errors.map { it.line }.toSet() }
     val focus = remember { FocusRequester() }
+    var editorFocused by remember { mutableStateOf(false) }
     var viewportHeight by remember { mutableStateOf(0) }
-    Column(
-        modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        EditorHeader(controller, editor, (result as? WorkoutParseResult.Success)?.workout?.name)
-        controller.message?.let { StatusText(it) }
-        SnippetBar(value, controller::edit)
-        CompletionBar(value, controller::edit)
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val workoutName = (result as? WorkoutParseResult.Success)?.workout?.name
+    BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
+        val compactHeader = imeVisible || (editorFocused && maxHeight < COMPACT_EDITOR_HEIGHT)
         Column(
-            Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewportHeight = it.height }
-                .verticalScroll(rememberScrollState()).testTag("workout_editor_viewport"),
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            EditorField(value, errorLines, focus, viewportHeight, controller::edit)
-            if (result == null) {
-                Text(stringResource(R.string.workouts_checking))
-            } else {
-                Validation(errors) { line ->
-                    WorkoutSyntax.lines(value.text).getOrNull(line - 1)?.let {
-                        controller.edit(value.copy(selection = TextRange(it.start, it.end)))
-                        focus.requestFocus()
+            if (!compactHeader) {
+                EditorHeader(controller, editor, workoutName)
+                controller.message?.let { StatusText(it) }
+            }
+            SnippetBar(value, controller::edit)
+            CompletionBar(value, controller::edit)
+            Column(
+                Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewportHeight = it.height }
+                    .verticalScroll(rememberScrollState()).testTag("workout_editor_viewport"),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (compactHeader) {
+                    EditorHeader(controller, editor, workoutName)
+                    controller.message?.let { StatusText(it) }
+                }
+                EditorField(
+                    value = value,
+                    errorLines = errorLines,
+                    focus = EditorFocus(focus, editorFocused) { editorFocused = it },
+                    viewportHeight = viewportHeight,
+                    onEdit = controller::edit
+                )
+                if (result == null) {
+                    Text(stringResource(R.string.workouts_checking))
+                } else {
+                    Validation(errors) { line ->
+                        WorkoutSyntax.lines(value.text).getOrNull(line - 1)?.let {
+                            controller.edit(value.copy(selection = TextRange(it.start, it.end)))
+                            focus.requestFocus()
+                        }
                     }
                 }
+                (result as? WorkoutParseResult.Success)?.let { preview(it) }
             }
-            (result as? WorkoutParseResult.Success)?.let { preview(it) }
         }
     }
 }
@@ -246,7 +273,7 @@ private fun CompletionBar(value: TextFieldValue, onEdit: (TextFieldValue) -> Uni
 private fun EditorField(
     value: TextFieldValue,
     errorLines: Set<Int>,
-    focus: FocusRequester,
+    focus: EditorFocus,
     viewportHeight: Int,
     onEdit: (TextFieldValue) -> Unit
 ) {
@@ -267,11 +294,10 @@ private fun EditorField(
         remember(errorLines, colors) { WorkoutHighlightTransformation(errorLines, colors) }
     val bringIntoView = remember { BringIntoViewRequester() }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    var focused by remember { mutableStateOf(false) }
     val cursorMargin = with(LocalDensity.current) { 4.dp.toPx() }
-    LaunchedEffect(value, layout, focused, viewportHeight) {
+    LaunchedEffect(value, layout, focus.focused, viewportHeight) {
         val current = layout
-        if (focused && current?.layoutInput?.text?.text == value.text) {
+        if (focus.focused && current?.layoutInput?.text?.text == value.text) {
             bringIntoView.bringIntoView(
                 current.getCursorRect(value.selection.end).inflate(cursorMargin)
             )
@@ -299,8 +325,8 @@ private fun EditorField(
                 modifier = Modifier
                     .widthIn(min = maxWidth)
                     .heightIn(min = 220.dp)
-                    .focusRequester(focus)
-                    .onFocusChanged { focused = it.isFocused }
+                    .focusRequester(focus.requester)
+                    .onFocusChanged { focus.onFocusChange(it.isFocused) }
                     .bringIntoViewRequester(bringIntoView)
                     .testTag("workout_editor")
                     .semantics { contentDescription = label }

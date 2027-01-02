@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -30,6 +31,9 @@ import com.runpro.core.model.DisplayTheme
 import com.runpro.core.model.workout.WorkoutParseResult
 import com.runpro.core.model.workout.WorkoutTextParser
 import com.runpro.mobile.MainActivity
+import com.runpro.mobile.PhoneShell
+import com.runpro.mobile.PhoneShellActions
+import com.runpro.mobile.PhoneTab
 import com.runpro.mobile.theme.PhoneTheme
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -197,6 +201,64 @@ class WorkoutEditorScreenTest {
             assertCursorVisible()
             compose.onNodeWithTag("workout_editor").performTextInputSelection(TextRange(0))
             assertCursorVisible()
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun `editor inside PhoneShell keeps usable viewport and visible cursor when height shrinks`() {
+        val controller = WorkoutsController(context)
+        controller.newWorkout()
+        val text = "name: Long\n" + "Main 3x\n- 1km\n- 90s\n\n".repeat(12)
+        controller.edit(TextFieldValue(text, TextRange(text.length)))
+        var height by mutableStateOf(800.dp)
+        var minViewportPx = 0f
+        try {
+            compose.setContent {
+                minViewportPx = with(LocalDensity.current) { 120.dp.toPx() }
+                PhoneTheme(DisplayTheme.DARK) {
+                    Box(Modifier.height(height)) {
+                        PhoneShell(
+                            theme = DisplayTheme.DARK,
+                            selected = PhoneTab.WORKOUTS,
+                            actions = PhoneShellActions(
+                                onSelectTab = {},
+                                onToggleTheme = {}
+                            ),
+                            hideChromeOnIme = true
+                        ) { contentModifier ->
+                            WorkoutEditorScreen(
+                                controller,
+                                checkNotNull(controller.editor),
+                                {},
+                                contentModifier
+                            )
+                        }
+                    }
+                }
+            }
+            compose.onNodeWithTag("workout_editor").performClick()
+            compose.onNodeWithTag(
+                "workout_editor"
+            ).performTextInputSelection(TextRange(text.length))
+            compose.onNodeWithTag("workout_editor").performTextInput("- 10")
+            assertCursorVisible()
+            compose.runOnIdle { height = 420.dp }
+            compose.waitForIdle()
+            val viewport = compose.onNodeWithTag(
+                "workout_editor_viewport"
+            ).fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "viewport height ${viewport.height} must be >= $minViewportPx",
+                viewport.height >= minViewportPx
+            )
+            assertCursorVisible()
+            listOf("+ Cool-down", "km").forEach { label ->
+                val bounds = compose.onNodeWithText(label).fetchSemanticsNode().boundsInRoot
+                assertTrue("$label above viewport", bounds.bottom <= viewport.top)
+                assertTrue("$label visible", bounds.top >= 0f)
+            }
         } finally {
             controller.close()
         }

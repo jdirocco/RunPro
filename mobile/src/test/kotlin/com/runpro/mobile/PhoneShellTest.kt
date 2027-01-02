@@ -131,4 +131,26 @@ class PhoneShellTest {
         compose.onNodeWithContentDescription("Passa al tema scuro").assertIsDisplayed()
         compose.onNodeWithContentDescription("Apri guida").assertIsDisplayed()
     }
+
+    @Test
+    fun `shell keeps top and bottom bars visible with hideChromeOnIme when keyboard is closed`() {
+        compose.setContent {
+            PhoneTheme(DisplayTheme.DARK) {
+                PhoneShell(
+                    theme = DisplayTheme.DARK,
+                    selected = PhoneTab.WORKOUTS,
+                    actions = PhoneShellActions(
+                        onSelectTab = {},
+                        onToggleTheme = {}
+                    ),
+                    hideChromeOnIme = true
+                ) {
+                    Text("Editor body")
+                }
+            }
+        }
+        compose.onNodeWithTag("phone_top_bar").assertIsDisplayed()
+        compose.onNodeWithTag("phone_bottom_bar").assertIsDisplayed()
+        compose.onNodeWithText("Editor body").assertIsDisplayed()
+    }
 }
