@@ -76,7 +76,8 @@ SensorManager accel/gyro 50 Hz ─► ImuCapture (runpro-imu) ◄┘ ─► IMU 
   offers **Calibrate & save**, which appends `DistanceCalibrated` to the journal before the sync, ADR 0039);
   automatic stops and failed journals go
   straight to the summary that says whether the journal was saved. The service leaves the foreground at Stop
-  but stays started while the summary is pending (#213, ADR 0036): screen-off, ambient (which shows the
+  but stays started, and keeps the Ongoing Activity so One UI Watch does not return to the watch face after
+  20 s (#311), while the summary is pending (#213, ADR 0036): screen-off, ambient (which shows the
   summary dimmed) and an unbind keep it. **Done** or the confirmed **Discard** sends `DISMISS` (engine
   `Reset` in `STOPPED` only), and `SummaryHold` releases a summary left alone after 10 minutes; then the
   service stops and ambient goes back to the watch face.

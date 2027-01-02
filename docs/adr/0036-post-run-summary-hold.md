@@ -26,7 +26,7 @@ truth, the engine state the summary already shows.
 
 Option 1, bounded, plus the summary on the always-on screen.
 
-- After Stop the service leaves the foreground (no notification, no GPS/BLE/exercise, which already follow
+- After Stop the service leaves the foreground (the notification stays, see *Amendment*; no GPS/BLE/exercise, which already follow
   the phase) but no longer calls `stopSelf()`. The stopped engine state *is* the pending summary.
 - A new `ServiceCommand.DISMISS` is sent when the runner leaves the summary: **Done** on the summary, or the
   confirmed **Discard** (after `WatchHistory.delete`). `ServiceStartPolicy`: `STOPPED` → forward as
@@ -44,6 +44,22 @@ Option 1, bounded, plus the summary on the always-on screen.
 Not covered: a process death in `STOPPED`. The stopped journal is complete and not pending, so the cold
 launch shows Home (never the interrupted-run screen); the run is synced at the next app open, as before.
 Rebuilding the summary after a process death would be option 2 and can be added later if the field asks.
+
+## Amendment (#311, 2027-01-02)
+
+Field check on One UI Watch (API 36), Always On Display on: with the notification removed at Stop,
+`MainActivity` no longer had an Ongoing Activity, so the system applied its 20 s *Show last app* timeout and
+launched the watch face over the dimmed summary.
+
+- At Stop the foreground is left with `STOP_FOREGROUND_DETACH` and the same notification is updated to
+  **Stopped**: the Ongoing Activity has no gap. An Ongoing Activity needs an ongoing notification, not a
+  foreground service, so no location, health or connected-device type stays active without a run.
+- The notification goes with the summary: Done, Discard, the 10 minute hold, service destruction. A new run
+  takes it over. `setTimeoutAfter` (hold + 1 minute) and a cancel in `onCreate` cover a process death.
+- A recovery saved from the background has no summary on screen and keeps no notification.
+- Rejected: staying in the foreground for the summary, which needs a service type with no sensor in use.
+  It is the fallback if the field check shows that One UI ignores a detached Ongoing Activity.
+- Without the notification permission there is no Ongoing Activity and the 20 s timeout still applies.
 
 ## Consequences
 
@@ -64,5 +80,7 @@ Rebuilding the summary after a process death would be option 2 and can be added 
 - `PostRunSummaryTest` (Robolectric): Stop → ambient (dimmed summary, no `moveToBack`) → onStop/unbind →
   onStart shows the same totals and Discard still works with its confirmation; Done gives ambient back to
   the watch face; a summary ending in ambient moves to the back; a cold launch after a stopped run shows Home.
+- `RecordingServiceTest` (#311): the Ongoing Activity outlives Stop, ends with the summary, is taken over by a
+  new run without the timeout, and one left by a killed process is removed.
 - `RunProScreenTest`, `AmbientRunScreenTest`. The real screen-off/ambient timing is the owner's field check
   *Post-run summary check (#213)* in `docs/FIELD_TESTING.md`.

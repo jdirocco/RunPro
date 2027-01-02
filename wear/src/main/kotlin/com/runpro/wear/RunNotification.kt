@@ -13,6 +13,7 @@ import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
+import kotlin.time.Duration
 
 /**
  * The ongoing notification of a run and its Wear Ongoing Activity (the icon on the watch face and in the
@@ -35,8 +36,11 @@ class RunNotification(private val context: Context) {
         manager.createNotificationChannel(channel)
     }
 
-    /** Builds the notification for [state] and attaches the Ongoing Activity to it. */
-    fun build(state: RunState): android.app.Notification {
+    /**
+     * Builds the notification for [state] and attaches the Ongoing Activity to it. With [timeout] the system
+     * removes it after that time, even if RunPro's process is gone.
+     */
+    fun build(state: RunState, timeout: Duration? = null): android.app.Notification {
         val touch = PendingIntent.getActivity(
             context,
             0,
@@ -56,6 +60,7 @@ class RunNotification(private val context: Context) {
             .setSilent(true)
             .setContentIntent(touch)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        timeout?.let { builder.setTimeoutAfter(it.inWholeMilliseconds) }
         OngoingActivity.Builder(context, NOTIFICATION_ID, builder)
             .setStaticIcon(R.drawable.ic_notification)
             .setAnimatedIcon(R.drawable.ic_notification)
@@ -69,13 +74,16 @@ class RunNotification(private val context: Context) {
     }
 
     /** Re-posts the notification; skipped without the notification permission (the run goes on). */
-    fun update(state: RunState) {
+    fun update(state: RunState, timeout: Duration? = null) {
         if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            manager.notify(NOTIFICATION_ID, build(state))
+            manager.notify(NOTIFICATION_ID, build(state, timeout))
         } else {
             Log.w(TAG, "notifications disabled; OngoingActivity cannot be updated")
         }
     }
+
+    /** Removes a notification that outlived the foreground; the system ignores it for a foreground service. */
+    fun cancel() = manager.cancel(NOTIFICATION_ID)
 
     private fun status(state: RunState, text: String): Status {
         val timerMillis = state.totals.timer.inWholeMilliseconds

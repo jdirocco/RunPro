@@ -64,6 +64,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -89,7 +90,8 @@ import kotlinx.coroutines.flow.StateFlow
  *   the journal; it never affects the run (ADR 0012).
  * - A warm-up left alone ends after [WarmUpTimeout.DEFAULT_LIMIT] (#82): the service resets the engine and
  *   leaves the foreground, so GPS and the notification do not stay on. A recording run is never affected (R1).
- * - After Stop the service leaves the foreground but stays started (#213, ADR 0036): the stopped run is the
+ * - After Stop the service leaves the foreground but stays started (#213, ADR 0036) and keeps the Ongoing
+ *   Activity, so the watch does not return to the watch face after 20 s (#311): the stopped run is the
  *   post-run summary, which must outlive screen-off, ambient and the activity's unbind. The runner leaving it
  *   ([ServiceCommand.DISMISS]) or [SummaryHold.DEFAULT_LIMIT] resets the engine, and only then the service stops.
  * - Diagnostics (#20) only observe: every sample and sensor event updates [SensorDiagnostics] (atomics),
@@ -234,7 +236,11 @@ class RecordingService : Service() {
             // The ticker publishes the live values once a second (#271).
             coalesceSamples = true
         )
-        notification = RunNotification(this).also { it.createChannel() }
+        notification = RunNotification(this).also {
+            it.createChannel()
+            // A process killed during the summary leaves its notification behind (#311).
+            it.cancel()
+        }
         foreground = ForegroundController(this, notification)
         exercise = createExercise().also { it.start(EngineFeed()) }
         runpod = RunpodCapture(
@@ -309,6 +315,7 @@ class RecordingService : Service() {
         imu.close()
         imuThread.quitSafely()
         main.removeCallbacksAndMessages(null)
+        notification.cancel()
         RunTileState.phase = RunPhase.IDLE
         super.onDestroy()
     }
@@ -564,6 +571,7 @@ class RecordingService : Service() {
                 previous == RunPhase.STOPPED &&
                 !requestedRun -> {
                 if (RecoveryScanner.of(this).known()?.primary != null) {
+                    foreground.leave()
                     checkRecovery()
                 } else {
                     leave()
@@ -597,12 +605,15 @@ class RecordingService : Service() {
 
     /**
      * Main thread: a successfully closed journal can be exported; a failed one stays recoverable. The service
-     * leaves the foreground but stays started for the summary (#213) until [ServiceCommand.DISMISS] or
-     * [summaryHold] resets the stopped run.
+     * leaves the foreground but stays started, with its Ongoing Activity, for the summary (#213, #311)
+     * until [ServiceCommand.DISMISS] or [summaryHold] resets the stopped run.
      */
     private fun onStopped(state: RunState) {
         requestedRun = false
-        foreground.leave()
+        // A background save has no summary on screen: it leaves completely below.
+        if (!backgroundSave) {
+            foreground.leaveForSummary(state, summaryHold.limit + SUMMARY_TIMEOUT_MARGIN)
+        }
         val stopReason = (state.run?.events?.lastOrNull() as? RunEvent.Stopped)?.reason
         if (state.journalSaved &&
             stopReason == StopReason.RECOVERY
@@ -644,6 +655,9 @@ class RecordingService : Service() {
 
     companion object {
         private const val TAG = "RecordingService"
+
+        /** The service's own [SummaryHold] ends the summary first; the system timeout is only a backstop. */
+        private val SUMMARY_TIMEOUT_MARGIN = 1.minutes
         private const val NANOS_PER_MILLI = 1_000_000L
         private val STARTUP_COMMANDS =
             setOf(ServiceCommand.START, ServiceCommand.PREPARE, ServiceCommand.RESTART)

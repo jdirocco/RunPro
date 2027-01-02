@@ -3,15 +3,19 @@ package com.runpro.wear
 import android.Manifest
 import android.app.ActivityManager
 import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import android.app.Service
 import android.content.pm.ServiceInfo
 import androidx.test.core.app.ApplicationProvider
+import androidx.wear.ongoing.OngoingActivity
 import com.runpro.core.journal.JournalReader
 import com.runpro.core.model.RunEvent
 import com.runpro.core.model.RunSettings
 import com.runpro.core.model.UserProfile
 import com.runpro.core.model.WorkoutSettings
 import com.runpro.core.recording.RunPhase
+import com.runpro.core.recording.RunState
 import com.runpro.core.recording.service.ServiceCommand
 import com.runpro.core.recording.service.SummaryHold
 import com.runpro.core.recording.service.WarmUpTimeout
@@ -233,6 +237,69 @@ class RecordingServiceTest {
         assertTrue(JournalReader.read(file.toPath()).isStopped)
     }
 
+    private fun runNotification(): Notification? {
+        val manager = app.getSystemService(NotificationManager::class.java)
+        return shadowOf(manager).getNotification(RunNotification.NOTIFICATION_ID)
+    }
+
+    private fun ongoingText() = OngoingActivity.recoverOngoingActivity(app)
+        ?.status?.getText(app, 0L)?.toString()
+
+    /** #311: without an Ongoing Activity One UI Watch goes to the watch face 20 s after the screen dims. */
+    @Test
+    fun `the summary keeps its Ongoing Activity until it is left`() {
+        grantAll()
+        val service = service().get()
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        service.awaitPhase(RunPhase.RUNNING)
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.STOP), 0, 2)
+        service.awaitPhase(RunPhase.STOPPED)
+        awaitMain { shadowOf(service).isForegroundStopped }
+
+        assertEquals(app.getString(R.string.run_stopped), ongoingText())
+        val held = requireNotNull(runNotification())
+        assertTrue(held.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        // If the process dies, the system removes it, but never before the summary itself ends.
+        assertTrue(held.timeoutAfter > SummaryHold.DEFAULT_LIMIT.inWholeMilliseconds)
+
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.DISMISS), 0, 3)
+        service.awaitPhase(RunPhase.IDLE)
+        awaitMain { shadowOf(service).isStoppedBySelf }
+        assertNull(runNotification())
+    }
+
+    @Test
+    fun `a new run from the summary takes over its notification without the timeout`() {
+        grantAll()
+        val service = service().get()
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 1)
+        service.awaitPhase(RunPhase.RUNNING)
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.STOP), 0, 2)
+        service.awaitPhase(RunPhase.STOPPED)
+        awaitMain { shadowOf(service).isForegroundStopped }
+
+        service.onStartCommand(RecordingService.intent(app, ServiceCommand.START), 0, 3)
+        service.awaitPhase(RunPhase.RUNNING)
+
+        assertFalse(shadowOf(service).isForegroundStopped)
+        awaitMain { ongoingText()?.contains(app.getString(R.string.run_recording)) == true }
+        assertEquals(0L, runNotification()?.timeoutAfter)
+    }
+
+    @Test
+    fun `a summary notification left by a killed process is removed by the next service`() {
+        grantAll()
+        RunNotification(app).apply {
+            createChannel()
+            update(RunState(phase = RunPhase.STOPPED), SummaryHold.DEFAULT_LIMIT)
+        }
+        assertNotNull(runNotification())
+
+        service()
+
+        assertNull(runNotification())
+    }
+
     @Test
     fun `a summary left alone is released after the limit and its journal is kept`() {
         grantAll()
@@ -255,6 +322,7 @@ class RecordingServiceTest {
         service.awaitPhase(RunPhase.IDLE)
 
         awaitMain { shadowOf(service).isStoppedBySelf }
+        assertNull(runNotification())
         assertTrue(JournalReader.read(file.toPath()).isStopped)
     }
 

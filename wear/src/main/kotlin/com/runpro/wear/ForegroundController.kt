@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.core.app.ServiceCompat
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.service.ServicePermissions
+import kotlin.time.Duration
 
 /**
  * Puts [service] in and out of the foreground. It requests only the service types whose permissions are
@@ -43,11 +44,27 @@ class ForegroundController(
         }
     }
 
+    /** Leaves the foreground, if in it, and removes the notification, also one kept by [leaveForSummary]. */
     fun leave() {
         if (inForeground) {
             ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_REMOVE)
             inForeground = false
         }
+        notification.cancel()
+    }
+
+    /**
+     * Leaves the foreground but keeps the notification and its Ongoing Activity: without one, One UI Watch
+     * returns to the watch face 20 s after the screen dims (#311). [leave] removes it; [timeout] is the
+     * system's backstop if the process dies first.
+     */
+    fun leaveForSummary(state: RunState, timeout: Duration) {
+        if (inForeground) {
+            // Detached, not removed and posted again: the Ongoing Activity has no gap.
+            ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_DETACH)
+            inForeground = false
+        }
+        notification.update(state, timeout)
     }
 
     private companion object {

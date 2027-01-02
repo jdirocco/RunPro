@@ -276,7 +276,9 @@ sopra, **Ferma e salva** sotto; la corsa si ferma solo con **Ferma e salva**. Al
 Dopo lo stop la domanda **Salvare questa corsa?** (**Salva** / **Scarta**) e il riepilogo **Corsa finita**
 restano finché non tocchi **Fatto** o confermi **Scarta**, anche se lo schermo si spegne: con l'Always On
 Display attivo il riepilogo resta visibile attenuato (Terminata, h:min, distanza, passo medio, battito
-medio), e alzando il polso ritrovi la stessa scelta con gli stessi totali. Se non scegli nulla per
+medio), e alzando il polso ritrovi la stessa scelta con gli stessi totali. Finché il riepilogo è aperto
+l'icona di RunPro resta sul quadrante (**Terminata**) e impedisce all'orologio di tornare al quadrante dopo
+20 secondi; serve il permesso **Notifiche**. Se non scegli nulla per
 10 minuti RunPro chiude il riepilogo e torna al quadrante: la corsa resta salvata (non viene mai eliminata
 senza la tua conferma) e va al telefono alla prossima apertura dell'app.
 
