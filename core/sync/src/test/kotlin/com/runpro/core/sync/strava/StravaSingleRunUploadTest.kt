@@ -1,5 +1,8 @@
 package com.runpro.core.sync.strava
 
+import com.runpro.core.sync.export.ExportResult
+import com.runpro.core.sync.export.UploadStatus
+import com.runpro.core.sync.export.runExportTest
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -39,6 +42,40 @@ class StravaSingleRunUploadTest {
             statuses()
         )
         assertContentEquals(original, Files.readAllBytes(chosen))
+    }
+
+    @Test
+    fun `shared Strava contract keeps opt in retry and existing ledger identities`(
+        @TempDir temp: Path
+    ) = runExportTest {
+        val runs = Files.createDirectories(temp.resolve("runs"))
+        val fit = Files.write(runs.resolve("run.fit"), byteArrayOf(1, 2, 3))
+        val state = temp.resolve("strava")
+        val stores = StravaStores.fileBacked(state)
+        stores.tokens.save(StravaTokens("access", "refresh", Long.MAX_VALUE / 2))
+        val config = StravaConfig("1", "secret")
+        val transport = FailOnceTransport()
+        fun adapter() = StravaExportDestination(
+            StravaUploader(
+                runs,
+                config,
+                StravaApiClient(config, transport),
+                StravaStores.fileBacked(state)
+            )
+        )
+        val destination = adapter()
+        assertEquals(ExportResult.Skipped, destination.autoUpload(fit))
+        destination.setAutoUpload(true)
+        assertIs<ExportResult.Failed>(destination.autoUpload(fit))
+        assertIs<ExportResult.Complete>(destination.uploadFile(fit))
+        assertEquals("https://www.strava.com/activities/77", adapter().runState(fit).activityUrl)
+        assertEquals(UploadStatus.UPLOADED, adapter().runState(fit).status)
+        assertEquals(
+            true,
+            assertIs<ExportResult.Complete>(adapter().uploadPending().single()).alreadyUploaded
+        )
+        assertEquals(listOf("run.fit", "run.fit"), transport.uploads)
+        assertEquals(77L, StravaUploadLedger(state).get("run.fit")?.activityId)
     }
 
     private class FailOnceTransport : StravaHttpTransport {

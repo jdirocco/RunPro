@@ -206,6 +206,10 @@ sul telefono. Le attività già esportate, le copie scaricate e i file sull’or
 **Aggiorna corse** rilegge l’elenco dopo una nuova sincronizzazione. La verifica è *Phone Runs tab check
 (#222)* in `docs/FIELD_TESTING.md`.
 
+I servizi di esportazione lavorano su code indipendenti: un caricamento lento o un limite di richieste
+non impedisce di aggiornare l’elenco, aprire i dettagli o usare un altro servizio. I file FIT ricevuti
+rimangono intatti; solo l’eliminazione esplicita dalla cronologia rimuove la copia sul telefono.
+
 ## 7. Impostazioni dell'orologio per correre con RunPro
 
 Da fare una volta dopo la prima installazione, e da ricontrollare dopo ogni aggiornamento di One UI Watch.

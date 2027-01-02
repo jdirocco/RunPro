@@ -11,15 +11,15 @@ import com.runpro.core.sync.RawDataClient
 import com.runpro.core.sync.RawDataKind
 import com.runpro.core.sync.strava.StravaRunStatus
 import com.runpro.mobile.R
-import com.runpro.mobile.strava.StravaUploadRunner
+import com.runpro.mobile.export.PhoneHistoryWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Selection, detail and file actions of the Runs tab. All file operations use the same serial worker as
- * Strava uploads, so a delete never races an upload; raw data uses the raw-download worker.
+ * Selection, detail and file actions of the Runs tab. File operations use an independent serial history
+ * worker; exporters handle a concurrently deleted phone copy as a read failure. Raw data uses its own worker.
  */
 @Suppress("TooManyFunctions") // one cohesive screen state holder
 internal class RunHistoryActions(
@@ -151,7 +151,7 @@ internal class RunHistoryActions(
     private fun <T> background(work: () -> T, always: () -> Unit = {}, done: (T) -> Unit) {
         scope.launch {
             try {
-                done(withContext(StravaUploadRunner.dispatcher) { work() })
+                done(withContext(PhoneHistoryWorker.dispatcher) { work() })
                 always()
             } catch (cancelled: CancellationException) {
                 throw cancelled

@@ -2,6 +2,10 @@ package com.runpro.core.sync.strava
 
 import com.runpro.core.model.io.moveAtomically
 import com.runpro.core.sync.FitRunSummaryCache
+import com.runpro.core.sync.export.AutoUploadPreferences
+import com.runpro.core.sync.export.UploadEntry
+import com.runpro.core.sync.export.UploadLedger
+import com.runpro.core.sync.export.UploadStatus
 import com.runpro.core.sync.syncDirectory
 import java.io.IOException
 import java.nio.file.Files
@@ -10,15 +14,11 @@ import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.isRegularFile
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
@@ -141,108 +141,47 @@ class FileStravaTokenStore(private val stateDir: Path) : StravaTokenStore {
 /**
  * Atomic file-backed Strava preferences (auto-upload defaults to false / opt-in).
  */
-class FileStravaPreferencesStore(private val stateDir: Path) : StravaPreferencesStore {
-    private val file: Path = stateDir.resolve(PREFERENCES_FILE)
-
-    override fun read(): StravaPreferences = synchronized(LOCK) {
-        val obj = readJsonObject(file)
-        val autoUpload = (obj?.get("autoUpload") as? JsonPrimitive)?.booleanOrNull ?: false
-        StravaPreferences(autoUpload = autoUpload)
-    }
-
-    override fun save(preferences: StravaPreferences) = synchronized(LOCK) {
-        val json = buildJsonObject {
-            put("autoUpload", preferences.autoUpload)
-        }
-        writeAtomically(stateDir, file, json.toString(), ownerOnly = false)
-    }
-
-    private companion object {
-        val LOCK = Any()
-        const val PREFERENCES_FILE = "preferences.json"
-    }
+class FileStravaPreferencesStore(stateDir: Path) : StravaPreferencesStore {
+    private val preferences = AutoUploadPreferences(stateDir)
+    override fun read(): StravaPreferences = StravaPreferences(preferences.read())
+    override fun save(preferences: StravaPreferences) =
+        this.preferences.save(preferences.autoUpload)
 }
 
-/**
- * Atomic JSON ledger in `files/strava/uploads.json` recording each FIT file's SHA-256, upload
- * status, Strava upload id, resolved activity id, and last error without touching `files/runs`.
- */
-class StravaUploadLedger(private val stateDir: Path) {
-    private val file: Path = stateDir.resolve(LEDGER_FILE)
+/** Compatibility facade over the shared ledger; existing Strava files and identities are retained. */
+class StravaUploadLedger(stateDir: Path) {
+    private val ledger = UploadLedger(stateDir)
 
-    fun get(fileName: String): StravaLedgerEntry? = synchronized(LOCK) {
-        readAllUnlocked()[fileName]
+    fun get(fileName: String): StravaLedgerEntry? = ledger.get(fileName)?.toStrava()
+    fun readAll(): Map<String, StravaLedgerEntry> = ledger.readAll().mapValues {
+        it.value.toStrava()
     }
+    fun record(entry: StravaLedgerEntry) = ledger.record(
+        UploadEntry(
+            fileName = entry.fileName,
+            sha256 = entry.sha256,
+            status = UploadStatus.valueOf(entry.status.name),
+            uploadId = entry.uploadId?.toString(),
+            activityId = entry.activityId?.toString(),
+            error = entry.error,
+            updatedAtEpochMillis = entry.updatedAtEpochMillis
+        )
+    )
 
-    fun readAll(): Map<String, StravaLedgerEntry> = synchronized(LOCK) {
-        readAllUnlocked()
-    }
-
-    fun record(entry: StravaLedgerEntry) = synchronized(LOCK) {
-        val entries = readAllUnlocked().toMutableMap()
-        entries[entry.fileName] = entry
-        val array = buildJsonArray {
-            entries.toSortedMap().values.forEach { add(encodeEntry(it)) }
-        }
-        writeAtomically(stateDir, file, array.toString(), ownerOnly = false)
-    }
-
-    private fun readAllUnlocked(): Map<String, StravaLedgerEntry> {
-        val array = readJsonArray(file) ?: return emptyMap()
-        return array.mapNotNull { (it as? JsonObject)?.let(::decodeEntry) }
-            .associateBy { it.fileName }
-    }
-
-    private fun encodeEntry(entry: StravaLedgerEntry): JsonObject = buildJsonObject {
-        put("fileName", entry.fileName)
-        put("sha256", entry.sha256)
-        put("status", entry.status.name)
-        entry.uploadId?.let { put("uploadId", it) }
-        entry.activityId?.let { put("activityId", it) }
-        entry.error?.let { put("error", it) }
-        put("updatedAtEpochMillis", entry.updatedAtEpochMillis)
-    }
-
-    private fun decodeEntry(obj: JsonObject): StravaLedgerEntry? {
-        val fileName = obj.str("fileName")
-        val hash = obj.str("sha256")
-        val status = obj.str("status")?.let { raw ->
-            StravaUploadStatus.entries.firstOrNull { it.name == raw }
-        }
-        return if (fileName.isNullOrBlank() || hash.isNullOrBlank() || status == null) {
-            null
-        } else {
-            StravaLedgerEntry(
-                fileName = fileName,
-                sha256 = hash,
-                status = status,
-                uploadId = obj.longVal("uploadId"),
-                activityId = obj.longVal("activityId"),
-                error = obj.str("error"),
-                updatedAtEpochMillis = obj.longVal("updatedAtEpochMillis") ?: 0L
-            )
-        }
-    }
-
-    private companion object {
-        val LOCK = Any()
-        const val LEDGER_FILE = "uploads.json"
-    }
+    private fun UploadEntry.toStrava() = StravaLedgerEntry(
+        fileName,
+        sha256,
+        StravaUploadStatus.valueOf(status.name),
+        uploadId?.toLongOrNull(),
+        activityId?.toLongOrNull(),
+        error,
+        updatedAtEpochMillis
+    )
 }
 
 private fun readJsonObject(file: Path): JsonObject? = readText(file)?.let { raw ->
     try {
         Json.parseToJsonElement(raw).jsonObject
-    } catch (@Suppress("SwallowedException") e: SerializationException) {
-        null
-    } catch (@Suppress("SwallowedException") e: IllegalArgumentException) {
-        null
-    }
-}
-
-private fun readJsonArray(file: Path): JsonArray? = readText(file)?.let { raw ->
-    try {
-        Json.parseToJsonElement(raw).jsonArray
     } catch (@Suppress("SwallowedException") e: SerializationException) {
         null
     } catch (@Suppress("SwallowedException") e: IllegalArgumentException) {

@@ -1,6 +1,8 @@
 package com.runpro.core.sync.healthconnect
 
 import com.runpro.core.fit.FitExporter
+import com.runpro.core.sync.export.ExportResult
+import com.runpro.core.sync.export.UploadStatus
 import com.runpro.core.sync.writeStoppedRun
 import java.nio.file.Files
 import java.nio.file.Path
@@ -188,6 +190,27 @@ class HealthConnectExporterTest {
 
         val second = runSuspend { exporter.exportFile(fit) }
         assertIs<HealthConnectExporter.FileOutcome.AlreadyExported>(second)
+    }
+
+    @Test
+    fun `shared Health Connect adapter retains TSV identities and permission opt in`(
+        @TempDir temp: Path
+    ) {
+        val journals = Files.createDirectories(temp.resolve("journals"))
+        val runs = Files.createDirectories(temp.resolve("runs"))
+        val state = temp.resolve("health-connect")
+        val fit = exportRun(journals, runs, 1)
+        val original = Files.readAllBytes(fit)
+        val port = FakeHealthConnectPort()
+        val exporter = HealthConnectExporter(runs, state, port)
+        runSuspend { exporter.exportFile(fit) }
+        val destination =
+            HealthConnectExportDestination(HealthConnectExporter(runs, state, port)) { true }
+        assertEquals(false, destination.configuration().supportsAutoUpload)
+        assertEquals(UploadStatus.UPLOADED, destination.runState(fit).status)
+        assertIs<ExportResult.Complete>(runSuspend { destination.autoUpload(fit) })
+        assertEquals(1, port.attempts)
+        assertContentEquals(original, Files.readAllBytes(fit))
     }
 
     private fun exportRun(journals: Path, runs: Path, run: Int, seconds: Int = 60): Path {

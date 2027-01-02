@@ -94,25 +94,28 @@ internal fun RunDetailSheet(screen: StravaScreen, run: StravaRunStatus, laps: Li
 
 @Composable
 private fun SyncSection(screen: StravaScreen, run: StravaRunStatus) {
-    val state = screen.state ?: return
-    val exported = run.fileName in state.healthExported
-    RunBadges(run, exported)
-    if (run.status == StravaUploadStatus.FAILED) {
-        Text(
-            stringResource(R.string.strava_run_failed, run.error.orEmpty()),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error
-        )
-    }
+    RunBadges(screen, run)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StravaRunButton(screen, run, "detail")
-        if (!exported) HealthRunButton(screen, run, "detail")
+        screen.destinations.forEach { it.RunAction(run, "detail") }
     }
-    // Say why a button is disabled.
-    if (run.activityUrl == null && !state.connected) {
-        Hint(stringResource(R.string.strava_result_not_connected))
+    screen.destinations.forEach { it.RunHint(run) }
+}
+
+@Composable
+internal fun BuiltinRunHint(screen: StravaScreen, run: StravaRunStatus, id: String) {
+    val state = screen.state ?: return
+    if (id == "strava") {
+        if (run.status == StravaUploadStatus.FAILED) {
+            Hint(stringResource(R.string.strava_run_failed, run.error.orEmpty()))
+        }
+        if (run.activityUrl == null &&
+            !state.connected
+        ) {
+            Hint(stringResource(R.string.strava_result_not_connected))
+        }
+    } else if (run.fileName !in state.healthExported && !screen.health.available) {
+        Hint(screen.health.status)
     }
-    if (!exported && !screen.health.available) Hint(screen.health.status)
 }
 
 @Composable

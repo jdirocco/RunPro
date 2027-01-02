@@ -43,6 +43,9 @@ import com.runpro.core.sync.PhoneLink
 import com.runpro.core.sync.RawDataServer
 import com.runpro.core.sync.SyncChannel
 import com.runpro.core.sync.WatchUpdateRequiredException
+import com.runpro.core.sync.export.ExportResult
+import com.runpro.core.sync.export.LedgerExportDestination
+import com.runpro.core.sync.export.UploadEntry
 import com.runpro.core.sync.healthconnect.HealthConnectPort
 import com.runpro.core.sync.healthconnect.HealthConnectRun
 import com.runpro.core.sync.strava.StravaApiClient
@@ -52,6 +55,9 @@ import com.runpro.core.sync.strava.StravaUploader
 import com.runpro.mobile.FitReceiverService
 import com.runpro.mobile.MainActivity
 import com.runpro.mobile.R
+import com.runpro.mobile.export.ExportRegistration
+import com.runpro.mobile.export.ExportRegistry
+import com.runpro.mobile.export.PhoneHistoryWorker
 import com.runpro.mobile.healthconnect.HealthConnectExportRunner
 import com.runpro.mobile.healthconnect.HealthConnectPermissions
 import com.runpro.mobile.strava.StravaUploadRunner
@@ -87,7 +93,9 @@ import org.robolectric.shadows.ShadowContentResolver
 class RunsScreenTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val context: Context = RuntimeEnvironment.getApplication()
+    private val originalRegistrations = ExportRegistry.registrations
     private val originalStrava = StravaUploadRunner.dispatcher
+    private val originalHistory = PhoneHistoryWorker.dispatcher
     private val originalFactory = StravaUploadRunner.uploaderFactory
     private val originalHealth = HealthConnectExportRunner.dispatcher
     private val originalRawDispatcher = PhoneRawDataDownloader.dispatcher
@@ -103,6 +111,7 @@ class RunsScreenTest {
             context,
             context.packageManager.resolveContentProvider("${context.packageName}.runs", 0)!!
         )
+        PhoneHistoryWorker.dispatcher = Dispatchers.Unconfined
         StravaUploadRunner.dispatcher = Dispatchers.Unconfined
         HealthConnectExportRunner.dispatcher = Dispatchers.Unconfined
         PhoneRawDataDownloader.dispatcher = Dispatchers.Unconfined
@@ -127,6 +136,8 @@ class RunsScreenTest {
 
     @After
     fun restore() {
+        ExportRegistry.registrations = originalRegistrations
+        PhoneHistoryWorker.dispatcher = originalHistory
         StravaUploadRunner.dispatcher = originalStrava
         StravaUploadRunner.uploaderFactory = originalFactory
         HealthConnectExportRunner.dispatcher = originalHealth
@@ -134,6 +145,122 @@ class RunsScreenTest {
         PhoneRawDataDownloader.linkFactory = originalRawLinkFactory
         HealthConnectScreen.createPort = originalPort
         HealthConnectScreen.readPermissions = originalPermissions
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1200dp")
+    fun `registered destination supports retry link batch and auto upload`() {
+        val fake = FakeDestination()
+        ExportRegistry.registrations = originalRegistrations + ExportRegistration(
+            "fake",
+            "Fake Platform",
+            create = { fake },
+            dispatcher = { Dispatchers.Unconfined }
+        )
+        val original = runFile("new.fit").readBytes()
+        val controller = launch()
+        val activity = controller.get()
+        fake.next = ExportResult.Failed("offline")
+        inCard("card_fake_new.fit").assertIsEnabled().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("new.fit"), fake.sent)
+        card(
+            "new.fit"
+        ).assertTextContains(activity.getString(R.string.export_failed, "Fake Platform"))
+        fake.next = ExportResult.Complete("remote", "https://example.test/remote")
+        inCard("card_fake_new.fit").assertIsEnabled().performClick()
+        compose.waitForIdle()
+        inCard("card_fake_new.fit").assertIsEnabled().performClick()
+        compose.waitForIdle()
+        assertEquals(
+            "https://example.test/remote",
+            shadowOf(activity).nextStartedActivity.data.toString()
+        )
+        assertEquals(listOf("new.fit", "new.fit"), fake.sent)
+        openDetail("new.fit")
+        tapInSheet("detail_fake_new.fit")
+        assertEquals(
+            "https://example.test/remote",
+            shadowOf(activity).nextStartedActivity.data.toString()
+        )
+        compose.runOnIdle { activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("runs_services").performClick()
+        tapInSheet("fake_upload_pending")
+        assertEquals(listOf("new.fit", "new.fit", "old.fit"), fake.sent)
+        compose.onNodeWithTag(
+            "fake_auto_upload"
+        ).performScrollTo().assertIsOff().performClick().assertIsOn()
+        writeFit("automatic.fit", 1_800_200_000_000)
+        ExportRegistry.scheduleAutoUpload(context, runFile("automatic.fit").toPath())
+        compose.waitForIdle()
+        assertTrue("automatic.fit" in fake.sent)
+        assertArrayEquals(original, runFile("new.fit").readBytes())
+        controller.destroy()
+    }
+
+    @Test
+    fun `blocked destination never blocks another destination or history refresh and details`() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val slow = FakeDestination("slow").apply {
+            onSend = {
+                assertFalse(Looper.getMainLooper().isCurrentThread)
+                entered.countDown()
+                assertTrue(release.await(30, TimeUnit.SECONDS))
+            }
+        }
+        val fast = FakeDestination("fast")
+        ExportRegistry.registrations = listOf(
+            ExportRegistration("slow", "Slow", create = { slow }),
+            ExportRegistration("fast", "Fast", create = {
+                fast
+            }, dispatcher = { Dispatchers.Unconfined })
+        )
+        val controller = launch()
+        try {
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithTag("card_slow_new.fit").fetchSemanticsNodes().isNotEmpty()
+            }
+            inCard("card_slow_new.fit").assertIsEnabled().performClick()
+            compose.waitForIdle()
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            inCard("card_fast_old.fit").assertIsEnabled().performClick()
+            compose.waitForIdle()
+            assertEquals(listOf("old.fit"), fast.sent)
+            writeFit("arrived.fit", 1_800_200_000_000)
+            compose.onNodeWithTag("runs_refresh").performClick()
+            card("arrived.fit").assertExists()
+            openDetail("old.fit")
+            compose.onNodeWithTag("run_laps").assertExists()
+        } finally {
+            release.countDown()
+            controller.destroy()
+        }
+    }
+
+    private inner class FakeDestination(id: String = "fake") :
+        LedgerExportDestination(
+            id,
+            FitReceiverService.runs(context).toPath(),
+            context.filesDir.toPath().resolve("test-export-$id")
+        ) {
+        val sent = java.util.Collections.synchronizedList(mutableListOf<String>())
+        var next: ExportResult = ExportResult.Complete("remote", "https://example.test/remote")
+        var onSend: () -> Unit = {}
+        init {
+            context.filesDir.resolve("test-export-$id").deleteRecursively()
+        }
+        override fun isConfigured() = true
+        override suspend fun send(
+            fileName: String,
+            bytes: ByteArray,
+            previous: UploadEntry?
+        ): ExportResult {
+            onSend()
+            sent += fileName
+            return next
+        }
     }
 
     @Test

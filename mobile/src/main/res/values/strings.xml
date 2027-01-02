@@ -374,4 +374,19 @@
     <string name="guide_syntax_targets" formatted="false" tools:ignore="TypographyDashes">• Targets: Z2 HR, 75-80% HR, 90-95% LTHR, 150-160bpm, Z3 Pace, 4:05-4:15/km Pace, 175-185spm.</string>
     <string name="guide_syntax_example_label">Example</string>
     <string name="guide_syntax_example" tools:ignore="TypographyDashes">name: Threshold 3x2km\n\nWarmup\n- 15m Z2 HR\n\nMain Set 3x\n- 2km 4:05-4:15/km Pace\n- Recovery 90s Z1 HR\n\nCooldown\n- 10m</string>
+    <string name="export_connected">%1$s: connected</string>
+    <string name="export_not_connected">%1$s: not connected</string>
+    <string name="export_auto_upload">Automatically upload new runs</string>
+    <string name="export_upload_pending">Upload pending runs</string>
+    <string name="export_configure">Configure account</string>
+    <string name="export_pending">%1$s: pending</string>
+    <string name="export_processing">%1$s: processing</string>
+    <string name="export_uploaded">%1$s: uploaded</string>
+    <string name="export_failed">%1$s: failed</string>
+    <string name="export_open">Open on %1$s</string>
+    <string name="export_uploading">Uploading to %1$s…</string>
+    <string name="export_retry">Retry %1$s</string>
+    <string name="export_check">Check %1$s</string>
+    <string name="export_upload">Upload to %1$s</string>
+    <string name="export_result">Uploaded: %1$d · Processing: %2$d · Failed: %3$d</string>
 </resources>
