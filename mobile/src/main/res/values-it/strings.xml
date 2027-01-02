@@ -404,4 +404,10 @@
     <string name="export_check">Verifica %1$s</string>
     <string name="export_upload">Carica su %1$s</string>
     <string name="export_result">Caricate: %1$d · In elaborazione: %2$d · Non riuscite: %3$d</string>
+    <string name="runalyze_configure_title">API personale Runalyze</string>
+    <string name="runalyze_configure_body">Incolla il token API personale da Runalyze (Account → Personal API). Il token viene salvato in modo privato su questo dispositivo ed è escluso dal backup.</string>
+    <string name="runalyze_configure_connected_note">Un token è già salvato. Inseriscine uno nuovo per sostituirlo, oppure scollega per rimuoverlo.</string>
+    <string name="runalyze_token_label">Token API personale</string>
+    <string name="runalyze_token_save">Salva token</string>
+    <string name="runalyze_disconnect">Scollega</string>
 </resources>

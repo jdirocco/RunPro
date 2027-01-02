@@ -13,7 +13,7 @@
 :wear              Wear OS app: Compose UI, RecordingService, Health Services adapter, Android GATT adapter
                    and sensor pairing
 :mobile            Phone companion: three-tab Compose shell, Data Layer receiver, multi-platform export
-                   (Strava, Health Connect, and planned Intervals.icu, Runalyze, TrainingPeaks — ADR 0047)
+                   (Strava, Health Connect, Runalyze, and planned Intervals.icu, TrainingPeaks — ADR 0047)
 :tools:replay      trace format, recorder, replayer, chaos injector (JVM)
 ```
 
@@ -433,6 +433,19 @@ output close. History, details and explicit phone file actions use `PhoneHistory
 polling never blocks the run list. Exporters only read FIT files; deletion by the user can yield a
 read failure, while already detached upload bytes stay valid. See ADR 0048 for the registration example
 and compatibility guarantees.
+
+## Runalyze upload (`:core:sync` runalyze / `:mobile` runalyze, #319)
+
+`RunalyzeExportDestination` (`:core:sync`) subclasses `LedgerExportDestination` (`id = "runalyze"`) to
+upload verified FIT files from `files/runs` via the Runalyze Personal API (`POST /api/v1/activities/uploads`
+with the `token` header and multipart `file` field, and `GET /api/v1/activities/uploads/{id}` to check
+queued uploads after restart). `FileRunalyzeTokenStore` stores the personal API token atomically with
+owner-only permissions in app-private `files/runalyze/token.json` (excluded from Android backup and device
+transfer, redacted from `toString()` and API error strings); upload state and SHA-256 hashes use the shared
+atomic ledger in `files/runalyze/uploads.json`. In `:mobile`, `RunalyzeExportRunner` provides an isolated
+serial worker (`runpro-runalyze`), `RunalyzeDestinationUi` wraps `RegisteredDestinationScreen` with a masked
+Personal API token configuration/disconnect form inside the Services & Sync sheet, and `ExportRegistry` registers Runalyze across
+Services & Sync, run cards, run details, and post-ack auto-upload dispatch. Decisions: ADR 0047, ADR 0048.
 
 ## Auto-lap and intervals (`:core:recording`)
 

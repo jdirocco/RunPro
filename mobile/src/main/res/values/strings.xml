@@ -389,4 +389,10 @@
     <string name="export_check">Check %1$s</string>
     <string name="export_upload">Upload to %1$s</string>
     <string name="export_result">Uploaded: %1$d · Processing: %2$d · Failed: %3$d</string>
+    <string name="runalyze_configure_title">Runalyze Personal API</string>
+    <string name="runalyze_configure_body">Paste your Personal API token from Runalyze (Account → Personal API). The token is stored privately on this device and excluded from backup.</string>
+    <string name="runalyze_configure_connected_note">A token is already saved. Enter a new token to replace it, or disconnect to remove it.</string>
+    <string name="runalyze_token_label">Personal API token</string>
+    <string name="runalyze_token_save">Save token</string>
+    <string name="runalyze_disconnect">Disconnect</string>
 </resources>
