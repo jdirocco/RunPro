@@ -12,13 +12,15 @@
                    behind a GattPort interface (fakeable); sensor log and live source diagnostics
 :wear              Wear OS app: Compose UI, RecordingService, Health Services adapter, Android GATT adapter
                    and sensor pairing
-:mobile            Phone companion: three-tab Compose shell, Data Layer receiver, Strava, Health Connect
+:mobile            Phone companion: three-tab Compose shell, Data Layer receiver, multi-platform export
+                   (Strava, Health Connect, and planned Intervals.icu, Runalyze, TrainingPeaks — ADR 0047)
 :tools:replay      trace format, recorder, replayer, chaos injector (JVM)
 ```
 
 Rule: everything under `:core:*` and `:tools:*` is plain Kotlin/JVM and fully unit-testable.
 Android code in `:wear` and `:mobile` is a thin adapter layer.
-`:core:dynamics` (IMU running dynamics estimators, `docs/PLAN.md`) is created with its first estimator (#34).
+`:core:dynamics` and post-run analysis screens were dropped by owner decision (ADR 0047); optional raw
+IMU capture remains available per ADR 0012 and ADR 0045.
 
 ## Domain model (`:core:model`)
 

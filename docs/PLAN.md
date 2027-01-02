@@ -17,18 +17,19 @@ screens, laps, intervals, zones, alerts, sensor sources, FIT export, Strava) and
 2. Robust external sensors. A BLE HR strap stays connected for a 3-hour run, reconnects by itself after a
    dropout in under 10 s, and falls back to wrist HR when the strap is gone, without user action.
 3. Accurate core data: time, distance, pace, HR, cadence, elevation, laps.
-4. Running analysis on the watch: cadence, stride length, and estimated vertical oscillation, ground
-   contact time and asymmetry from the IMU (labelled as estimates); real running power and dynamics from Stryd.
-5. Export: FIT file, Strava upload, Health Connect (via the phone companion).
+4. Export: FIT file, Strava upload, Health Connect, and multi-platform push via the phone companion
+   (Intervals.icu, Runalyze, TrainingPeaks — ADR 0047).
 
-**Non-goals (1.0)**: other sports, maps and navigation, social features, training plans, ANT+ (Wear OS has
-no ANT+), iOS.
+**Non-goals (1.0)**: other sports, maps and navigation, social features, training plans, post-run
+workout analysis (charts, run comparison, weekly trends, IMU running dynamics estimators — delegated to
+external platforms per ADR 0047), ANT+ (Wear OS has no ANT+), iOS.
 
-**After 1.0 (M7, phone companion, ADR 0038)**: the phone app stays a companion of the watch: run history and
-richer analysis of watch runs (charts, run comparison, weekly trends), Strava and Health Connect, and watch
-configuration (settings, zones, data screens, workouts) from the phone. Recording runs on the phone (phone GPS,
-BLE sensors connected to the phone) is deferred with no date; the pure Kotlin core and the `files/runs/` store
-stay compatible with it, so R1–R8 would apply unchanged if it is added later.
+**After 1.0 (M7, phone companion, ADR 0038, ADR 0047)**: the phone app stays a companion of the watch:
+run history, multi-platform workout push (Strava, Health Connect, Intervals.icu, Runalyze,
+TrainingPeaks — ADR 0047), and watch configuration (settings, zones, data screens, workouts) from the
+phone. Recording runs on the phone (phone GPS, BLE sensors connected to the phone) is deferred with no
+date; the pure Kotlin core and the `files/runs/` store stay compatible with it, so R1–R8 would apply
+unchanged if it is added later.
 
 ## 2. Why Gear Tracker loses the strap (hypotheses to design against)
 
@@ -53,14 +54,15 @@ with the `field-report` template, including the exported sensor log.
   cadence, elevation. It also gives us batching and wake-lock handling.
 - **BLE sensors** (`:wear:ble`): own GATT stack for Heart Rate (0x180D), Running Speed and Cadence (0x1814),
   Cycling Power (0x1818, used by Stryd for running power) and Stryd extensions.
-- **Running dynamics** (`:core:dynamics`): IMU accelerometer at 50 Hz during the run; on-watch estimates of
-  cadence, vertical oscillation, ground contact time, asymmetry, regularity. Algorithms are pure Kotlin and
-  tested on recorded traces.
+- **Raw IMU capture** (`:core:recording` imu / `:core:journal`): optional accelerometer/gyroscope capture
+  at 50 Hz as raw stream files (`ADR 0012`, `ADR 0045`). Running dynamics estimation and in-app post-run
+  analysis were dropped (ADR 0047).
 - **Journal** (`:core:journal`): append-only, length-prefixed protobuf records, flushed every second, fsync every
   5 s, checksums per record. A run becomes a FIT file only after the journal is closed; the journal is deleted
   only after the FIT file is written, verified and acknowledged by the phone.
-- **Export** (`:core:fit`): FIT encoder (Garmin FIT SDK). **Phone companion** (`:mobile`): receives FIT files over
-  the Data Layer, uploads to Strava, writes to Health Connect (Samsung Health reads from Health Connect / Strava).
+- **Export** (`:core:fit`, `:core:sync`): FIT encoder (Garmin FIT SDK). **Phone companion** (`:mobile`): receives FIT files over
+  the Data Layer and pushes them to external platforms (Strava, Health Connect, Intervals.icu, Runalyze,
+  TrainingPeaks — ADR 0047; Samsung Health reads from Health Connect / Strava).
 - **Replay and simulation** (`:tools:replay`): plays recorded sensor traces (HR, GPS, IMU, BLE events including
   disconnects) into the engine on the JVM. Most of the code is testable without a watch; this is what lets
   coding agents work on it.
@@ -83,9 +85,9 @@ with the `field-report` template, including the exported sensor log.
 | **M2 BLE sensors** | HR strap, RSC footpod, Stryd power, auto-reconnect, wrist fallback, diagnostics screen, sensor log export | 3 h run with strap, all dropouts recovered < 10 s; field tests on your strap |
 | **M3 Running UI** | Configurable data screens, auto-lap, HR/pace zones, alerts (vibration), intervals, ambient mode | Field tests: screens readable while running, battery < 8 %/h with GPS + strap |
 | **M4 Export and sync** | FIT export, phone companion, Strava upload, Health Connect, history on watch | 20 runs imported into Strava with matching distance/time |
-| **M5 Running analysis** | IMU dynamics estimates, post-run analysis screens, comparison vs Galaxy Health / Stryd | Estimates within agreed tolerance on 10 reference runs |
+| **M5 Running analysis** | Retired / dropped (ADR 0047): post-run analysis and IMU dynamics estimators removed; delegated to external platforms | Closed as not planned |
 | **M6 Release** | Play Console internal → closed testing, privacy policy, store listing, 1.0 | 2 weeks of daily use with 0 lost runs, then 1.0 |
-| **M7 Phone companion** | Companion shell, history and analysis of watch runs, watch configuration and workouts from the phone, companion release (no phone recording, ADR 0038) | Watch configuration from the phone validated in the field, then 1.1 release (watch + phone companion) |
+| **M7 Phone companion** | Companion shell, history, multi-platform workout push (Intervals.icu, Runalyze, TrainingPeaks — ADR 0047), watch configuration and workouts from the phone, companion release (no phone recording, ADR 0038) | Watch configuration from the phone validated in the field, then 1.1 release (watch + phone companion) |
 
 M1 and M2 come before any UI polish: the main reason this app exists is reliability.
 
@@ -98,13 +100,13 @@ M1 and M2 come before any UI polish: the main reason this app exists is reliabil
 | M2 BLE sensors | 2027-02-07 |
 | M3 Running UI | 2027-03-07 |
 | M4 Export and sync | 2027-04-04 |
-| M5 Running analysis | 2027-05-02 |
+| M5 Running analysis | Retired (ADR 0047) |
 | M6 Release (watch 1.0) | 2027-05-30 |
 | M7 Phone companion | 2027-07-31 |
 
 ## 6. Testing strategy
 
-1. **JVM unit tests** for the engine, journal, FIT, dynamics, BLE state machine (with a fake GATT).
+1. **JVM unit tests** for the engine, journal, FIT, sync/export, BLE state machine (with a fake GATT).
 2. **Replay tests**: recorded traces from real runs (`testdata/traces/`) with expected results (golden files).
    Every field bug becomes a trace and a test.
 3. **Chaos tests**: replay with injected process deaths, BLE disconnects, GATT 133, GPS loss, clock jumps.
