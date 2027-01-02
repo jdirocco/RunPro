@@ -316,6 +316,21 @@ strava.callbackHost=localhost
 2. Open a `field-report` issue, attach the zip from the phone's **Download/RunPro**, fill in the scenario
    id and what went wrong.
 
+## Intervals.icu upload check (#318)
+
+Use a personal Intervals.icu account and a verified watch run already received by the phone.
+
+1. Open **Runs → Services & Sync → Intervals.icu → Configure**. Enter the athlete ID and personal API
+   key from Intervals.icu settings, then Save. Automatic upload initially stays off.
+2. Upload one pending run from its card; check distance/time on Intervals.icu and open the activity
+   from both the card and detail sheet. Repeat the action and restart the app: no duplicate activity.
+3. Try another pending run while offline, then retry online. Upload the remaining pending batch.
+   An invalid key must report an authentication deferral; correcting it permits retry.
+4. Enable automatic upload, receive another saved watch run and check its activity. Disconnect:
+   automatic uploads stop and the key is removed; local FIT files remain available for sharing.
+5. Report run IDs, matching remote totals, retry/duplicate outcomes and phone version. Never attach
+   API keys or credential files. This is a manual acceptance scenario; no live result is claimed.
+
 ## Phone Runs tab check (#222)
 
 Use two already received disposable runs on a phone (API 30+), including a structured run with laps.

@@ -404,4 +404,10 @@
     <string name="export_check">Verifica %1$s</string>
     <string name="export_upload">Carica su %1$s</string>
     <string name="export_result">Caricate: %1$d · In elaborazione: %2$d · Non riuscite: %3$d</string>
+    <string name="intervals_help">Trovi il tuo ID atleta e la chiave API personale nelle impostazioni di Intervals.icu. Lascia la chiave vuota per mantenere quella salvata. Il caricamento automatico è disattivato finché non lo abiliti in Servizi e sincronizzazione.</string>
+    <string name="intervals_athlete">ID atleta</string>
+    <string name="intervals_key">Chiave API personale</string>
+    <string name="intervals_failed">Impossibile salvare le impostazioni. Controlla i campi e riprova.</string>
+    <string name="intervals_save">Salva</string>
+    <string name="intervals_disconnect">Disconnetti</string>
 </resources>

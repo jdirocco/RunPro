@@ -129,6 +129,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".intervals.IntervalsSettingsActivity"
+            android:exported="false" />
+
         <!-- Health Connect permissions rationale (API 30-33, #32). -->
         <activity
             android:name=".healthconnect.PermissionsRationaleActivity"
