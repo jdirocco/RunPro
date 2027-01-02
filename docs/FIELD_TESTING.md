@@ -510,10 +510,11 @@ JVM/Robolectric tests do not claim physical watch results.
 
 1. With **Always On Display** on, run a few minutes, Stop with **Stop run**, and leave the wrist down on
    **Save this run?** until the screen dims. The always-on screen must show **Stopped**, h:min, distance,
-   average pace and average HR (not the watch face). Raise the wrist: **Save this run?** comes back with the
+   average pace and average HR (not the watch face), and must still show it after **at least 2 minutes**:
+   One UI Watch used to leave after 20 s (#311). **Notifications** must be granted to RunPro. Raise the wrist: **Save this run?** comes back with the
    same totals; **Discard** still asks for the confirmation.
 2. Repeat, tap **Save**, lower the wrist on **Run done**, wait one minute, raise it: the summary is still there.
-   Tap **Done**: Home. Lower the wrist: the watch face takes over.
+   Tap **Done**: Home, and the RunPro icon leaves the watch face. Lower the wrist: the watch face takes over.
 3. Repeat and leave the summary alone for more than 10 minutes: the watch face takes over, the run is in
    History and reaches the phone. It is never discarded without the confirmation.
 4. With **Always On Display** off, Stop and let the screen go off; wake it within a minute: the summary
