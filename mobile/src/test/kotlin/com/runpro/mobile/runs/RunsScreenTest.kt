@@ -44,10 +44,16 @@ import com.runpro.core.sync.RawDataServer
 import com.runpro.core.sync.SyncChannel
 import com.runpro.core.sync.WatchUpdateRequiredException
 import com.runpro.core.sync.export.ExportResult
+import com.runpro.core.sync.export.HttpResponse
+import com.runpro.core.sync.export.HttpTransport
 import com.runpro.core.sync.export.LedgerExportDestination
+import com.runpro.core.sync.export.MultipartFilePart
 import com.runpro.core.sync.export.UploadEntry
 import com.runpro.core.sync.healthconnect.HealthConnectPort
 import com.runpro.core.sync.healthconnect.HealthConnectRun
+import com.runpro.core.sync.intervals.IntervalsCredentials
+import com.runpro.core.sync.intervals.IntervalsCredentialsStore
+import com.runpro.core.sync.intervals.IntervalsDestination
 import com.runpro.core.sync.strava.StravaApiClient
 import com.runpro.core.sync.strava.StravaConfig
 import com.runpro.core.sync.strava.StravaStores
@@ -60,6 +66,8 @@ import com.runpro.mobile.export.ExportRegistry
 import com.runpro.mobile.export.PhoneHistoryWorker
 import com.runpro.mobile.healthconnect.HealthConnectExportRunner
 import com.runpro.mobile.healthconnect.HealthConnectPermissions
+import com.runpro.mobile.intervals.IntervalsExport
+import com.runpro.mobile.intervals.IntervalsSettingsActivity
 import com.runpro.mobile.strava.StravaUploadRunner
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -71,6 +79,8 @@ import java.util.Date
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -117,6 +127,7 @@ class RunsScreenTest {
         PhoneRawDataDownloader.dispatcher = Dispatchers.Unconfined
         StravaUploadRunner.stateDir(context).deleteRecursively()
         HealthConnectExportRunner.stateDir(context).deleteRecursively()
+        IntervalsExport.stateDir(context).toFile().deleteRecursively()
         FitReceiverService.runs(context).deleteRecursively()
         FitReceiverService.runs(context).mkdirs()
         StravaUploadRunner.uploaderFactory = { ctx ->
@@ -197,6 +208,109 @@ class RunsScreenTest {
         assertTrue("automatic.fit" in fake.sent)
         assertArrayEquals(original, runFile("new.fit").readBytes())
         controller.destroy()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1200dp")
+    fun `Intervals registration supports config retry batch links and automatic upload`() {
+        val transport = IntervalsHttp()
+        val registration = registerIntervals(transport)
+        fun settle() {
+            repeat(3) {
+                runBlocking { registration.onWorker {} }
+                compose.waitForIdle()
+            }
+        }
+        val original = runFile("new.fit").readBytes()
+        val controller = launch()
+        val activity = controller.get()
+        settle()
+        inCard("card_intervals-icu_new.fit").assertIsEnabled().performClick()
+        settle()
+        card(
+            "new.fit"
+        ).assertTextContains(activity.getString(R.string.export_failed, "Intervals.icu"))
+        transport.response = HttpResponse(201, """[{"id":"i42"}]""")
+        inCard("card_intervals-icu_new.fit").performClick()
+        settle()
+        inCard("card_intervals-icu_new.fit").performClick()
+        assertEquals(
+            "https://intervals.icu/activities/i42",
+            shadowOf(activity).nextStartedActivity.data.toString()
+        )
+        openDetail("new.fit")
+        tapInSheet("detail_intervals-icu_new.fit")
+        assertEquals(
+            "https://intervals.icu/activities/i42",
+            shadowOf(activity).nextStartedActivity.data.toString()
+        )
+        compose.runOnIdle { activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("runs_services").performClick()
+        tapInSheet("intervals-icu_configure")
+        assertEquals(
+            IntervalsSettingsActivity::class.java.name,
+            shadowOf(activity).nextStartedActivity.component!!.className
+        )
+        tapInSheet("intervals-icu_upload_pending")
+        settle()
+        assertEquals(listOf("new.fit", "new.fit", "old.fit"), transport.sent)
+        compose.onNodeWithTag("intervals-icu_auto_upload").performScrollTo().assertIsOff()
+            .performClick()
+        settle()
+        compose.onNodeWithTag("intervals-icu_auto_upload").assertIsOn()
+        writeFit("automatic.fit", 1_800_200_000_000)
+        runBlocking {
+            ExportRegistry.scheduleAutoUpload(context, runFile("automatic.fit").toPath()).joinAll()
+        }
+        settle()
+        assertTrue("automatic.fit" in transport.sent)
+        assertArrayEquals(original, runFile("new.fit").readBytes())
+        controller.destroy()
+    }
+
+    private fun registerIntervals(transport: IntervalsHttp): ExportRegistration {
+        val registered = originalRegistrations.single { it.id == "intervals-icu" }
+        val registration = ExportRegistration(
+            registered.id,
+            registered.title,
+            create = {
+                IntervalsDestination(
+                    FitReceiverService.runs(it).toPath(),
+                    IntervalsExport.stateDir(it),
+                    transport
+                )
+            },
+            configure = registered.configure
+        )
+        ExportRegistry.registrations = originalRegistrations.filter { it.id != registered.id } +
+            registration
+        runBlocking {
+            registration.onWorker {
+                IntervalsCredentialsStore(IntervalsExport.stateDir(context))
+                    .save(IntervalsCredentials("123", "test-key"))
+            }
+        }
+        return registration
+    }
+
+    private class IntervalsHttp : HttpTransport {
+        var response = HttpResponse(500, "unavailable")
+        val sent = mutableListOf<String>()
+        override fun postMultipart(
+            url: String,
+            headers: Map<String, String>,
+            fields: Map<String, String>,
+            filePart: MultipartFilePart
+        ): HttpResponse {
+            assertFalse(Looper.getMainLooper().isCurrentThread)
+            sent += filePart.fileName
+            return response
+        }
+        override fun postForm(url: String, formFields: Map<String, String>): HttpResponse =
+            error("Unexpected form")
+        override fun get(url: String, headers: Map<String, String>): HttpResponse =
+            error("Unexpected GET")
     }
 
     @Test

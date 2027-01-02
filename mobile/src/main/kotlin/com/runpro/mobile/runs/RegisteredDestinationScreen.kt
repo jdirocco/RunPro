@@ -100,7 +100,9 @@ internal class RegisteredDestinationScreen(
         registration.configure?.let { configure ->
             OutlinedButton(onClick = {
                 configure(host)
-            }) { Text(stringResource(R.string.export_configure)) }
+            }, modifier = Modifier.testTag("${registration.id}_configure")) {
+                Text(stringResource(R.string.export_configure))
+            }
         }
     }
 

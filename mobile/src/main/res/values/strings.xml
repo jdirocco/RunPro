@@ -389,4 +389,10 @@
     <string name="export_check">Check %1$s</string>
     <string name="export_upload">Upload to %1$s</string>
     <string name="export_result">Uploaded: %1$d · Processing: %2$d · Failed: %3$d</string>
+    <string name="intervals_help">Find your athlete ID and personal API key on the Intervals.icu settings page. Leave the key blank to keep the saved key. Automatic upload is off until you enable it in Services &amp; Sync.</string>
+    <string name="intervals_athlete">Athlete ID</string>
+    <string name="intervals_key">Personal API key</string>
+    <string name="intervals_failed">Could not save settings. Check the fields and retry.</string>
+    <string name="intervals_save">Save</string>
+    <string name="intervals_disconnect">Disconnect</string>
 </resources>

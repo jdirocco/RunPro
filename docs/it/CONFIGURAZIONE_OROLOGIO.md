@@ -665,6 +665,23 @@ durante la corsa il consumo non viene calcolato. La stessa riga è nel log dei s
 (`battery 92% -> 86% in 1:00:12: 6.0 %/h ...`). La prova è *Always-on and battery budget check (#26)*
 in `docs/FIELD_TESTING.md`; i risultati fisici devono ancora essere verificati.
 
+### Caricamento su Intervals.icu dal telefono
+
+In **Corse → Servizi e sincronizzazione**, apri **Configura** sotto Intervals.icu. Inserisci ID atleta
+e chiave API personale dalle impostazioni di Intervals.icu e tocca **Salva**. La chiave resta privata
+sul telefono e non viene inclusa nei backup o nel trasferimento a un nuovo dispositivo.
+
+Il caricamento automatico è inizialmente disattivato: abilitalo nella stessa sezione per inviare le
+nuove corse dopo la ricezione dal watch. Puoi caricare le corse in attesa in blocco, oppure una sola
+corsa dalla scheda o dal dettaglio; dopo un errore usa **Riprova**. Il pulsante di apertura porta
+all’attività su Intervals.icu. I FIT ricevuti restano disponibili sul telefono.
+
+Per aggiornare la chiave riapri **Configura**; un campo chiave vuoto mantiene quella salvata.
+**Disconnetti** rimuove la chiave e disattiva il caricamento automatico. Cambiare ID atleta azzera lo
+stato locale dei caricamenti di Intervals.icu e richiede una nuova attivazione del caricamento automatico.
+La prova manuale è *Intervals.icu upload check (#318)* in `docs/FIELD_TESTING.md`; nessun risultato
+sull’account reale è ancora dichiarato.
+
 ## 8. Prima di una prova sul campo
 
 Segui `docs/FIELD_TESTING.md`. In breve:

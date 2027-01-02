@@ -662,3 +662,18 @@ unchanged (R1/R2/R4/R7).
   `HttpTransportTest` checks bounded responses, no redirects and read timeout on a local server;
   the existing Strava HTTP test retains form/multipart coverage. The full gate retains recording,
   journal, replay and BLE tests; R1/R2/R4/R5/R7/R8 policies are unchanged. No field result is claimed.
+
+## Intervals.icu export evidence (#318, ADR 0047/0048)
+
+- R3: `IntervalsDestinationTest` verifies exact multipart bytes, duplicate activity resolution,
+  persisted upload skipping, hash-based replacement detection, restart/retry after failures and
+  rate/auth deferrals, and unchanged FIT files. Athlete changes reset only destination metadata;
+  disconnect removes the key. Credentials redact their string representation and use atomic,
+  owner-only storage. Remote response bodies and transport exception messages are never persisted.
+- R6: `RunsScreenTest` exercises the Intervals.icu registration through card retry, detail/card
+  activity links, Services configuration, pending batch and opt-in automatic dispatch; its fake HTTP
+  transport asserts calls are off the main thread. `IntervalsSettingsActivityTest` exercises saving
+  and disconnecting via the shared worker on API 30/34, masked/non-saved credentials and backup/transfer
+  exclusions. Existing registry isolation, recording, journal and BLE tests remain in the full gate.
+- R1/R2/R4/R5/R7/R8 policies are unchanged. Live Intervals.icu acceptance remains the documented owner
+  scenario in `FIELD_TESTING.md`; no remote-account or physical watch result is claimed.

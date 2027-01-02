@@ -13,7 +13,7 @@
 :wear              Wear OS app: Compose UI, RecordingService, Health Services adapter, Android GATT adapter
                    and sensor pairing
 :mobile            Phone companion: three-tab Compose shell, Data Layer receiver, multi-platform export
-                   (Strava, Health Connect, and planned Intervals.icu, Runalyze, TrainingPeaks — ADR 0047)
+                   (Strava, Health Connect, Intervals.icu, and planned Runalyze, TrainingPeaks — ADR 0047)
 :tools:replay      trace format, recorder, replayer, chaos injector (JVM)
 ```
 
@@ -433,6 +433,29 @@ output close. History, details and explicit phone file actions use `PhoneHistory
 polling never blocks the run list. Exporters only read FIT files; deletion by the user can yield a
 read failure, while already detached upload bytes stay valid. See ADR 0048 for the registration example
 and compatibility guarantees.
+
+## Intervals.icu upload (`:core:sync` intervals / `:mobile` intervals, #318)
+
+`IntervalsDestination` uses `LedgerExportDestination` and the shared HTTP transport to POST immutable
+FIT bytes as multipart `file` to `/api/v1/athlete/{id}/activities`. HTTP Basic uses `API_KEY:<key>`.
+201/200 response arrays resolve new/duplicate activities to their remote ID and
+`https://intervals.icu/activities/<id>` link; 401/403 and 429 defer the batch without marking it failed.
+Other HTTP, network and malformed-response failures remain retryable. Raw response bodies and network
+exception messages never enter the ledger or UI, so credentials cannot be echoed there.
+
+`files/intervals/uploads.json` is the shared atomic SHA-256 ledger. Private, owner-only atomic
+`credentials.json` stores athlete ID and key; `athlete-id` retains the last ledger owner across
+disconnects. Changing athlete clears only this destination's ledger and automatic-upload opt-in.
+Disconnect removes the credentials and disables automatic upload. Android backup and device transfer
+exclude all app files (including temporary credential files), and the credential model redacts its
+string representation. The non-exported configuration activity masks keys, omits them from saved
+instance state/intents and uses the registration's serial worker for all credential and ledger I/O.
+
+One `IntervalsExport` registration supplies Services & Sync, card/detail upload/retry and activity
+links, manual pending batches and opt-in automatic upload after inbox acknowledgement. No watch
+recording or FIT acknowledgement path changes. Protocol sources:
+[API access](https://forum.intervals.icu/t/api-access-to-intervals-icu/609/69) and
+[API integration cookbook](https://forum.intervals.icu/t/intervals-icu-api-integration-cookbook/80090).
 
 ## Auto-lap and intervals (`:core:recording`)
 

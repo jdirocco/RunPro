@@ -9,6 +9,7 @@ import com.runpro.core.sync.healthconnect.HealthConnectPort
 import com.runpro.core.sync.strava.StravaExportDestination
 import com.runpro.mobile.healthconnect.AndroidHealthConnectPort
 import com.runpro.mobile.healthconnect.HealthConnectExportRunner
+import com.runpro.mobile.intervals.IntervalsExport
 import com.runpro.mobile.runs.BuiltinDestinationUi
 import com.runpro.mobile.runs.DestinationUi
 import com.runpro.mobile.runs.RegisteredDestinationScreen
@@ -81,7 +82,8 @@ internal object ExportRegistry {
             },
             dispatcher = { HealthConnectExportRunner.dispatcher },
             ui = { screen, registration -> BuiltinDestinationUi(screen, registration.id) }
-        )
+        ),
+        IntervalsExport.registration()
     )
 
     fun screens(
