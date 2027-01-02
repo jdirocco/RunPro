@@ -29,6 +29,8 @@ import com.runpro.core.recording.LapTotals
 import com.runpro.core.recording.RunPhase
 import com.runpro.core.recording.RunState
 import com.runpro.core.recording.Totals
+import com.runpro.core.recording.exercise.ExerciseStatus
+import com.runpro.core.recording.exercise.Readiness
 import com.runpro.core.recording.service.BatteryUse
 import com.runpro.wear.theme.RunProScaffold
 import com.runpro.wear.theme.RunProTheme
@@ -139,6 +141,39 @@ class RoundDisplayLayoutTest {
     @Config(qualifiers = "it-w225dp-h225dp")
     fun `recovery pending screen fits inside 225dp round screen in Italian`() {
         assertRecoveryFits(225.dp)
+    }
+
+    @Test
+    fun `warm-up screen fits inside 192dp round screen in Italian`() {
+        assertWarmUpFits(192.dp, checkNoOverflow = false)
+    }
+
+    @Test
+    @Config(qualifiers = "it-w225dp-h225dp")
+    fun `warm-up screen fits inside 225dp round screen in Italian`() {
+        assertWarmUpFits(225.dp, checkNoOverflow = true)
+    }
+
+    private fun assertWarmUpFits(screenSide: Dp, checkNoOverflow: Boolean) {
+        compose.setContent {
+            RunProTheme {
+                RunProScaffold {
+                    WarmUpScreen(
+                        status = ExerciseStatus(
+                            gps = Readiness.READY,
+                            heartRate = Readiness.READY
+                        ),
+                        state = RunState(phase = RunPhase.PREPARING),
+                        actions = SetupActions({}, {}, {}, {}, {})
+                    )
+                }
+            }
+        }
+        assertTagInCircle("warmup-back", screenSide)
+        assertTagInCircle("warmup-diagnostics", screenSide)
+        if (checkNoOverflow) {
+            assertTextHasNoOverflow("Indietro")
+        }
     }
 
     private fun assertConfirmStopFits(screenSide: Dp) {

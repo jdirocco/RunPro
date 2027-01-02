@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -72,17 +73,18 @@ internal fun WarmUpScreen(
         (if (strapConnecting) 1 else 0) +
         (if (warmUpNote(status) != null) 1 else 0)
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screenSide = if (maxWidth < maxHeight) maxWidth else maxHeight
         val compact = maxHeight <= WARMUP_COMPACT_MAX_HEIGHT.dp || hasBanner || noticeLines >= 2
-        val gap = if (compact) WARMUP_COMPACT_GAP.dp else RunProSpacing.xs
-        val actionHeight =
-            if (compact) WARMUP_COMPACT_ACTION_HEIGHT.dp else COMPACT_BUTTON_HEIGHT.dp
+        val insets = WarmUpInsets(compact = compact, screenSide = screenSide)
         Column(
             modifier = Modifier.fillMaxSize().padding(
-                horizontal = (if (compact) WARMUP_COMPACT_SIDE else SCREEN_SIDE).dp,
-                vertical = (if (compact) WARMUP_COMPACT_TOP else SCREEN_TOP).dp
+                start = insets.side,
+                end = insets.side,
+                top = insets.top,
+                bottom = insets.bottom
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(insets.gap, Alignment.CenterVertically)
         ) {
             WarmUpStatus(
                 status = status,
@@ -96,23 +98,36 @@ internal fun WarmUpScreen(
             StartCountdown(countdownSeconds, compact = compact) {
                 actions.command(ServiceCommand.START)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(RunProSpacing.xs)) {
+            Row(
+                modifier = Modifier.widthIn(max = insets.footerMaxWidth),
+                horizontalArrangement = Arrangement.spacedBy(RunProSpacing.xs)
+            ) {
                 CompactButton(
                     stringResource(R.string.warmup_cancel),
-                    Modifier.weight(1f),
-                    height = actionHeight
+                    Modifier.weight(1f).testTag("warmup-back"),
+                    height = insets.actionHeight
                 ) {
                     actions.command(ServiceCommand.CANCEL)
                 }
                 CompactButton(
                     stringResource(R.string.diagnostics_title),
-                    Modifier.weight(1f),
-                    height = actionHeight,
+                    Modifier.weight(1f).testTag("warmup-diagnostics"),
+                    height = insets.actionHeight,
                     onClick = actions.openDiagnostics
                 )
             }
         }
     }
+}
+
+private class WarmUpInsets(compact: Boolean, screenSide: Dp) {
+    val side: Dp = (if (compact) WARMUP_COMPACT_SIDE else SCREEN_SIDE).dp
+    val top: Dp = (if (compact) WARMUP_COMPACT_TOP else SCREEN_TOP).dp
+    val bottom: Dp = (if (compact) WARMUP_COMPACT_BOTTOM else WARMUP_BOTTOM).dp
+    val gap: Dp = if (compact) WARMUP_COMPACT_GAP.dp else RunProSpacing.xs
+    val actionHeight: Dp =
+        if (compact) WARMUP_COMPACT_ACTION_HEIGHT.dp else COMPACT_BUTTON_HEIGHT.dp
+    val footerMaxWidth: Dp = roundChordWidth(screenSide = screenSide, edgeInset = bottom)
 }
 
 @Suppress("LongParameterList")
@@ -354,7 +369,7 @@ internal fun SummaryScreen(
                 notices.forEach { Notice(it, maxLines = 1) }
                 SummarySaveStatus(state)
             }
-            CompactButton(
+            CompactPrimaryButton(
                 stringResource(R.string.summary_done),
                 modifier = Modifier
                     .widthIn(max = roundChordWidth(screenSide, SUMMARY_VERTICAL.dp))
@@ -467,6 +482,8 @@ private const val SUMMARY_COMPACT_BUTTON_HEIGHT = 30
 private const val WARMUP_COMPACT_MAX_HEIGHT = 210
 private const val WARMUP_COMPACT_SIDE = 16
 private const val WARMUP_COMPACT_TOP = 4
+private const val WARMUP_BOTTOM = 20
+private const val WARMUP_COMPACT_BOTTOM = 12
 private const val WARMUP_COMPACT_GAP = 2
 private const val WARMUP_COMPACT_ACTION_HEIGHT = 32
 private const val WARMUP_NOTE_MAX_LINES = 2
